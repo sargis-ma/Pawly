@@ -357,3 +357,8 @@ function editExpense(id, preset={}){
 load(); render();
 // refresh "late" markers and the day rollover every minute
 setInterval(() => { if(!document.getElementById('modal').classList.contains('open')) render(); }, 60000);
+
+// offline support + "Add to Home Screen" (only works when served over http/https)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
