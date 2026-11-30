@@ -96,6 +96,22 @@ dl.kv dd{margin:0;overflow-wrap:anywhere}
 @media (prefers-color-scheme:dark){.actions .btn.primary{color:#0e1f1b}}
 dl.hours dt.today,dl.hours dd.today{font-weight:700;color:var(--accent)}
 .price{white-space:nowrap}
+.seg{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:8px;cursor:pointer;font-weight:550;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chip:disabled{opacity:.6;cursor:wait}
+.mapwrap{padding:0;overflow:hidden;position:relative}
+#placeMap{height:min(68vh,620px);width:100%;background:var(--surface2);z-index:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 14px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer;transition:transform .12s}
+.pin span{transform:rotate(45deg);font-size:15px;line-height:1}
+.pin:hover{transform:rotate(-45deg) scale(1.12)}
+.pin.closed{filter:grayscale(.55);opacity:.75}
+.t-vet{background:#d94c4c}.t-grooming{background:#9157d6}.t-shop{background:#e08a1e}.t-hotel{background:#2f7dc9}.t-training{background:#2b9b6e}
+.leaflet-container{font:inherit}
+@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
 /* modal */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
 #modal.open{display:flex}
@@ -120,4 +136,5 @@ dl.hours dt.today,dl.hours dd.today{font-weight:700;color:var(--accent)}
   .two{grid-template-columns:1fr}
   .nav-btn{font-size:10px;padding:6px 2px}
   .actions .btn{flex:1;justify-content:center}
+  #placeMap{height:60vh}
 }

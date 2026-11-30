@@ -232,7 +232,7 @@ function vSchedule(){
 }
 
 /* ---------- views: services (places from data/places.json) ---------- */
-let PL = null, plErr = false, placeSel = null, pf = {q:'', type:'all', district:'all', openNow:false};
+let PL = null, plErr = false, placeSel = null, pf = {q:'', type:'all', district:'all', openNow:false, mode:'list', me:null, locating:false, recenter:false, mapView:null};
 const DAYS = ['sun','mon','tue','wed','thu','fri','sat'];
 const DAY_LABEL = {mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
 const PLACE_ICON = {vet:'🩺',grooming:'✂️',shop:'🛍️',hotel:'🏨',training:'🎓'};
@@ -265,15 +265,33 @@ function openPill(p){
 const priceFmt = n => { const c = PL?.currency || 'AMD', sym = CUR[c] || c; const v = Math.round(n).toLocaleString(); return c==='AMD' || !CUR[c] ? `${v} ${sym}` : `${sym}${v}`; };
 function priceText(s){ if(s.price === 0 && !s.priceMax) return 'Free'; return s.priceMax ? `${priceFmt(s.price)} – ${priceFmt(s.priceMax)}` : priceFmt(s.price); }
 const minPrice = p => { const v = (p.services||[]).map(s => s.price).filter(n => n > 0); return v.length ? Math.min(...v) : null; };
+// distance in km between two {lat,lng} points (haversine)
+function distKm(a, b){ const R = 6371, r = x => x*Math.PI/180, dLat = r(b.lat-a.lat), dLng = r(b.lng-a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLng/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+const hasGeo = p => p.lat != null && p.lng != null;
+const placeDist = p => pf.me && hasGeo(p) ? distKm(pf.me, p) : null;
+const fmtDist = km => km < 1 ? `${Math.round(km*1000/10)*10} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+const distPill = p => { const d = placeDist(p); return d == null ? '' : `<span class="pill">📍 ${fmtDist(d)}</span>`; };
 function filteredPlaces(){
   const q = pf.q.trim().toLowerCase();
   return (PL?.places||[]).filter(p => (pf.type==='all' || p.type===pf.type) && (pf.district==='all' || p.district===pf.district) && (!pf.openNow || openState(p).open)
     && (!q || [p.name, p.address, p.district, p.description, PL.types?.[p.type], ...(p.features||[]), ...(p.services||[]).map(s => s.name)].join(' ').toLowerCase().includes(q)))
-    .sort((a,b) => (openState(b).open - openState(a).open) || a.name.localeCompare(b.name));
+    .sort((a,b) => pf.me ? (placeDist(a) ?? 1e9) - (placeDist(b) ?? 1e9) : (openState(b).open - openState(a).open) || a.name.localeCompare(b.name));
+}
+function setPlaceMode(m){ pf.mode = m; render(); }
+function nearMe(){
+  if(pf.me){ pf.me = null; render(); return; }                       // second tap turns it off
+  if(!navigator.geolocation){ toast('Location is not available on this device'); return; }
+  pf.locating = true; render();
+  navigator.geolocation.getCurrentPosition(
+    pos => { pf.locating = false; pf.me = {lat:pos.coords.latitude, lng:pos.coords.longitude}; pf.recenter = true; render(); toast('Sorted by distance from you'); },
+    err => { pf.locating = false; render(); toast(err.code === 1 ? 'Location access was denied — allow it in your browser settings' : "Couldn't get your location"); },
+    {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
 }
 function vServices(){
   if(placeSel){ const p = PL?.places.find(x => x.id===placeSel); if(p) return vPlace(p); }
-  const head = `<div class="head"><div><h1>Services</h1><p class="sub">Vets, groomers, pet shops, hotels and trainers near you</p></div></div>`;
+  const head = `<div class="head"><div><h1>Services</h1><p class="sub">Vets, groomers, pet shops, hotels and trainers near you</p></div>
+    <div class="seg" role="tablist" aria-label="View">${[['list','☰ List'],['map','🗺 Map']].map(([k,l]) => `<button role="tab" aria-selected="${pf.mode===k}" class="${pf.mode===k?'on':''}" onclick="setPlaceMode('${k}')">${l}</button>`).join('')}</div></div>`;
   if(plErr) return head + `<div class="card empty"><div class="e">📍</div><p>Couldn't load the list of places.<br><span class="sm">Check your connection — or if you opened index.html as a file, open the app from its web address instead.</span></p><button class="btn" onclick="plErr=false;loadPlaces();render()">Try again</button></div>`;
   if(!PL){ loadPlaces(); return head + `<div class="card empty">Loading places…</div>`; }
   const types = PL.types || {}, districts = [...new Set(PL.places.map(p => p.district))].sort();
@@ -283,27 +301,69 @@ function vServices(){
   <div class="row wrap" style="margin-bottom:16px">
     <select class="select" aria-label="District" onchange="pf.district=this.value;render()"><option value="all">All districts</option>${districts.map(d => `<option ${pf.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
     <button class="chip ${pf.openNow?'on':''}" onclick="pf.openNow=!pf.openNow;render()">● Open now</button>
+    <button class="chip ${pf.me?'on':''}" onclick="nearMe()" ${pf.locating?'disabled':''}>${pf.locating ? '⏳ Locating…' : pf.me ? '📍 Near me ✕' : '📍 Near me'}</button>
     <span class="grow"></span><span class="muted sm" id="placeCount"></span>
   </div>
-  <div class="grid g2" id="placeList"></div>`;
+  ${pf.mode==='map' ? `<div class="mapwrap card"><div id="placeMap"></div><div class="legend">${Object.entries(types).map(([k,l]) => `<span><i class="dot t-${k}"></i>${esc(l)}</span>`).join('')}</div></div>` : `<div class="grid g2" id="placeList"></div>`}`;
 }
 function renderPlaceList(){
-  const el = document.getElementById('placeList'); if(!el) return;
+  const count = document.getElementById('placeCount'); if(!count) return;
   const list = filteredPlaces();
-  document.getElementById('placeCount').textContent = `${list.length} ${list.length===1?'place':'places'}`;
-  el.innerHTML = list.map(p => { const mp = minPrice(p);
+  count.textContent = `${list.length} ${list.length===1?'place':'places'}`;
+  if(pf.mode==='map') return renderPlaceMap(list);
+  document.getElementById('placeList').innerHTML = list.map(p => { const mp = minPrice(p);
     return `<div class="card placecard" role="button" tabindex="0" onclick="go('services','${p.id}')" onkeydown="if(event.key==='Enter')go('services','${p.id}')">
       <div class="row" style="align-items:flex-start"><div class="avatar">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(PL.types?.[p.type]||p.type)} · ${esc(p.district)}</div></div></div>
       <div class="muted sm" style="margin:10px 0">${esc(p.address)}</div>
-      <div class="row wrap" style="gap:6px">${openPill(p)}${mp!=null?`<span class="pill">from ${priceFmt(mp)}</span>`:''}</div></div>`; }).join('')
-    || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>No places match.</p><button class="btn sm" onclick="pf={q:'',type:'all',district:'all',openNow:false};render()">Clear filters</button></div>`;
+      <div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}${mp!=null?`<span class="pill">from ${priceFmt(mp)}</span>`:''}</div></div>`; }).join('')
+    || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>No places match.</p><button class="btn sm" onclick="Object.assign(pf,{q:'',type:'all',district:'all',openNow:false});render()">Clear filters</button></div>`;
+}
+
+/* ---------- map (Leaflet + OpenStreetMap, loaded on first use) ---------- */
+const YEREVAN = [40.1792, 44.4991];
+let LMAP = null, LMARKERS = null, leafletLoading = null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve();
+  return leafletLoading ||= new Promise((ok, fail) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    js.onload = ok; js.onerror = () => { leafletLoading = null; fail(); }; document.head.appendChild(js);
+  });
+}
+function renderPlaceMap(list){
+  const el = document.getElementById('placeMap'); if(!el) return;
+  if(!window.L){
+    el.innerHTML = `<div class="empty">Loading map…</div>`;
+    loadLeaflet().then(() => renderPlaceList()).catch(() => { el.innerHTML = `<div class="empty"><div class="e">🗺</div><p>The map needs an internet connection.</p><button class="btn sm" onclick="renderPlaceList()">Try again</button></div>`; });
+    return;
+  }
+  if(!LMAP || LMAP.getContainer() !== el){                            // the view was re-rendered: build a fresh map
+    if(LMAP) LMAP.remove();
+    LMAP = L.map(el, {zoomControl:true}).setView(pf.mapView?.c || YEREVAN, pf.mapView?.z || 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(LMAP);
+    LMARKERS = L.layerGroup().addTo(LMAP);
+    LMAP.on('moveend', () => { pf.mapView = {c:LMAP.getCenter(), z:LMAP.getZoom()}; });
+  }
+  LMARKERS.clearLayers();
+  list.filter(hasGeo).forEach(p => {
+    const open = openState(p).open, d = placeDist(p);
+    const icon = L.divIcon({className:'', html:`<div class="pin t-${p.type} ${open?'':'closed'}"><span>${PLACE_ICON[p.type]||'📍'}</span></div>`, iconSize:[34,34], iconAnchor:[17,34]});
+    L.marker([p.lat, p.lng], {icon, title:p.name, keyboard:true}).addTo(LMARKERS)
+      .bindTooltip(`<b>${esc(p.name)}</b><br>${esc(PL.types?.[p.type]||p.type)} · ${open ? 'Open now' : 'Closed'}${d!=null?` · ${fmtDist(d)}`:''}`, {direction:'top', offset:[0,-30]})
+      .on('click', () => go('services', p.id));
+  });
+  if(pf.me){
+    L.circleMarker([pf.me.lat, pf.me.lng], {radius:8, color:'#fff', weight:3, fillColor:'#2b7cff', fillOpacity:1}).addTo(LMARKERS).bindTooltip('You are here');
+    if(pf.recenter){ pf.recenter = false; const near = list.filter(hasGeo).slice(0,3).map(p => [p.lat, p.lng]);
+      LMAP.fitBounds(L.latLngBounds([[pf.me.lat, pf.me.lng], ...near]).pad(0.2), {maxZoom:15}); }
+  }
 }
 function vPlace(p){
   const today = DAYS[new Date().getDay()], order = ['mon','tue','wed','thu','fri','sat','sun'];
   const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.lat!=null && p.lng!=null ? `${p.lat},${p.lng}` : `${p.name}, ${p.address}`)}`;
   const hours = is247(p) ? `<p style="margin:0">Open 24 hours, every day</p>` : `<dl class="kv hours">${order.map(d => `<dt class="${d===today?'today':''}">${DAY_LABEL[d]}</dt><dd class="${d===today?'today':''}">${(p.hours?.[d]||[]).length ? p.hours[d].map(([a,b]) => `${fmtTime(a)} – ${fmtTime(b)}`).join(', ') : '<span class="muted">Closed</span>'}</dd>`).join('')}</dl>`;
   return `<button class="btn ghost sm back" onclick="go('services')">← All services</button>
-  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(PL.types?.[p.type]||p.type)} · ${esc(p.district)}</p>${openPill(p)}</div></div></div>
+  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(PL.types?.[p.type]||p.type)} · ${esc(p.district)}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div></div></div>
   <div class="actions">
     ${p.phone ? `<a class="btn" href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">📞 Call</a>` : ''}
     <a class="btn" href="${route}" target="_blank" rel="noopener">🧭 Directions</a>
@@ -447,7 +507,11 @@ function editExpense(id, preset={}){
 /* ---------- boot ---------- */
 load(); render();
 // refresh "late" markers and the day rollover every minute
-setInterval(() => { if(!document.getElementById('modal').classList.contains('open') && document.activeElement?.id !== 'placeSearch') render(); }, 60000);
+setInterval(() => {
+  if(document.getElementById('modal').classList.contains('open')) return;
+  if(view==='services' && !placeSel) renderPlaceList();   // refresh open/closed badges without rebuilding the map or losing search focus
+  else render();
+}, 60000);
 
 // offline support + "Add to Home Screen" (only works when served over http/https)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
