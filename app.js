@@ -25,7 +25,9 @@ const ICONS = {
   dollar:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M14.5 9.3c-.5-.8-1.4-1.3-2.5-1.3-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5v11"/>',
   scissors:'<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 19 16.5M8.6 15.6 19 7.5"/>',
   list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>', map:'<path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7z"/><path d="M9 4.5V17M15 7v12.5"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>'
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  moon:'<path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/>'
 };
 const icon = (n, s = 22) => `<svg class="icon" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 const pawSolid = s => `<svg class="icon paw" viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true">${ICONS.paw}</svg>`;
@@ -59,7 +61,7 @@ const withCur = (v, sym) => LANG==='en' ? `${sym}${v}` : `${v} ${sym}`;
 const money = n => withCur(num(Math.round(n*100)/100,{minimumFractionDigits: n%1 ? 2 : 0, maximumFractionDigits:2}), S.settings.currency);
 const byTime = (a,b) => (a.time||'99').localeCompare(b.time||'99');
 const byDateDesc = (a,b) => b.date.localeCompare(a.date);
-function toast(msg){ const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(el._h); el._h = setTimeout(()=>el.classList.remove('show'), 1800); }
+function toast(msg){ const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(el._h); el._h = setTimeout(()=>el.classList.remove('show'), 2800); }
 
 /* ---------- state ---------- */
 let S, view = 'today', petSel = null, petTab = 'overview', hf = {kind:'all'}, expMonth = todayISO().slice(0,7);
@@ -75,6 +77,19 @@ function backfillClosed(){
   save();
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
+/* ---------- light / dark theme: 'system' follows the device, 'light'/'dark' are forced ---------- */
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => S.settings.theme === 'dark' || (S.settings.theme !== 'light' && darkMQ.matches);
+function applyTheme(){
+  const th = S.settings.theme, root = document.documentElement;
+  if(th === 'light' || th === 'dark') root.dataset.theme = th; else delete root.dataset.theme;
+  const bg = isDark() ? '#16151A' : '#F2F0EA';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.removeAttribute('media'); m.content = bg; });
+}
+function setTheme(th){ S.settings.theme = th; save(); applyTheme(); render(); }
+function toggleTheme(){ setTheme(isDark() ? 'light' : 'dark'); }
+darkMQ.addEventListener?.('change', () => { if(!S.settings.theme || S.settings.theme === 'system'){ applyTheme(); render(); } });
+const themeBtn = () => `<button class="iconbtn theme-btn" onclick="toggleTheme()" aria-label="${t(isDark() ? 'theme.toLight' : 'theme.toDark')}" title="${t(isDark() ? 'theme.toLight' : 'theme.toDark')}">${icon(isDark() ? 'sun' : 'moon')}</button>`;
 function setLanguage(l){ S.settings.lang = l; setLang(l); save(); render(); }
 
 function seed(){
@@ -194,6 +209,7 @@ function vToday(){
   const multi = S.pets.length > 1;
   return `<div class="today">
   <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
+    ${themeBtn()}
     <button class="iconbtn" onclick="go('schedule')" aria-label="${t('nav.schedule')}">${icon('bell')}${overdueCount() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
   <div class="carwrap">
@@ -351,7 +367,7 @@ function vPets(){
       <div class="pc-pill">${w ? t('pets.weightPill',{v:`${num(w.value)} ${unit()}`}) : t('pets.dailyTasks',{n})}</div></div>`; }).join('')}</div>`
   : `<div class="card empty"><div class="e">🐾</div><p>${t('pets.empty')}</p><button class="btn primary" onclick="editPet()">${t('pets.addFirst')}</button></div>`}`;
 }
-const TONES = ['lav','amber','red','blue','cream'];
+const TONES = ['lav','cream','red','green','olive'];
 const latestWeight = pid => S.health.filter(h => h.petId===pid && h.kind==='weight' && h.value!=null).sort(byDateDesc)[0];
 function setPetTab(tb){ petTab = tb; render(); }
 function vPet(p){
@@ -364,10 +380,10 @@ function vPet(p){
   <div style="margin:18px 0 16px"><h1>${esc(p.name)}</h1><p class="sub" style="margin:0">${esc(speciesLabel(p))}${p.birthday ? ` · ${exactAge(p.birthday)}` : ''}</p></div>
   <div class="tiles">
     ${tile('pulse','red',t('pet.tabHealth'),`editHealth(null,{petId:'${id}'})`)}
-    ${tile('scale','amber',t('tile.weight'),`editHealth(null,{petId:'${id}',kind:'weight',title:t('health.weighIn')})`)}
+    ${tile('scale','cream',t('tile.weight'),`editHealth(null,{petId:'${id}',kind:'weight',title:t('health.weighIn')})`)}
     ${tile('check','lav',t('tile.task'),`editTask(null,'${id}')`)}
-    ${tile('dollar','blue',t('tile.expense'),`editExpense(null,{petId:'${id}'})`)}
-    ${tile('scissors','cream',t('tile.grooming'),`editHealth(null,{petId:'${id}',kind:'grooming',title:t('health.grooming')})`)}
+    ${tile('dollar','green',t('tile.expense'),`editExpense(null,{petId:'${id}'})`)}
+    ${tile('scissors','olive',t('tile.grooming'),`editHealth(null,{petId:'${id}',kind:'grooming',title:t('health.grooming')})`)}
   </div>
   <div style="margin-bottom:16px">${seg([['overview',t('pet.tabOverview')],['health',`${t('pet.tabHealth')}${od?` <span class="badge">${od}</span>`:''}`]], petTab, 'setPetTab')}</div>
   ${petTab==='health' ? vPetHealth(p) : vPetOverview(p)}`;
@@ -520,7 +536,7 @@ function vServices(){
   const cat = (k, ic, label) => `<button class="chip cat ${pf.type===k?'on':''}" onclick="pf.type='${k}';render()" aria-pressed="${pf.type===k}"><span class="ci">${ic}</span>${esc(label)}</button>`;
   return head + `
   <div class="search">${icon('search')}<input id="placeSearch" type="search" placeholder="${esc(t('services.search'))}" value="${esc(pf.q)}" oninput="pf.q=this.value;renderPlaceList()" autocomplete="off">
-    <button class="filterbtn ${pf.showFilters?'on':''}" onclick="pf.showFilters=!pf.showFilters;render()" aria-label="${t('services.filters')}" aria-expanded="${!!pf.showFilters}">${icon('sliders')}${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
+    <button class="filterbtn ${pf.showFilters?'on':''}" onclick="pf.showFilters=!pf.showFilters;render()" aria-label="${t('services.filters')}" aria-expanded="${!!pf.showFilters}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
   <div class="chips cats">${cat('all','🐾',t('services.allTypes'))}${types.map(k => cat(k, PLACE_ICON[k]||'📍', typeLabel(k))).join('')}</div>
   ${pf.showFilters ? `<div class="row wrap filters">
     <select class="select" aria-label="${esc(t('services.district'))}" onchange="pf.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${districts.map(d => `<option ${pf.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
@@ -644,6 +660,7 @@ function vData(){
   <div class="grid g2">
     <div class="card"><h2>${t('settings.prefs')}</h2>
       <label class="fld"><span>${t('settings.language')}</span><select onchange="setLanguage(this.value)">${Object.entries(I18N).map(([k,v])=>`<option value="${k}" ${LANG===k?'selected':''}>${v._name}</option>`).join('')}</select></label>
+      <label class="fld"><span>${t('settings.theme')}</span><select onchange="setTheme(this.value)">${['system','light','dark'].map(k=>`<option value="${k}" ${(S.settings.theme||'system')===k?'selected':''}>${t('theme.'+k)}</option>`).join('')}</select></label>
       <label class="fld"><span>${t('settings.unit')}</span><select onchange="S.settings.unit=this.value;save();toast(t('common.saved'))">${['kg','lb'].map(u=>`<option value="${u}" ${S.settings.unit===u?'selected':''}>${t('unit.'+u)}</option>`).join('')}</select></label>
       <label class="fld"><span>${t('settings.currency')}</span><input value="${esc(S.settings.currency)}" maxlength="4" onchange="S.settings.currency=this.value||'֏';save();toast(t('common.saved'))"></label></div>
     <div class="card"><h2>${t('settings.backup')}</h2><p class="muted sm" style="margin-top:0">${t('settings.backupSub')}</p>
@@ -776,7 +793,7 @@ function editExpense(id, preset={}){
 }
 
 /* ---------- boot ---------- */
-load(); render(); loadPlaces();
+load(); applyTheme(); render(); loadPlaces();
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
   if(document.getElementById('modal').classList.contains('open')) return;
