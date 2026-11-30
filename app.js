@@ -152,24 +152,28 @@ const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
 const NAV = [['today','home'],['services','pin'],['pets','paw'],['schedule','calendar'],['profile','user']];
-const NAV_GROUP = {expenses:'profile', data:'profile'};
+const NAV_GROUP = {expenses:'profile', data:'profile', cabinet:'profile', master:'services'};
 function go(v, p=null, tab='overview'){
-  view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null;
+  view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
+  // marketplace data can change on other devices: refresh it when opening these screens
+  if(v==='services' && !p) M.specs = null;
+  if(v==='schedule' || v==='cabinet'){ M.my = null; M.inc = null; if(M.me) delete M.spec[M.me.id]; }
+  if(v==='master' && p) delete M.spec[p];
   render(); window.scrollTo(0,0);
 }
 function renderNav(){
-  const od = overdueCount(), cur = NAV_GROUP[view] || view;
+  const od = overdueCount() + mkBadge(), cur = NAV_GROUP[view] || view;
   document.getElementById('nav').innerHTML = `<div class="brand">Pawly ${pawSolid(26)}</div>` + NAV.map(([k,ic]) =>
     `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${k==='schedule'&&od?`<span class="badge">${od}</span>`:''}</button>`).join('');
 }
 function render(){
   S.closed ||= {};
   renderNav();
-  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, profile:vProfile, expenses:vExpenses, data:vData};
+  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, profile:vProfile, expenses:vExpenses, data:vData};
   document.getElementById('main').innerHTML = (V[view] || vToday)();
   if(view==='today') afterTodayRender();
-  renderPlaceList();
+  renderPlaceList(); renderMasterList();
 }
 const backBtn = (label, to) => `<button class="backlink" onclick="go('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
 const seg = (items, cur, fn) => `<div class="seg" role="tablist">${items.map(([k,l]) => `<button role="tab" aria-selected="${cur===k}" class="${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
@@ -442,6 +446,8 @@ function vSchedule(){
   const done = S.reminders.filter(r => r.done).sort(byDateDesc).slice(0,10);
   const row = r => `<div class="li"><label class="check ${r.done?'on':''}" style="border:0;padding:4px" onclick="event.stopPropagation()"><input type="checkbox" ${r.done?'checked':''} onchange="${r.done?`reopenReminder('${r.id}')`:`completeReminder('${r.id}')`}"><span class="tick"></span></label><div class="grow click" style="cursor:pointer" onclick="editReminder('${r.id}')"><div class="t ${r.done?'muted':''}" style="${r.done?'text-decoration:line-through':''}">${esc(r.title)}</div><div class="muted sm">${petIcon(r.petId)} ${esc(petName(r.petId))}${r.time?` · ${fmtTime(r.time)}`:''}${r.repeat&&r.repeat!=='none'?` · 🔁 ${t('repeat.'+r.repeat)}`:''}${r.notes?` · ${esc(r.notes)}`:''}</div></div><span class="pill ${!r.done&&r.date<td?'bad':''}">${r.done?fmt(r.date):rel(r.date)}</span></div>`;
   return `<div class="head"><div><h1>${t('schedule.title')}</h1><p class="sub">${t('schedule.sub')}</p></div><button class="btn primary" onclick="editReminder()">${t('schedule.add')}</button></div>
+  ${bookingsBlock()}
+  <h2 style="margin-top:8px">${t('schedule.reminders')}</h2>
   <div class="grid">${groups.filter(g => g[1].length).map(([k,rs]) => `<div class="card"><h2 style="${k==='overdue'?'color:var(--danger)':''}">${t('schedule.'+k)}</h2><div class="list">${rs.map(row).join('')}</div></div>`).join('') || `<div class="card empty"><div class="e">📅</div><p>${t('schedule.empty')}</p></div>`}
   ${done.length ? `<div class="card"><h2 class="muted">${t('schedule.done')}</h2><div class="list">${done.map(row).join('')}</div></div>` : ''}</div>`;
 }
@@ -527,8 +533,9 @@ function nearMe(){
 }
 function vServices(){
   if(placeSel){ const p = PL?.places.find(x => x.id===placeSel); if(p) return vPlace(p); }
+  if(MK.mode === 'masters') return vMasters();
   const head = `<div class="head"><div><h1>${t('services.title')}</h1><p class="sub">${t('services.sub')}</p></div>
-    ${seg([['list',`${icon('list',18)}<span class="sr">${t('services.list')}</span>`],['map',`${icon('map',18)}<span class="sr">${t('services.map')}</span>`]], pf.mode, 'setPlaceMode')}</div>`;
+    <div class="row wrap">${modeSeg()}${seg([['list',`${icon('list',18)}<span class="sr">${t('services.list')}</span>`],['map',`${icon('map',18)}<span class="sr">${t('services.map')}</span>`]], pf.mode, 'setPlaceMode')}</div></div>`;
   if(plErr) return head + `<div class="card empty"><div class="e">📍</div><p>${t('services.loadError')}<br><span class="sm">${t('services.loadErrorHint')}</span></p><button class="btn" onclick="plErr=false;loadPlaces();render()">${t('common.tryAgain')}</button></div>`;
   if(!PL){ loadPlaces(); return head + `<div class="card empty">${t('services.loading')}</div>`; }
   const types = Object.keys(PL.types || {}), districts = [...new Set(PL.places.map(p => p.district).filter(Boolean))].sort((a,b) => a.localeCompare(b, locale()));
@@ -627,6 +634,7 @@ function vProfile(){
   const name = S.settings.ownerName || '', best = Math.max(0, ...S.pets.map(p => streak(p.id).n));
   const item = (to, ic, title, sub, extra='') => `<div class="li click" onclick="go('${to}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('${to}')"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${extra}<span class="muted">›</span></div>`;
   return `<h1 style="margin-bottom:18px">${t('profile.title')}</h1>
+  ${accountCard()}
   <div class="card row" style="gap:14px;margin-bottom:16px"><div class="avatar lg">${name ? esc(name[0].toUpperCase()) : '🙂'}</div>
     <label class="grow"><span class="muted sm">${t('profile.name')}</span><input class="name-in" value="${esc(name)}" placeholder="${esc(t('profile.namePh'))}" maxlength="40" onchange="S.settings.ownerName=this.value.trim();save();render();toast(t('common.saved'))"></label></div>
   <div class="grid g4" style="margin-bottom:16px">${stat(S.pets.length, t('profile.statPets'))}${stat(best ? `🔥 ${best}` : '0', t('profile.statStreak'))}${stat(money(monthSpend(todayISO().slice(0,7))), t('profile.statSpent'))}</div>
@@ -680,22 +688,35 @@ function field(f, v){
   else if(f.type==='photo') return `<div class="fld"><span>${f.l}</span><div class="photo-field"><div class="avatar lg photo-prev" id="photoPrev">${v ? `<img src="${esc(v)}" alt="">` : (f.icon||'📷')}</div>
       <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" onclick="document.getElementById('photoIn').click()" id="photoBtn">${t(v ? 'form.photoChange' : 'form.photoAdd')}</button><button type="button" class="btn sm ghost" id="photoDel" ${v?'':'hidden'}>${t('form.photoRemove')}</button></div>
       <input type="file" id="photoIn" accept="image/*" hidden><input type="hidden" name="${f.k}" value="${esc(v||'')}"></div></div>`;
-  else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}">${val}</textarea>`;
-  else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${req}>`;
+  else if(f.type==='checks') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${f.opts.map(o => `<label class="chk"><input type="checkbox" name="${f.k}" value="${esc(o)}" ${(v||[]).includes(o)?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div></fieldset>`;
+  else if(f.type==='stars') return `<fieldset class="fld"><legend>${f.l}</legend><div class="starpick" data-v="${esc(v||5)}">${[1,2,3,4,5].map(i => `<label><input type="radio" name="${f.k}" value="${i}" ${String(v||5)===String(i)?'checked':''} onchange="this.closest('.starpick').dataset.v=this.value"><span aria-label="${i}">★</span></label>`).join('')}</div></fieldset>`;
+  else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}" ${req}>${val}</textarea>`;
+  else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${f.minlength?`minlength="${f.minlength}"`:''} ${f.ac?`autocomplete="${f.ac}"`:''} ${req}>`;
   return `<label class="fld" ${f.id?`id="${f.id}"`:''}><span>${f.l}</span>${inp}</label>`;
 }
-function openForm({title, fields, data={}, onSave, onDelete, after}){
+// onSave: sync, closes right away. onSubmit: async (e.g. network); the form stays open unless it resolves truthy.
+function openForm({title, fields, data={}, onSave, onSubmit, onDelete, after, submitLabel, intro='', footer=''}){
   const m = document.getElementById('modal');
   const rows = fields.map(f => Array.isArray(f) ? `<div class="two">${f.map(x=>field(x,data[x.k])).join('')}</div>` : field(f,data[f.k])).join('');
-  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${title}</h3><form id="frm">${rows}<div class="row" style="margin-top:18px">${onDelete?`<button type="button" class="btn danger" id="frmDel">${t('common.delete')}</button>`:''}<span class="grow"></span><button type="button" class="btn ghost" onclick="closeModal()">${t('common.cancel')}</button><button class="btn primary">${t('common.save')}</button></div></form></div>`;
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="frmTitle"><h3 id="frmTitle">${title}</h3>${intro}<form id="frm">${rows}<div class="row wrap" style="margin-top:18px">${onDelete?`<button type="button" class="btn danger" id="frmDel">${t('common.delete')}</button>`:''}<span class="grow"></span><button type="button" class="btn ghost" onclick="closeModal()">${t('common.cancel')}</button><button class="btn primary">${submitLabel || t('common.save')}</button></div>${footer ? `<div style="text-align:center;margin-top:14px">${footer}</div>` : ''}</form></div>`;
   m.classList.add('open');
   const form = document.getElementById('frm'), flat = fields.flat();
-  form.onsubmit = e => { e.preventDefault(); const fd = new FormData(form), out = {};
-    flat.forEach(f => { let v = (fd.get(f.k) ?? '').toString().trim(); if(f.type==='number') v = v==='' ? null : Number(v); out[f.k] = v; });
+  form.onsubmit = async e => { e.preventDefault(); const fd = new FormData(form), out = {};
+    flat.forEach(f => { if(f.type==='checks'){ out[f.k] = fd.getAll(f.k); return; } let v = (fd.get(f.k) ?? '').toString().trim(); if(f.type==='number') v = v==='' ? null : Number(v); out[f.k] = v; });
+    if(onSubmit){ const btn = form.querySelector('button.primary'); btn.disabled = true; btn.classList.add('busy');
+      let ok = false; try { ok = await onSubmit(out); } finally { btn.disabled = false; btn.classList.remove('busy'); }
+      if(ok){ closeModal(); render(); } return; }
     onSave(out); save(); closeModal(); render(); };
   if(onDelete) document.getElementById('frmDel').onclick = () => { if(confirm(t('common.deleteConfirm'))){ onDelete(); save(); closeModal(); render(); } };
   after && after(form);
   setTimeout(() => form.querySelector('input,select,textarea')?.focus(), 30);
+}
+// Photo picker inside a form: preview, resize before saving, remove.
+function wirePhoto(form, placeholder){
+  const inp = form.querySelector('#photoIn'), hid = form.photo, prev = form.querySelector('#photoPrev'), del = form.querySelector('#photoDel'), btn = form.querySelector('#photoBtn');
+  const show = url => { hid.value = url; prev.innerHTML = url ? `<img src="${url}" alt="">` : (typeof placeholder === 'function' ? placeholder() : placeholder); del.hidden = !url; btn.textContent = t(url ? 'form.photoChange' : 'form.photoAdd'); };
+  inp.onchange = () => { const f = inp.files[0]; if(f) resizeImage(f).then(show).catch(() => toast(t('form.photoError'))); inp.value = ''; };
+  del.onclick = () => show('');
 }
 function closeModal(){ document.getElementById('modal').classList.remove('open'); }
 document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
@@ -708,12 +729,7 @@ function editPet(id){
     fields:[{k:'photo',l:t('form.photo'),type:'photo',icon:SPECIES[p?.species]||'📷'}, {k:'name',l:t('form.name'),req:1,ph:t('form.namePh')}, [{k:'species',l:t('pet.species'),type:'select',opts:optsOf(Object.keys(SPECIES),'species.',SPECIES)},{k:'breed',l:t('pet.breed'),ph:t('form.breedPh')}],
       [{k:'sex',l:t('pet.sex'),type:'select',opts:{'':'—',Female:t('sex.Female'),Male:t('sex.Male')}},{k:'birthday',l:t('pet.birthday'),type:'date'}], {k:'food',l:t('pet.diet'),ph:t('form.dietPh')},
       [{k:'vetName',l:t('pet.vet')},{k:'vetPhone',l:t('pet.vetPhone'),type:'tel'}], [{k:'microchip',l:t('pet.microchip')},{k:'insurance',l:t('pet.insurance')}], {k:'notes',l:t('pet.notes'),type:'textarea',ph:t('form.notesPh')}],
-    after: form => {
-      const inp = form.querySelector('#photoIn'), hid = form.photo, prev = form.querySelector('#photoPrev'), del = form.querySelector('#photoDel'), btn = form.querySelector('#photoBtn');
-      const show = url => { hid.value = url; prev.innerHTML = url ? `<img src="${url}" alt="">` : (SPECIES[form.species.value]||'📷'); del.hidden = !url; btn.textContent = t(url ? 'form.photoChange' : 'form.photoAdd'); };
-      inp.onchange = () => { const f = inp.files[0]; if(f) resizeImage(f).then(show).catch(() => toast(t('form.photoError'))); inp.value = ''; };
-      del.onclick = () => show('');
-    },
+    after: form => wirePhoto(form, () => SPECIES[form.species.value] || '📷'),
     onSave: d => {
       const target = p || {id:uid()}, before = target.photo;
       Object.assign(target, d); if(!d.photo) delete target.photo;
@@ -793,11 +809,11 @@ function editExpense(id, preset={}){
 }
 
 /* ---------- boot ---------- */
-load(); applyTheme(); render(); loadPlaces();
+load(); applyTheme(); render(); loadPlaces(); mkInit();
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
   if(document.getElementById('modal').classList.contains('open')) return;
-  if(view==='services' && !placeSel) renderPlaceList();   // refresh open/closed badges without rebuilding the map or losing search focus
+  if(view==='services' && !placeSel){ renderPlaceList(); renderMasterList(); }   // refresh open/closed badges without rebuilding the map or losing search focus
   else render();
 }, 60000);
 

@@ -1,0 +1,9 @@
+/* Pawly settings.
+ * Leave both values empty → the marketplace runs in DEMO mode (sample masters, data stays on this device).
+ * Paste your Supabase project values → real shared marketplace with accounts, bookings and reviews.
+ * Where to find them: Supabase → Project Settings → API → "Project URL" and "anon public" key.
+ * The anon key is meant to be public; the database rules in supabase/schema.sql protect the data. */
+window.PAWLY_CONFIG = {
+  supabaseUrl: '',
+  supabaseAnonKey: ''
+};
