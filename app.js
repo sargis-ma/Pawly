@@ -237,11 +237,28 @@ const DAYS = ['sun','mon','tue','wed','thu','fri','sat'];
 const DAY_LABEL = {mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
 const PLACE_ICON = {vet:'🩺',grooming:'✂️',shop:'🛍️',hotel:'🏨',training:'🎓'};
 const CUR = {AMD:'֏',USD:'$',EUR:'€',RUB:'₽'};
+const PLACE_TYPES = {vet:'Vet clinic', grooming:'Grooming', shop:'Pet shop', hotel:'Pet hotel', training:'Training'};
+let plLoading = false;
 function loadPlaces(){
+  if(plLoading) return; plLoading = true;
   fetch('data/places.json').then(r => { if(!r.ok) throw 0; return r.json(); })
-    .then(d => { PL = d; plErr = false; if(view==='services') render(); })
-    .catch(() => { plErr = true; if(view==='services') render(); });
+    .then(d => { PL = normalizePlaces(d); plErr = false; })
+    .catch(() => { plErr = true; })
+    .finally(() => { plLoading = false; if(view==='services') render(); });
 }
+// Accepts both file formats: hours as "10:00-20:00" strings or [[open,close]] lists,
+// prices as priceFrom (null = price on request) or price/priceMax.
+function normalizePlaces(d){
+  const hoursOf = h => Object.fromEntries(Object.entries(h || {}).map(([day, v]) => [day,
+    v == null || v === '' ? [] : Array.isArray(v) ? v : String(v).split(',').map(r => r.trim().split('-').map(t => t.trim())).filter(r => r.length === 2)]));
+  const places = (Array.isArray(d) ? d : d.places || []).map(p => ({...p,
+    hours: hoursOf(p.hours),
+    services: (p.services || []).map(s => 'priceFrom' in s && !('price' in s) ? {...s, price: s.priceFrom, from: true} : s)}));
+  const types = {...PLACE_TYPES, ...(d.types || {})};
+  return {...(Array.isArray(d) ? {} : d), types: Object.fromEntries(Object.entries(types).filter(([k]) => places.some(p => p.type === k))), currency: d.currency || 'AMD', places};
+}
+const districtOf = p => p.district || 'District not specified';
+function fmtDuration(m){ if(!m) return ''; if(m % 1440 === 0) return `${m/1440} day${m > 1440 ? 's' : ''}`; const h = Math.floor(m/60), r = m % 60; return h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`; }
 const toMin = s => { const [h,m] = s.split(':'); return +h*60 + +m; };
 const is247 = p => DAYS.every(d => (p.hours?.[d]||[]).some(([a,b]) => a==='00:00' && b==='24:00'));
 // → {open, until, soon} when open, or {open:false, day, time} with the next opening (day = days from today)
@@ -263,7 +280,7 @@ function openPill(p){
   return `<span class="pill">Closed · opens ${when}${fmtTime(s.time)}</span>`;
 }
 const priceFmt = n => { const c = PL?.currency || 'AMD', sym = CUR[c] || c; const v = Math.round(n).toLocaleString(); return c==='AMD' || !CUR[c] ? `${v} ${sym}` : `${sym}${v}`; };
-function priceText(s){ if(s.price === 0 && !s.priceMax) return 'Free'; return s.priceMax ? `${priceFmt(s.price)} – ${priceFmt(s.priceMax)}` : priceFmt(s.price); }
+function priceText(s){ if(s.price == null) return '<span class="muted">цена уточняется</span>'; if(s.price === 0 && !s.priceMax) return 'Free'; return s.priceMax ? `${priceFmt(s.price)} – ${priceFmt(s.priceMax)}` : `${s.from ? 'from ' : ''}${priceFmt(s.price)}`; }
 const minPrice = p => { const v = (p.services||[]).map(s => s.price).filter(n => n > 0); return v.length ? Math.min(...v) : null; };
 // distance in km between two {lat,lng} points (haversine)
 function distKm(a, b){ const R = 6371, r = x => x*Math.PI/180, dLat = r(b.lat-a.lat), dLng = r(b.lng-a.lng);
@@ -294,7 +311,7 @@ function vServices(){
     <div class="seg" role="tablist" aria-label="View">${[['list','☰ List'],['map','🗺 Map']].map(([k,l]) => `<button role="tab" aria-selected="${pf.mode===k}" class="${pf.mode===k?'on':''}" onclick="setPlaceMode('${k}')">${l}</button>`).join('')}</div></div>`;
   if(plErr) return head + `<div class="card empty"><div class="e">📍</div><p>Couldn't load the list of places.<br><span class="sm">Check your connection — or if you opened index.html as a file, open the app from its web address instead.</span></p><button class="btn" onclick="plErr=false;loadPlaces();render()">Try again</button></div>`;
   if(!PL){ loadPlaces(); return head + `<div class="card empty">Loading places…</div>`; }
-  const types = PL.types || {}, districts = [...new Set(PL.places.map(p => p.district))].sort();
+  const types = PL.types || {}, districts = [...new Set(PL.places.map(p => p.district).filter(Boolean))].sort();
   return head + `
   <div class="search"><span>🔍</span><input id="placeSearch" type="search" placeholder="Search by name, service or address" value="${esc(pf.q)}" oninput="pf.q=this.value;renderPlaceList()" autocomplete="off"></div>
   <div class="chips">${chip('All types', pf.type==='all', "pf.type='all'")}${Object.entries(types).map(([k,l]) => chip(`${PLACE_ICON[k]||'📍'} ${esc(l)}`, pf.type===k, `pf.type='${k}'`)).join('')}</div>
@@ -313,7 +330,7 @@ function renderPlaceList(){
   if(pf.mode==='map') return renderPlaceMap(list);
   document.getElementById('placeList').innerHTML = list.map(p => { const mp = minPrice(p);
     return `<div class="card placecard" role="button" tabindex="0" onclick="go('services','${p.id}')" onkeydown="if(event.key==='Enter')go('services','${p.id}')">
-      <div class="row" style="align-items:flex-start"><div class="avatar">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(PL.types?.[p.type]||p.type)} · ${esc(p.district)}</div></div></div>
+      <div class="row" style="align-items:flex-start"><div class="avatar">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(PL.types?.[p.type]||p.type)} · ${esc(districtOf(p))}</div></div></div>
       <div class="muted sm" style="margin:10px 0">${esc(p.address)}</div>
       <div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}${mp!=null?`<span class="pill">from ${priceFmt(mp)}</span>`:''}</div></div>`; }).join('')
     || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>No places match.</p><button class="btn sm" onclick="Object.assign(pf,{q:'',type:'all',district:'all',openNow:false});render()">Clear filters</button></div>`;
@@ -363,11 +380,11 @@ function vPlace(p){
   const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.lat!=null && p.lng!=null ? `${p.lat},${p.lng}` : `${p.name}, ${p.address}`)}`;
   const hours = is247(p) ? `<p style="margin:0">Open 24 hours, every day</p>` : `<dl class="kv hours">${order.map(d => `<dt class="${d===today?'today':''}">${DAY_LABEL[d]}</dt><dd class="${d===today?'today':''}">${(p.hours?.[d]||[]).length ? p.hours[d].map(([a,b]) => `${fmtTime(a)} – ${fmtTime(b)}`).join(', ') : '<span class="muted">Closed</span>'}</dd>`).join('')}</dl>`;
   return `<button class="btn ghost sm back" onclick="go('services')">← All services</button>
-  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(PL.types?.[p.type]||p.type)} · ${esc(p.district)}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div></div></div>
+  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(PL.types?.[p.type]||p.type)} · ${esc(districtOf(p))}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div></div></div>
   <div class="actions">
     ${p.phone ? `<a class="btn" href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">📞 Call</a>` : ''}
     <a class="btn" href="${route}" target="_blank" rel="noopener">🧭 Directions</a>
-    <button class="btn primary" onclick="toast('Online booking is coming soon')">📅 Book</button>
+    <button class="btn primary" onclick="toast('Онлайн-запись — скоро')">📅 Book</button>
   </div>
   <div class="grid g2">
     <div class="grid">
@@ -376,8 +393,8 @@ function vPlace(p){
         ${(p.features||[]).length ? `<div class="row wrap" style="gap:6px;margin-top:12px">${p.features.map(f => `<span class="pill">${esc(f)}</span>`).join('')}</div>` : ''}</div>
       <div class="card"><h2>Opening hours</h2>${hours}</div>
     </div>
-    <div class="card"><h2>Services & prices</h2><div class="list">${(p.services||[]).map(s => `<div class="li"><div class="grow"><div>${esc(s.name)}</div>${s.note?`<div class="muted sm">${esc(s.note)}</div>`:''}</div><b class="price">${priceText(s)}</b></div>`).join('') || '<p class="muted sm">No services listed.</p>'}</div>
-      ${PL.updated?`<p class="muted sm" style="margin:12px 0 0">Prices updated ${fmtLong(PL.updated)} · may change, check with the place.</p>`:''}</div>
+    <div class="card"><h2>Services & prices</h2><div class="list">${(p.services||[]).map(s => `<div class="li"><div class="grow"><div>${esc(s.name)}</div>${s.duration||s.note?`<div class="muted sm">${[s.duration?`⏱ ${fmtDuration(s.duration)}`:'', s.note?esc(s.note):''].filter(Boolean).join(' · ')}</div>`:''}</div><b class="price">${priceText(s)}</b></div>`).join('') || '<p class="muted sm">No services listed.</p>'}</div>
+      ${PL.updated||PL.source?`<p class="muted sm" style="margin:12px 0 0">${PL.source?`Source: ${esc(PL.source)}`:`Prices updated ${fmtLong(PL.updated)}`} · prices and durations are approximate, check with the place.</p>`:''}</div>
   </div>`;
 }
 
@@ -505,7 +522,7 @@ function editExpense(id, preset={}){
 }
 
 /* ---------- boot ---------- */
-load(); render();
+load(); render(); loadPlaces();
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
   if(document.getElementById('modal').classList.contains('open')) return;

@@ -1,225 +1,714 @@
 {
-  "_about": "Sample listings for the Services section. All places, phone numbers and prices are made up — replace with real ones. Hours: list of [open, close] per day in 24h time; [] = closed; a close time earlier than open means past midnight; [\"00:00\",\"24:00\"] = all day.",
-  "updated": "2026-11-30",
-  "currency": "AMD",
-  "types": {
-    "vet": "Vet clinic",
-    "grooming": "Grooming",
-    "shop": "Pet shop",
-    "hotel": "Pet hotel",
-    "training": "Training"
-  },
+  "source": "Google Maps, 2026-11-30",
+  "demo": true,
+  "note": "priceFrom = null означает «цена уточняется». Длительности примерные. district = null — район не уточнён.",
   "places": [
     {
-      "id": "zoovet-kentron",
-      "name": "ZooVet Center",
+      "id": "amiryanvet",
       "type": "vet",
-      "district": "Kentron",
-      "address": "Pushkin St 12, Yerevan",
-      "phone": "+374 10 000 101",
-      "lat": 40.1823, "lng": 44.5108,
-      "description": "Full-service veterinary clinic with in-house lab, X-ray and surgery.",
-      "features": ["Emergency 24/7", "Lab & X-ray", "Cards accepted"],
+      "name": "AmiryanVet",
+      "district": "Кентрон",
+      "address": "ул. Царя Папа, 10/2",
+      "phone": "+374 12 560119",
+      "lat": 40.18022,
+      "lng": 44.50905,
       "hours": {
-        "mon": [["00:00", "24:00"]], "tue": [["00:00", "24:00"]], "wed": [["00:00", "24:00"]],
-        "thu": [["00:00", "24:00"]], "fri": [["00:00", "24:00"]], "sat": [["00:00", "24:00"]], "sun": [["00:00", "24:00"]]
+        "mon": "10:00-20:00",
+        "tue": "10:00-20:00",
+        "wed": "10:00-20:00",
+        "thu": "10:00-20:00",
+        "fri": "10:00-20:00",
+        "sat": "10:00-20:00",
+        "sun": "10:00-20:00"
       },
       "services": [
-        { "name": "Consultation", "price": 5000 },
-        { "name": "Vaccination (incl. vaccine)", "price": 8000, "priceMax": 15000 },
-        { "name": "Blood test, full panel", "price": 12000 },
-        { "name": "X-ray", "price": 10000 },
-        { "name": "Spay / neuter (cat)", "price": 35000 },
-        { "name": "Night emergency visit", "price": 15000 }
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Вакцинация",
+          "priceFrom": null,
+          "duration": 20
+        },
+        {
+          "id": "s3",
+          "name": "Анализ на антитела к бешенству",
+          "priceFrom": null,
+          "duration": 20
+        },
+        {
+          "id": "s4",
+          "name": "Подготовка к вывозу за границу",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s5",
+          "name": "Передержка (сутки)",
+          "priceFrom": null,
+          "duration": 1440
+        }
       ]
     },
     {
-      "id": "doctor-paws-arabkir",
-      "name": "Doctor Paws Clinic",
+      "id": "quercus",
       "type": "vet",
-      "district": "Arabkir",
-      "address": "Komitas Ave 40, Yerevan",
-      "phone": "+374 10 000 102",
-      "lat": 40.2058, "lng": 44.5049,
-      "description": "Friendly neighbourhood clinic, cat-friendly waiting room.",
-      "features": ["Home visits", "Cat-friendly", "Parking"],
+      "name": "Quercus Veterinary Clinic",
+      "district": "Кентрон",
+      "address": "ул. Туманяна, 33",
+      "phone": "+374 91 403441",
+      "lat": 40.18645,
+      "lng": 44.51141,
       "hours": {
-        "mon": [["09:00", "20:00"]], "tue": [["09:00", "20:00"]], "wed": [["09:00", "20:00"]],
-        "thu": [["09:00", "20:00"]], "fri": [["09:00", "20:00"]], "sat": [["10:00", "17:00"]], "sun": []
+        "mon": "10:00-19:00",
+        "tue": "10:00-19:00",
+        "wed": "10:00-19:00",
+        "thu": "10:00-19:00",
+        "fri": "10:00-19:00",
+        "sat": "10:00-19:00",
+        "sun": "10:00-19:00"
       },
       "services": [
-        { "name": "Consultation", "price": 4000 },
-        { "name": "Home visit", "price": 10000, "note": "within Yerevan" },
-        { "name": "Vaccination (incl. vaccine)", "price": 7000, "priceMax": 13000 },
-        { "name": "Dental cleaning", "price": 25000 },
-        { "name": "Microchipping", "price": 6000 }
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Стерилизация / кастрация",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s3",
+          "name": "Хирургия (консультация)",
+          "priceFrom": null,
+          "duration": 30
+        }
       ]
     },
     {
-      "id": "fluffy-grooming-davtashen",
-      "name": "Fluffy Grooming Studio",
+      "id": "vet-line",
+      "type": "vet",
+      "name": "Vet Line",
+      "district": "Арабкир",
+      "address": "пр. Комитаса, 6",
+      "phone": "+374 10 279999",
+      "lat": 40.20027,
+      "lng": 44.49332,
+      "hours": {
+        "mon": "00:00-24:00",
+        "tue": "00:00-24:00",
+        "wed": "00:00-24:00",
+        "thu": "00:00-24:00",
+        "fri": "00:00-24:00",
+        "sat": "00:00-24:00",
+        "sun": "00:00-24:00"
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Вакцинация",
+          "priceFrom": null,
+          "duration": 20
+        },
+        {
+          "id": "s3",
+          "name": "Экстренная помощь",
+          "priceFrom": null,
+          "duration": 60
+        },
+        {
+          "id": "s4",
+          "name": "Лечение",
+          "priceFrom": null,
+          "duration": 45
+        }
+      ]
+    },
+    {
+      "id": "vetexpert",
+      "type": "vet",
+      "name": "Vetexpert Veterinary Group",
+      "district": "Арабкир",
+      "address": "пр. Азатутян, 14",
+      "phone": "+374 10 209966",
+      "lat": 40.20512,
+      "lng": 44.52603,
+      "hours": {
+        "mon": "09:00-22:00",
+        "tue": "09:00-22:00",
+        "wed": "09:00-22:00",
+        "thu": "09:00-22:00",
+        "fri": "09:00-22:00",
+        "sat": "09:00-22:00",
+        "sun": null
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Диагностика",
+          "priceFrom": null,
+          "duration": 45
+        },
+        {
+          "id": "s3",
+          "name": "Обработка от паразитов",
+          "priceFrom": null,
+          "duration": 15
+        },
+        {
+          "id": "s4",
+          "name": "Передержка (сутки)",
+          "priceFrom": null,
+          "duration": 1440
+        }
+      ]
+    },
+    {
+      "id": "oscar-vet",
+      "type": "vet",
+      "name": "Oscar Vet",
+      "district": "Аджапняк",
+      "address": "ул. Алабяна, 19",
+      "phone": "+374 96 209008",
+      "lat": 40.19415,
+      "lng": 44.47837,
+      "hours": {
+        "mon": "11:00-19:00",
+        "tue": "11:00-19:00",
+        "wed": "11:00-19:00",
+        "thu": "11:00-19:00",
+        "fri": "11:00-19:00",
+        "sat": "11:00-19:00",
+        "sun": "11:00-19:00"
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Лечение",
+          "priceFrom": null,
+          "duration": 45
+        }
+      ]
+    },
+    {
+      "id": "vet-express",
+      "type": "vet",
+      "name": "Vet Express",
+      "district": "Канакер-Зейтун",
+      "address": "ул. Давида Анахта, 7",
+      "phone": "+374 43 209966",
+      "lat": 40.20453,
+      "lng": 44.52849,
+      "hours": {
+        "mon": "10:00-22:00",
+        "tue": "10:00-22:00",
+        "wed": "10:00-22:00",
+        "thu": "10:00-22:00",
+        "fri": "10:00-22:00",
+        "sat": "10:00-22:00",
+        "sun": "10:00-22:00"
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Вакцинация",
+          "priceFrom": null,
+          "duration": 20
+        },
+        {
+          "id": "s3",
+          "name": "Дегельминтизация",
+          "priceFrom": null,
+          "duration": 15
+        },
+        {
+          "id": "s4",
+          "name": "Подготовка к перевозке",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s5",
+          "name": "Груминг",
+          "priceFrom": null,
+          "duration": 90
+        }
+      ]
+    },
+    {
+      "id": "vet-family",
+      "type": "vet",
+      "name": "Vet Family",
+      "district": "Арабкир",
+      "address": "ул. Овсепа Эмина, 91",
+      "phone": "+374 96 577588",
+      "lat": 40.20802,
+      "lng": 44.49984,
+      "hours": {
+        "mon": "10:00-18:00",
+        "tue": "10:00-18:00",
+        "wed": "10:00-18:00",
+        "thu": "10:00-18:00",
+        "fri": "10:00-18:00",
+        "sat": "10:00-18:00",
+        "sun": "10:00-18:00"
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Лечение",
+          "priceFrom": null,
+          "duration": 45
+        },
+        {
+          "id": "s3",
+          "name": "Подготовка к вывозу",
+          "priceFrom": null,
+          "duration": 30
+        }
+      ]
+    },
+    {
+      "id": "artvet",
+      "type": "vet",
+      "name": "ArtVet",
+      "district": "Арабкир",
+      "address": "ул. Генерала Бабаяна, 10/1",
+      "phone": "+374 95 105705",
+      "lat": 40.19979,
+      "lng": 44.51702,
+      "hours": {
+        "mon": "11:00-20:00",
+        "tue": "11:00-20:00",
+        "wed": "11:00-20:00",
+        "thu": "11:00-20:00",
+        "fri": "11:00-20:00",
+        "sat": "11:00-20:00",
+        "sun": "12:00-20:00"
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Вакцинация",
+          "priceFrom": null,
+          "duration": 20
+        },
+        {
+          "id": "s3",
+          "name": "Лечение",
+          "priceFrom": null,
+          "duration": 45
+        }
+      ]
+    },
+    {
+      "id": "alphavet",
+      "type": "vet",
+      "name": "AlphaVet",
+      "district": "Арабкир",
+      "address": "ул. Наири Зарьяна, 21",
+      "phone": "+374 98 532099",
+      "lat": 40.20451,
+      "lng": 44.51449,
+      "hours": {
+        "mon": "10:00-19:00",
+        "tue": "10:00-19:00",
+        "wed": "10:00-19:00",
+        "thu": "10:00-19:00",
+        "fri": "10:00-19:00",
+        "sat": "10:00-19:00",
+        "sun": null
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Вакцинация",
+          "priceFrom": null,
+          "duration": 20
+        },
+        {
+          "id": "s3",
+          "name": "Стерилизация / кастрация",
+          "priceFrom": null,
+          "duration": 120
+        }
+      ]
+    },
+    {
+      "id": "vethome",
+      "type": "vet",
+      "name": "VetHome",
+      "district": "Давташен",
+      "address": "Давташен, 1-й квартал, 36/4",
+      "phone": "+374 10 366788",
+      "lat": 40.22227,
+      "lng": 44.49131,
+      "hours": {
+        "mon": "11:00-22:00",
+        "tue": "11:00-22:00",
+        "wed": "11:00-22:00",
+        "thu": "11:00-22:00",
+        "fri": "11:00-22:00",
+        "sat": "11:00-22:00",
+        "sun": null
+      },
+      "services": [
+        {
+          "id": "s1",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        },
+        {
+          "id": "s2",
+          "name": "Срочная помощь",
+          "priceFrom": null,
+          "duration": 60
+        },
+        {
+          "id": "s3",
+          "name": "Мытьё",
+          "priceFrom": null,
+          "duration": 60
+        }
+      ]
+    },
+    {
+      "id": "groom",
       "type": "grooming",
-      "district": "Davtashen",
-      "address": "Davtashen 3rd district, 18, Yerevan",
-      "phone": "+374 10 000 103",
-      "lat": 40.2275, "lng": 44.4935,
-      "description": "Breed cuts, bathing and spa for dogs and cats. Gentle handling for nervous pets.",
-      "features": ["Cats & dogs", "By appointment"],
+      "name": "Groom",
+      "district": "Кентрон",
+      "address": "ул. Варданац, 14/2",
+      "phone": "+374 33 310013",
+      "lat": 40.17658,
+      "lng": 44.51817,
       "hours": {
-        "mon": [], "tue": [["10:00", "19:00"]], "wed": [["10:00", "19:00"]],
-        "thu": [["10:00", "19:00"]], "fri": [["10:00", "19:00"]], "sat": [["10:00", "18:00"]], "sun": [["11:00", "16:00"]]
+        "mon": "10:00-22:00",
+        "tue": "10:00-22:00",
+        "wed": "10:00-22:00",
+        "thu": "10:00-22:00",
+        "fri": "10:00-22:00",
+        "sat": "10:00-22:00",
+        "sun": "10:00-22:00"
       },
       "services": [
-        { "name": "Bath & dry — small dog", "price": 6000 },
-        { "name": "Bath & dry — large dog", "price": 10000, "priceMax": 14000 },
-        { "name": "Full grooming (breed cut)", "price": 12000, "priceMax": 25000 },
-        { "name": "Cat grooming", "price": 9000 },
-        { "name": "Nail trim", "price": 2000 }
+        {
+          "id": "s1",
+          "name": "Комплексный груминг",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s2",
+          "name": "Уход за шерстью",
+          "priceFrom": null,
+          "duration": 60
+        },
+        {
+          "id": "s3",
+          "name": "Дневной присмотр",
+          "priceFrom": null,
+          "duration": 480
+        }
       ]
     },
     {
-      "id": "happy-tails-ajapnyak",
-      "name": "Happy Tails Grooming",
+      "id": "barberdog",
       "type": "grooming",
-      "district": "Ajapnyak",
-      "address": "Halabyan St 21, Yerevan",
-      "phone": "+374 10 000 104",
-      "lat": 40.2013, "lng": 44.4662,
-      "description": "Quick walk-in nail trims and full grooming for all sizes.",
-      "features": ["Walk-ins welcome", "Parking"],
+      "name": "BARBERDOG",
+      "district": "Арабкир",
+      "address": "ул. Арама Хачатуряна, 3",
+      "phone": "+374 55 596710",
+      "lat": 40.20304,
+      "lng": 44.49194,
       "hours": {
-        "mon": [["09:00", "18:00"]], "tue": [["09:00", "18:00"]], "wed": [["09:00", "18:00"]],
-        "thu": [["09:00", "18:00"]], "fri": [["09:00", "18:00"]], "sat": [["09:00", "15:00"]], "sun": []
+        "mon": "10:00-20:00",
+        "tue": "10:00-20:00",
+        "wed": "10:00-20:00",
+        "thu": "10:00-20:00",
+        "fri": "10:00-20:00",
+        "sat": "10:00-20:00",
+        "sun": "10:00-20:00"
       },
       "services": [
-        { "name": "Nail trim", "price": 1500 },
-        { "name": "Ear cleaning", "price": 1500 },
-        { "name": "Bath & brush", "price": 5000, "priceMax": 9000 },
-        { "name": "Full grooming", "price": 10000, "priceMax": 20000 }
+        {
+          "id": "s1",
+          "name": "Комплексный груминг",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s2",
+          "name": "Породная стрижка",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s3",
+          "name": "Стрижка когтей",
+          "priceFrom": null,
+          "duration": 15
+        }
       ]
     },
     {
-      "id": "petland-malatia",
-      "name": "PetLand Market",
-      "type": "shop",
-      "district": "Malatia-Sebastia",
-      "address": "Sebastia St 54, Yerevan",
-      "phone": "+374 10 000 105",
-      "lat": 40.1735, "lng": 44.4468,
-      "description": "Big pet supermarket: food, litter, toys, aquariums and accessories.",
-      "features": ["Delivery", "Cards accepted", "Parking"],
+      "id": "woof",
+      "type": "grooming",
+      "name": "Woof Grooming Salon",
+      "district": "Арабкир",
+      "address": "ул. Бабаяна, 6",
+      "phone": "+374 98 389977",
+      "lat": 40.19811,
+      "lng": 44.52167,
       "hours": {
-        "mon": [["09:00", "22:00"]], "tue": [["09:00", "22:00"]], "wed": [["09:00", "22:00"]],
-        "thu": [["09:00", "22:00"]], "fri": [["09:00", "22:00"]], "sat": [["09:00", "22:00"]], "sun": [["10:00", "21:00"]]
+        "mon": "11:00-21:00",
+        "tue": "11:00-21:00",
+        "wed": "11:00-21:00",
+        "thu": "11:00-21:00",
+        "fri": "11:00-21:00",
+        "sat": "11:00-21:00",
+        "sun": "11:00-21:00"
       },
       "services": [
-        { "name": "Home delivery", "price": 1000, "note": "free over 20,000" },
-        { "name": "Dry dog food 15 kg", "price": 18000, "priceMax": 42000 },
-        { "name": "Cat litter 10 L", "price": 3500 },
-        { "name": "Collar engraving", "price": 2500 }
+        {
+          "id": "s1",
+          "name": "Комплекс для крупных собак",
+          "priceFrom": null,
+          "duration": 180
+        },
+        {
+          "id": "s2",
+          "name": "Стрижка",
+          "priceFrom": null,
+          "duration": 90
+        },
+        {
+          "id": "s3",
+          "name": "Мытьё",
+          "priceFrom": null,
+          "duration": 60
+        }
       ]
     },
     {
-      "id": "zoomart-nornork",
-      "name": "ZooMart",
-      "type": "shop",
-      "district": "Nor Nork",
-      "address": "Gai Ave 9, Yerevan",
-      "phone": "+374 10 000 106",
-      "lat": 40.1992, "lng": 44.5612,
-      "description": "Neighbourhood pet shop open late, with a small grooming corner.",
-      "features": ["Open late", "Delivery"],
+      "id": "magigroomlab",
+      "type": "grooming",
+      "name": "MagiGroomLab",
+      "district": "Арабкир",
+      "address": "ул. Генерала Бабаяна, 10/1",
+      "phone": "+374 94 808753",
+      "lat": 40.19956,
+      "lng": 44.51904,
       "hours": {
-        "mon": [["10:00", "01:00"]], "tue": [["10:00", "01:00"]], "wed": [["10:00", "01:00"]],
-        "thu": [["10:00", "01:00"]], "fri": [["10:00", "02:00"]], "sat": [["10:00", "02:00"]], "sun": [["12:00", "22:00"]]
+        "mon": "11:00-20:00",
+        "tue": "11:00-20:00",
+        "wed": "11:00-20:00",
+        "thu": "11:00-20:00",
+        "fri": "11:00-20:00",
+        "sat": "11:00-20:00",
+        "sun": "12:00-19:00"
       },
       "services": [
-        { "name": "Home delivery", "price": 800 },
-        { "name": "Nail trim", "price": 1500 },
-        { "name": "Pet food samples", "price": 0 }
+        {
+          "id": "s1",
+          "name": "Комплексный груминг",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s2",
+          "name": "Тримминг",
+          "priceFrom": null,
+          "duration": 120
+        }
       ]
     },
     {
-      "id": "cozy-paws-hotel-shengavit",
-      "name": "Cozy Paws Pet Hotel",
-      "type": "hotel",
-      "district": "Shengavit",
-      "address": "Bagratunyats Ave 33, Yerevan",
-      "phone": "+374 10 000 107",
-      "lat": 40.1515, "lng": 44.4918,
-      "description": "Boarding with private rooms, daily walks and photo updates for owners.",
-      "features": ["Daily photo updates", "Vet on call", "Pick-up service"],
+      "id": "layma",
+      "type": "grooming",
+      "name": "Layma Vet & Grooming",
+      "district": null,
+      "address": "ул. Эдуарда Исабекяна, 2/1",
+      "phone": "+374 77 408310",
+      "lat": 40.18501,
+      "lng": 44.54319,
       "hours": {
-        "mon": [["08:00", "20:00"]], "tue": [["08:00", "20:00"]], "wed": [["08:00", "20:00"]],
-        "thu": [["08:00", "20:00"]], "fri": [["08:00", "20:00"]], "sat": [["09:00", "18:00"]], "sun": [["09:00", "18:00"]]
+        "mon": "10:00-22:00",
+        "tue": "10:00-22:00",
+        "wed": "10:00-22:00",
+        "thu": "10:00-22:00",
+        "fri": "10:00-22:00",
+        "sat": "10:00-22:00",
+        "sun": "10:00-22:00"
       },
       "services": [
-        { "name": "Dog boarding", "price": 7000, "note": "per night" },
-        { "name": "Cat boarding", "price": 5000, "note": "per night" },
-        { "name": "Day care", "price": 4000, "note": "per day" },
-        { "name": "Pick-up & drop-off", "price": 3000 }
+        {
+          "id": "s1",
+          "name": "Груминг",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s2",
+          "name": "Осмотр",
+          "priceFrom": null,
+          "duration": 30
+        }
       ]
     },
     {
-      "id": "good-dog-academy-erebuni",
-      "name": "Good Dog Academy",
-      "type": "training",
-      "district": "Erebuni",
-      "address": "Erebuni St 15, Yerevan",
-      "phone": "+374 10 000 108",
-      "lat": 40.1412, "lng": 44.5287,
-      "description": "Puppy classes, obedience and behaviour correction with certified trainers.",
-      "features": ["Group & private", "Outdoor field"],
+      "id": "bb-grooming",
+      "type": "grooming",
+      "name": "BB Grooming",
+      "district": "Арабкир",
+      "address": "ул. Гюльбенкяна, 39Б",
+      "phone": "+374 55 105411",
+      "lat": 40.20241,
+      "lng": 44.49408,
       "hours": {
-        "mon": [], "tue": [["16:00", "21:00"]], "wed": [["16:00", "21:00"]],
-        "thu": [["16:00", "21:00"]], "fri": [["16:00", "21:00"]], "sat": [["10:00", "14:00"], ["16:00", "19:00"]], "sun": [["10:00", "14:00"]]
+        "mon": "09:30-21:00",
+        "tue": "09:30-21:00",
+        "wed": "09:30-21:00",
+        "thu": "09:30-21:00",
+        "fri": "09:30-21:00",
+        "sat": "09:30-21:00",
+        "sun": "09:30-21:00"
       },
       "services": [
-        { "name": "Puppy class (group)", "price": 5000, "note": "per session" },
-        { "name": "Obedience course, 8 sessions", "price": 45000 },
-        { "name": "Private session", "price": 12000 },
-        { "name": "Behaviour consultation", "price": 15000 }
+        {
+          "id": "s1",
+          "name": "Груминг собак",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s2",
+          "name": "Груминг кошек",
+          "priceFrom": null,
+          "duration": 90
+        },
+        {
+          "id": "s3",
+          "name": "Мытьё",
+          "priceFrom": null,
+          "duration": 60
+        }
       ]
     },
     {
-      "id": "vetcare-avan",
-      "name": "VetCare Avan",
-      "type": "vet",
-      "district": "Avan",
-      "address": "Avan, Acharyan St 7, Yerevan",
-      "phone": "+374 10 000 109",
-      "lat": 40.2195, "lng": 44.5762,
-      "description": "Small clinic focused on preventive care and vaccinations.",
-      "features": ["Vaccination passports", "Parking"],
+      "id": "grooming-room",
+      "type": "grooming",
+      "name": "Grooming Room",
+      "district": "Кентрон",
+      "address": "ул. Абовяна, 34А",
+      "phone": "+374 93 951049",
+      "lat": 40.18488,
+      "lng": 44.52135,
       "hours": {
-        "mon": [["10:00", "14:00"], ["15:00", "19:00"]], "tue": [["10:00", "14:00"], ["15:00", "19:00"]], "wed": [["10:00", "14:00"], ["15:00", "19:00"]],
-        "thu": [["10:00", "14:00"], ["15:00", "19:00"]], "fri": [["10:00", "14:00"], ["15:00", "19:00"]], "sat": [["10:00", "15:00"]], "sun": []
+        "mon": "14:00-19:00",
+        "tue": "14:00-19:00",
+        "wed": "14:00-19:00",
+        "thu": null,
+        "fri": "14:00-19:00",
+        "sat": "14:00-19:00",
+        "sun": "14:00-19:00"
       },
       "services": [
-        { "name": "Consultation", "price": 3500 },
-        { "name": "Vaccination (incl. vaccine)", "price": 6500, "priceMax": 12000 },
-        { "name": "Pet passport", "price": 3000 },
-        { "name": "Deworming", "price": 2500 }
+        {
+          "id": "s1",
+          "name": "Груминг",
+          "priceFrom": null,
+          "duration": 120
+        }
       ]
     },
     {
-      "id": "pet-palace-kanaker",
-      "name": "Pet Palace Boarding",
-      "type": "hotel",
-      "district": "Kanaker-Zeytun",
-      "address": "Paruyr Sevak St 28, Yerevan",
-      "phone": "+374 10 000 110",
-      "lat": 40.2121, "lng": 44.5402,
-      "description": "Home-style boarding for small dogs and cats — no cages.",
-      "features": ["Cage-free", "Small pets only"],
+      "id": "animal-care-center",
+      "type": "grooming",
+      "name": "Animal Care Center",
+      "district": "Кентрон",
+      "address": "ул. Мартироса Сарьяна, 28/4",
+      "phone": "+374 33 554409",
+      "lat": 40.18252,
+      "lng": 44.50458,
       "hours": {
-        "mon": [["09:00", "19:00"]], "tue": [["09:00", "19:00"]], "wed": [["09:00", "19:00"]],
-        "thu": [["09:00", "19:00"]], "fri": [["09:00", "19:00"]], "sat": [["10:00", "16:00"]], "sun": [["10:00", "16:00"]]
+        "mon": "11:00-22:30",
+        "tue": "11:00-22:30",
+        "wed": "11:00-22:30",
+        "thu": "11:00-22:30",
+        "fri": "11:00-22:30",
+        "sat": "11:00-22:30",
+        "sun": "11:00-22:30"
       },
       "services": [
-        { "name": "Small dog boarding", "price": 6000, "note": "per night" },
-        { "name": "Cat boarding", "price": 4500, "note": "per night" },
-        { "name": "Medication during stay", "price": 1000, "note": "per day" }
+        {
+          "id": "s1",
+          "name": "Груминг собак",
+          "priceFrom": null,
+          "duration": 120
+        },
+        {
+          "id": "s2",
+          "name": "Груминг кошек без седации",
+          "priceFrom": null,
+          "duration": 90
+        },
+        {
+          "id": "s3",
+          "name": "Гостиница (сутки)",
+          "priceFrom": null,
+          "duration": 1440
+        }
       ]
     }
   ]
