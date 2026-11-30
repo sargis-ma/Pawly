@@ -83,6 +83,19 @@ dl.kv dd{margin:0;overflow-wrap:anywhere}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}
 .empty .e{font-size:38px}
 .back{margin-bottom:14px}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:12px}
+.search:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
+.search input{flex:1;border:0;background:none;padding:11px 0;outline:none;min-width:0}
+.select{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px;font-size:13px;cursor:pointer}
+.placecard{cursor:pointer;transition:transform .12s,border-color .12s}
+.placecard:hover{transform:translateY(-2px);border-color:var(--accent)}
+.placecard .t{font-weight:650}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.actions .btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:6px}
+.actions .btn.primary{color:#fff}
+@media (prefers-color-scheme:dark){.actions .btn.primary{color:#0e1f1b}}
+dl.hours dt.today,dl.hours dd.today{font-weight:700;color:var(--accent)}
+.price{white-space:nowrap}
 /* modal */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
 #modal.open{display:flex}
@@ -105,4 +118,6 @@ dl.kv dd{margin:0;overflow-wrap:anywhere}
   main{padding-top:max(20px,calc(env(safe-area-inset-top) + 12px))}
   .hbar{grid-template-columns:90px 1fr 60px}
   .two{grid-template-columns:1fr}
+  .nav-btn{font-size:10px;padding:6px 2px}
+  .actions .btn{flex:1;justify-content:center}
 }
