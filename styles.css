@@ -112,6 +112,7 @@ dl.hours dt.today,dl.hours dd.today{font-weight:700;color:var(--accent)}
 .t-vet{background:#d94c4c}.t-grooming{background:#9157d6}.t-shop{background:#e08a1e}.t-hotel{background:#2f7dc9}.t-training{background:#2b9b6e}
 .leaflet-container{font:inherit}
 @media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
+.seg .badge{font-size:10px;padding:0 6px;margin-left:4px;vertical-align:1px}
 /* modal */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
 #modal.open{display:flex}
@@ -134,7 +135,6 @@ dl.hours dt.today,dl.hours dd.today{font-weight:700;color:var(--accent)}
   main{padding-top:max(20px,calc(env(safe-area-inset-top) + 12px))}
   .hbar{grid-template-columns:90px 1fr 60px}
   .two{grid-template-columns:1fr}
-  .nav-btn{font-size:10px;padding:6px 2px}
   .actions .btn{flex:1;justify-content:center}
   #placeMap{height:60vh}
 }
