@@ -2,7 +2,7 @@
 const KEY = 'pawly-v1';
 const SPECIES = {dog:'🐕',cat:'🐈',bird:'🦜',rabbit:'🐇',fish:'🐠',reptile:'🦎',rodent:'🐹',other:'🐾'};
 const TASK = {feed:'🍽️',walk:'🦮',meds:'💊',groom:'🧼',play:'🎾',other:'✅'};
-const HEALTH = {vaccine:'💉',vet:'🩺',medication:'💊',weight:'⚖️',symptom:'📝'};
+const HEALTH = {vaccine:'💉',vet:'🩺',medication:'💊',grooming:'✂️',weight:'⚖️',symptom:'📝'};
 const EXP = ['food','vet','grooming','supplies','insurance','other'];
 const REPEAT = ['none','weekly','monthly','yearly'];
 const optsOf = (keys, prefix, icons) => Object.fromEntries(keys.map(k => [k, `${icons?.[k] ? icons[k]+' ' : ''}${t(prefix+k)}`]));
@@ -41,10 +41,17 @@ function toast(msg){ const el = document.getElementById('toast'); el.textContent
 /* ---------- state ---------- */
 let S, view = 'today', petSel = null, petTab = 'overview', hf = {kind:'all'}, expMonth = todayISO().slice(0,7);
 function load(){
-  try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); return; } } catch(e){}
+  try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); backfillClosed(); return; } } catch(e){}
   setLang(DEFAULT_LANG); S = seed(); save();
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+// First run after the rings update: rebuild past "all rings closed" days from the existing checkmarks.
+function backfillClosed(){
+  if(S.closed) return; S.closed = {};
+  const dates = [...new Set(Object.keys(S.done || {}).map(k => k.slice(0,10)))];
+  dates.forEach(d => S.pets.forEach(p => { if(allClosed(p.id, d)) S.closed[d+'|'+p.id] = true; }));
+  save();
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
 function setLanguage(l){ S.settings.lang = l; setLang(l); save(); render(); }
 
 function seed(){
@@ -106,8 +113,8 @@ const overdueCount = () => dueItems(0).filter(i => i.date < todayISO()).length;
 const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!pid || e.petId===pid)).reduce((a,e) => a + (+e.amount||0), 0);
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
-const NAV = [['today','🏠'],['pets','🐾'],['services','📍'],['schedule','📅'],['more','☰']];
-const NAV_GROUP = {expenses:'more', data:'more'};
+const NAV = [['today','☀️'],['services','📍'],['pets','🐾'],['schedule','📅'],['profile','👤']];
+const NAV_GROUP = {expenses:'profile', data:'profile'};
 function go(v, p=null, tab='overview'){
   view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
@@ -119,56 +126,190 @@ function renderNav(){
     `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" ${cur===k?'aria-current="page"':''}><span class="ic">${ic}</span>${t('nav.'+k)}${k==='schedule'&&od?`<span class="badge">${od}</span>`:''}</button>`).join('');
 }
 function render(){
+  S.closed ||= {};
   renderNav();
-  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, more:vMore, expenses:vExpenses, data:vData};
+  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, profile:vProfile, expenses:vExpenses, data:vData};
   document.getElementById('main').innerHTML = (V[view] || vToday)();
+  if(view==='today') afterTodayRender();
   renderPlaceList();
 }
 const backBtn = (label, to) => `<button class="btn ghost sm back" onclick="go('${to}')">${label}</button>`;
 const seg = (items, cur, fn) => `<div class="seg" role="tablist">${items.map(([k,l]) => `<button role="tab" aria-selected="${cur===k}" class="${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
 
-/* ---------- views: home ---------- */
+/* ---------- views: today ---------- */
+// Daily rings: every routine task belongs to one ring by its type.
+const RINGS = {food:['feed'], walk:['walk'], care:['meds','groom','play','other']};
+const RING_R = {food:62, walk:45, care:28};
+let todayIdx = 0;
+const ringOf = type => Object.keys(RINGS).find(r => RINGS[r].includes(type)) || 'care';
+function dayRings(pid, date = todayISO()){
+  const ts = S.tasks.filter(x => x.petId===pid);
+  return Object.fromEntries(Object.keys(RINGS).map(r => { const xs = ts.filter(x => ringOf(x.type)===r); return [r, {n:xs.length, d:xs.filter(x => S.done[date+'|'+x.id]).length}]; }));
+}
+const allClosed = (pid, date = todayISO()) => { const R = Object.values(dayRings(pid, date)); return R.some(r => r.n) && R.every(r => r.d >= r.n); };
+function syncClosed(pid, date = todayISO()){ const k = date+'|'+pid; if(allClosed(pid, date)) S.closed[k] = true; else delete S.closed[k]; }
+// Streak = consecutive days with all rings closed. Today counts once closed; until then yesterday's streak is still alive.
+function streak(pid){ const td = todayISO(); let n = 0, d = S.closed[td+'|'+pid] ? td : addDays(td,-1); while(S.closed[d+'|'+pid]){ n++; d = addDays(d,-1); } return {n, today: !!S.closed[td+'|'+pid]}; }
+
+function exactAge(b){
+  const s = new Date(b+'T00:00'), n = new Date(); n.setHours(0,0,0,0); if(s > n) return '';
+  let y = n.getFullYear()-s.getFullYear(), m = n.getMonth()-s.getMonth(), d = n.getDate()-s.getDate();
+  if(d < 0){ m--; d += new Date(n.getFullYear(), n.getMonth(), 0).getDate(); }
+  if(m < 0){ y--; m += 12; }
+  const parts = [y ? t('age.y',{n:y}) : '', m ? t('age.m',{n:m}) : '', d ? t('age.d',{n:d}) : ''].filter(Boolean);
+  return parts.length ? new Intl.ListFormat(locale(), {type:'conjunction'}).format(parts) : t('age.d',{n:0});
+}
+const isBirthday = b => b && b.slice(5) === todayISO().slice(5);
+const photoSrc = p => /^data:image\/(jpeg|png|webp);base64,/.test(p.photo || '') ? esc(p.photo) : '';
+const petAvatar = (p, cls='') => photoSrc(p) ? `<div class="avatar ${cls} photo"><img src="${photoSrc(p)}" alt=""></div>` : `<div class="avatar ${cls}">${SPECIES[p.species]||'🐾'}</div>`;
+
 function vToday(){
-  const td = todayISO(), hm = nowHM();
   if(!S.pets.length) return `<h1>${t('today.welcome')}</h1><p class="sub">${t('today.welcomeSub')}</p><div class="card empty"><div class="e">🐶🐱</div><p>${t('today.welcomeCta')}</p><button class="btn primary" onclick="editPet()">${t('today.addPet')}</button></div>`;
-  const doneN = S.tasks.filter(x => S.done[td+'|'+x.id]).length;
-  const items = dueItems(14), over = items.filter(i => i.date < td), soon = items.filter(i => i.date >= td);
-  const h = new Date().getHours(), greet = t(h<12 ? 'today.morning' : h<18 ? 'today.afternoon' : 'today.evening');
-  const next = S.tasks.filter(x => !S.done[td+'|'+x.id]).sort(byTime)[0];
-  const nextTxt = next ? t(next.time ? 'today.nextAt' : 'today.next', {task:`<b>${esc(next.title)}</b>`, pet:esc(petName(next.petId)), time:fmtTime(next.time)}) : t('today.allDone');
-  return `
-  <h1>${greet} 👋</h1>
-  <p class="sub">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))} · ${nextTxt}</p>
-  <div class="grid g4">
-    ${stat(`${doneN}/${S.tasks.length}`, t('today.statTasks'))}
-    ${stat(soon.filter(i=>diffDays(td,i.date)<=7).length, t('today.statWeek'))}
-    ${stat(over.length, t('today.statOverdue'), over.length?'var(--danger)':'')}
-    ${stat(money(monthSpend(td.slice(0,7))), t('today.statSpent'))}
+  S.pets.forEach(p => syncClosed(p.id));
+  todayIdx = Math.min(todayIdx, S.pets.length-1);
+  const h = new Date().getHours(), greet = t(h<12 ? 'today.morning' : h<18 ? 'today.afternoon' : 'today.evening'), name = S.settings.ownerName;
+  const multi = S.pets.length > 1;
+  return `<div class="today">
+  <div class="today-head"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
+  <div class="carwrap">
+    <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
+    ${multi ? `<button class="carnav prev" onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">‹</button><button class="carnav next" onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">›</button>` : ''}
   </div>
-  ${over.length ? `<div class="alert"><b>${t('today.attention')}</b>${over.map(i => `<div class="item"><span>${i.icon}</span><span class="grow"><b style="color:inherit">${esc(i.title)}</b> · ${esc(petName(i.petId))}</span><span class="pill bad">${rel(i.date)}</span>${resolveBtn(i)}</div>`).join('')}</div>` : ''}
-  <div class="grid g2" style="margin-top:18px">
-    <div class="grid">${S.pets.map(p => routineCard(p, hm)).join('')}</div>
-    <div class="card"><div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">${t('today.upcoming')}</h2><button class="btn sm" onclick="editReminder()">${t('today.addReminder')}</button></div>
-      <div class="list">${soon.length ? soon.map(dueRow).join('') : `<p class="muted sm">${t('today.nothing')}</p>`}</div>
-    </div>
+  ${multi ? `<div class="dots" id="carDots">${S.pets.map((p,i) => `<button class="${i===todayIdx?'on':''}" onclick="showPet(${i})" aria-label="${esc(t('today.showPet',{name:p.name}))}"></button>`).join('')}</div>` : ''}
+  <div class="card daycard" id="dayCard">${dayCard(S.pets[todayIdx])}</div>
+  ${nudgeBlock()}
+  ${weekBlock()}
   </div>`;
+}
+function petSlide(p){
+  const src = photoSrc(p), age = p.birthday ? exactAge(p.birthday) : '';
+  return `<div class="slide ${src?'has-photo':''}" onclick="go('pets','${p.id}')">
+    ${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<div class="slide-emoji">${SPECIES[p.species]||'🐾'}</div><button class="btn sm slide-photo" onclick="event.stopPropagation();editPet('${p.id}')">${t('today.addPhoto')}</button>`}
+    <div class="slide-info">${isBirthday(p.birthday) ? `<span class="bday">${t('today.birthday')}</span>` : ''}<div class="slide-name">${esc(p.name)}</div><div class="slide-age">${esc(age || speciesLabel(p))}</div></div>
+  </div>`;
+}
+function ringSvg(R){
+  return `<svg viewBox="0 0 150 150" class="rings" id="dayRings" role="img" aria-label="${t('today.rings')}">${Object.keys(RINGS).map(r => {
+    const rad = RING_R[r], c = (2*Math.PI*rad).toFixed(1);
+    return `<circle class="track r-${r}" cx="75" cy="75" r="${rad}"/><circle class="prog r-${r}" data-ring="${r}" cx="75" cy="75" r="${rad}" stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 75 75)"/>`; }).join('')}</svg>`;
+}
+function dayCard(p){
+  const ts = S.tasks.filter(x => x.petId===p.id).sort(byTime), R = dayRings(p.id), td = todayISO();
+  if(!ts.length) return `<div class="row" style="gap:16px">${ringSvg(R)}<div class="grow"><p style="margin:0 0 12px">${t('today.noTasks')}</p><button class="btn primary sm" onclick="editTask(null,'${p.id}')">${t('routine.addTask')}</button></div></div>`;
+  const order = Object.keys(RINGS);
+  return `<div class="ringrow">${ringSvg(R)}
+      <div class="legend-rings">${order.map(r => `<div class="lr"><i class="r-${r}"></i><div><div class="lr-name">${t('ring.'+r)}</div><div class="lr-count" data-count="${r}"></div></div></div>`).join('')}</div></div>
+    <p class="streak" id="streakLine"></p>
+    <div class="tasks">${[...ts].sort((a,b) => order.indexOf(ringOf(a.type)) - order.indexOf(ringOf(b.type)) || byTime(a,b)).map(x => {
+      const on = !!S.done[td+'|'+x.id];
+      return `<button class="task ${on?'on':''}" data-task="${x.id}" onclick="tapTask('${x.id}')" aria-pressed="${on}"><span class="tick r-${ringOf(x.type)}"></span><span class="grow tt">${TASK[x.type]||'✅'} ${esc(x.title)}</span><span class="muted sm">${fmtTime(x.time)}</span></button>`; }).join('')}</div>
+    <div class="row" style="margin-top:10px"><span class="muted sm grow">${t('today.tapHint')}</span><button class="btn ghost sm" onclick="editTask(null,'${p.id}')">${t('routine.addTask')}</button></div>`;
+}
+// Update rings, counters, checkmarks and streak in place so the rings animate smoothly.
+function refreshDay(){
+  const p = S.pets[todayIdx], card = document.getElementById('dayCard'); if(!p || !card) return;
+  const R = dayRings(p.id), td = todayISO();
+  card.querySelectorAll('circle.prog').forEach(c => { const r = R[c.dataset.ring], len = 2*Math.PI*RING_R[c.dataset.ring], pct = r.n ? Math.min(1, r.d/r.n) : 0; c.style.strokeDashoffset = (len*(1-pct)).toFixed(1); c.classList.toggle('empty', !r.n); });
+  card.querySelectorAll('[data-count]').forEach(el => { const r = R[el.dataset.count]; el.textContent = r.n ? t('ring.count',{d:r.d, n:r.n}) : t('ring.none'); });
+  card.querySelectorAll('[data-task]').forEach(el => { const on = !!S.done[td+'|'+el.dataset.task]; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); });
+  const s = streak(p.id), line = document.getElementById('streakLine');
+  if(line) line.textContent = s.n ? t('streak.days',{n:s.n}) + (s.today ? '' : ' · ' + t('streak.continue')) : t('streak.start');
+}
+function tapTask(id){
+  const x = S.tasks.find(y => y.id===id); if(!x) return;
+  const k = todayISO()+'|'+id, before = allClosed(x.petId);
+  if(S.done[k]) delete S.done[k]; else S.done[k] = true;
+  syncClosed(x.petId); pruneDone(); save();
+  navigator.vibrate?.(8);
+  if(view==='today') refreshDay(); else render();
+  if(!before && allClosed(x.petId)) celebrate();
+}
+const toggleTask = tapTask;
+function showPet(i){
+  const car = document.getElementById('petCar'); if(!car) return;
+  i = (i + S.pets.length) % S.pets.length;
+  car.scrollTo({left: i*car.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  setTodayPet(i);
+}
+let carTimer;
+function onCarScroll(){ clearTimeout(carTimer); carTimer = setTimeout(() => { const car = document.getElementById('petCar'); if(car) setTodayPet(Math.round(car.scrollLeft / car.clientWidth)); }, 80); }
+function setTodayPet(i){
+  if(i === todayIdx || !S.pets[i]) return;
+  todayIdx = i;
+  document.querySelectorAll('#carDots button').forEach((b,j) => b.classList.toggle('on', j===i));
+  document.getElementById('dayCard').innerHTML = dayCard(S.pets[i]);
+  requestAnimationFrame(() => requestAnimationFrame(refreshDay));
+}
+function afterTodayRender(){
+  const car = document.getElementById('petCar'); if(!car) return;
+  car.scrollLeft = todayIdx * car.clientWidth;
+  requestAnimationFrame(() => requestAnimationFrame(refreshDay));
+}
+function celebrate(){
+  const card = document.getElementById('dayCard');
+  if(card){ card.classList.remove('party'); void card.offsetWidth; card.classList.add('party'); }
+  toast(t('today.allClosed'));
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
+}
+function confetti(){
+  const cv = document.createElement('canvas'); cv.className = 'confetti'; document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1, W = cv.width = innerWidth*dpr, H = cv.height = innerHeight*dpr;
+  const box = document.getElementById('dayRings')?.getBoundingClientRect();
+  const ox = (box ? box.left + box.width/2 : innerWidth/2)*dpr, oy = (box ? box.top + box.height/2 : innerHeight/3)*dpr;
+  const colors = ['#ff5a5f','#3ccf7e','#4aa8ff','#ffc145','#b57bff'];
+  const P = Array.from({length:140}, () => { const a = Math.random()*Math.PI*2, v = (4 + Math.random()*9)*dpr;
+    return {x:ox, y:oy, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 6*dpr, r:(3 + Math.random()*4)*dpr, c:colors[Math.random()*colors.length|0], rot:Math.random()*6, vr:(Math.random()-.5)*.3, sq:Math.random() < .5}; });
+  const start = performance.now();
+  (function frame(now){
+    const el = now - start; ctx.clearRect(0,0,W,H); ctx.globalAlpha = Math.max(0, 1 - el/1800);
+    P.forEach(p => { p.vy += .25*dpr; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+      if(p.sq) ctx.fillRect(-p.r, -p.r/2, p.r*2, p.r); else { ctx.beginPath(); ctx.arc(0,0,p.r/1.4,0,7); ctx.fill(); }
+      ctx.restore(); });
+    if(el < 1800) requestAnimationFrame(frame); else cv.remove();
+  })(start);
+}
+
+/* "It's time" nudges: vaccines/meds due ≤14 days or overdue, no grooming > 6 weeks, no weigh-in > 30 days */
+const GROOMED = ['dog','cat','rabbit'];
+function lastGrooming(pid){
+  const d = [...S.health.filter(h => h.petId===pid && h.kind==='grooming'), ...S.expenses.filter(e => e.petId===pid && e.category==='grooming')].map(x => x.date).sort().at(-1);
+  return d || null;
+}
+function findPlaces(type){ Object.assign(pf, {type, q:'', district:'all', openNow:false}); go('services'); }
+function nudges(){
+  const td = todayISO(), out = [];
+  S.health.filter(h => (h.kind==='vaccine' || h.kind==='medication') && h.nextDue && !superseded(h) && pet(h.petId) && diffDays(td, h.nextDue) <= 14).forEach(h => {
+    const n = diffDays(td, h.nextDue);
+    out.push({sort:n, urgent:n<0, icon:HEALTH[h.kind], title:t(h.kind==='vaccine' ? 'nudge.vaccine' : 'nudge.med', {pet:esc(petName(h.petId)), title:esc(h.title), when:rel(h.nextDue).toLowerCase()}),
+      sub:t(h.kind==='vaccine' ? 'nudge.vaccineSub' : 'nudge.medSub'), go:['vet', t('nudge.findVet')], alt:[`logAgain('${h.id}')`, t('nudge.done')]});
+  });
+  S.pets.forEach(p => {
+    if(GROOMED.includes(p.species)){ const last = lastGrooming(p.id), days = last ? diffDays(last, td) : null;
+      if(days == null || days > 42) out.push({sort:20, icon:'✂️', title: last ? t('nudge.grooming',{pet:esc(p.name), ago:t('nudge.weeksAgo',{n:Math.floor(days/7)})}) : t('nudge.groomingNever',{pet:esc(p.name)}),
+        sub:t('nudge.groomingSub'), go:['grooming', t('nudge.findGroomer')], alt:[`editHealth(null,{petId:'${p.id}',kind:'grooming',title:t('health.grooming')})`, t('nudge.done')]}); }
+    const w = latestWeight(p.id), wd = w ? diffDays(w.date, td) : null;
+    if(wd == null || wd > 30) out.push({sort:30, icon:'⚖️', title: w ? t('nudge.weight',{pet:esc(p.name), ago:t('nudge.daysAgo',{n:wd})}) : t('nudge.weightNever',{pet:esc(p.name)}),
+      sub:t('nudge.weightSub'), go:['vet', t('nudge.findVet')], alt:[`editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`, t('nudge.logWeight')]});
+  });
+  return out.sort((a,b) => a.sort - b.sort);
+}
+function nudgeBlock(){
+  const ns = nudges();
+  return `<section class="block"><h2>${t('nudge.title')}</h2>${ns.length ? `<div class="nudges">${ns.map(n => `<div class="nudge ${n.urgent?'urgent':''}"><div class="ic">${n.icon}</div><div class="grow"><div class="t">${n.title}</div><div class="muted sm">${n.sub}</div>
+    <div class="row wrap" style="gap:6px;margin-top:10px"><button class="btn sm primary" onclick="findPlaces('${n.go[0]}')">${n.go[1]}</button><button class="btn sm ghost" onclick="${n.alt[0]}">${n.alt[1]}</button></div></div></div>`).join('')}</div>`
+    : `<div class="card muted">${t('nudge.allGood')}</div>`}</section>`;
+}
+function weekBlock(){
+  const end = addDays(todayISO(), 7), rs = S.reminders.filter(r => !r.done && r.date <= end).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  return `<section class="block"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">${t('today.week')}</h2><button class="btn sm" onclick="editReminder()">${t('today.addReminder')}</button></div>
+    <div class="card"><div class="list">${rs.length ? rs.map(r => dueRow({type:'rem',id:r.id,date:r.date,time:r.time,title:r.title,petId:r.petId,icon:'📅',sub:r.notes})).join('') : `<p class="muted sm" style="margin:0">${t('today.weekEmpty')}</p>`}</div></div></section>`;
 }
 const stat = (n,l,c='') => `<div class="card stat"><div class="n" style="${c?`color:${c}`:''}">${n}</div><div class="l">${l}</div></div>`;
 function resolveBtn(i){ return i.type==='rem' ? `<button class="btn sm" onclick="completeReminder('${i.id}')">${t('today.markDone')}</button>` : `<button class="btn sm" onclick="logAgain('${i.id}')">${t('today.logIt')}</button>`; }
 function dueRow(i){
   const n = diffDays(todayISO(), i.date), cls = n<0 ? 'bad' : n<=2 ? 'warn' : '';
   return `<div class="li"><div class="ic">${i.icon}</div><div class="grow"><div class="t">${esc(i.title)}</div><div class="muted sm">${petIcon(i.petId)} ${esc(petName(i.petId))}${i.time?` · ${fmtTime(i.time)}`:''}${i.sub?` · ${esc(i.sub)}`:''}</div></div><div style="text-align:right"><span class="pill ${cls}">${rel(i.date)}</span><div style="margin-top:6px">${resolveBtn(i)}</div></div></div>`;
-}
-function routineCard(p, hm){
-  const td = todayISO(), ts = S.tasks.filter(x => x.petId===p.id).sort(byTime);
-  const d = ts.filter(x => S.done[td+'|'+x.id]).length, pct = ts.length ? Math.round(d/ts.length*100) : 0;
-  return `<div class="card">
-    <div class="row"><div class="avatar">${SPECIES[p.species]||'🐾'}</div><div class="grow"><b>${t('routine.title',{name:esc(p.name)})}</b><div class="muted sm">${ts.length ? t('routine.progress',{d, n:ts.length}) : t('routine.empty')}</div></div><button class="btn ghost sm" onclick="editTask(null,'${p.id}')">${t('routine.addTask')}</button></div>
-    ${ts.length ? `<div class="bar"><span style="width:${pct}%"></span></div>` : ''}
-    ${ts.map(x => { const on = !!S.done[td+'|'+x.id], late = !on && x.time && x.time < hm;
-      return `<label class="check ${on?'on':''}"><input type="checkbox" ${on?'checked':''} onchange="toggleTask('${x.id}')"><span class="tick"></span><span>${TASK[x.type]||'✅'}</span><span class="grow tt">${esc(x.title)}</span><span class="sm ${late?'late':'muted'}">${fmtTime(x.time)}${late?` · ${t('routine.late')}`:''}</span></label>`; }).join('')
-      || `<p class="muted sm" style="margin:10px 0 0">${t('routine.hint')}</p>`}
-  </div>`;
 }
 
 /* ---------- views: pets ---------- */
@@ -178,7 +319,7 @@ function vPets(){
   return `<div class="head"><div><h1>${t('pets.title')}</h1><p class="sub">${t('pets.count',{n:S.pets.length})}</p></div><button class="btn primary" onclick="editPet()">${t('pets.add')}</button></div>
   ${S.pets.length ? `<div class="grid g3">${S.pets.map(p => {
     const w = latestWeight(p.id), od = dueItems(0).filter(i => i.petId===p.id && i.date < todayISO()).length, n = S.tasks.filter(x=>x.petId===p.id).length;
-    return `<div class="card petcard" onclick="go('pets','${p.id}')"><div class="row"><div class="avatar lg">${SPECIES[p.species]||'🐾'}</div><div class="grow"><div style="font-size:18px;font-weight:700">${esc(p.name)}</div><div class="muted sm">${esc(speciesLabel(p))}${p.birthday?` · ${age(p.birthday)}`:''}</div></div></div>
+    return `<div class="card petcard" onclick="go('pets','${p.id}')"><div class="row">${petAvatar(p,'lg')}<div class="grow"><div style="font-size:18px;font-weight:700">${esc(p.name)}</div><div class="muted sm">${esc(speciesLabel(p))}${p.birthday?` · ${age(p.birthday)}`:''}</div></div></div>
       <div class="row wrap" style="margin-top:14px;gap:6px">${w?`<span class="pill">⚖️ ${num(w.value)} ${unit()}</span>`:''}<span class="pill">${t('pets.dailyTasks',{n})}</span>${od?`<span class="pill bad">${t('pets.overdue',{n:od})}</span>`:`<span class="pill ok">${t('pets.upToDate')}</span>`}</div></div>`; }).join('')}</div>`
   : `<div class="card empty"><div class="e">🐾</div><p>${t('pets.empty')}</p><button class="btn primary" onclick="editPet()">${t('pets.addFirst')}</button></div>`}`;
 }
@@ -187,7 +328,7 @@ function setPetTab(tb){ petTab = tb; render(); }
 function vPet(p){
   const od = dueItems(0).filter(i => i.type==='health' && i.petId===p.id && i.date < todayISO()).length;
   return `${backBtn(t('pet.back'),'pets')}
-  <div class="head"><div class="row"><div class="avatar lg">${SPECIES[p.species]||'🐾'}</div><div><h1>${esc(p.name)}</h1><p class="sub">${esc(speciesLabel(p))}${p.birthday?` · ${age(p.birthday)}`:''}</p></div></div>
+  <div class="head"><div class="row">${petAvatar(p,'lg')}<div><h1>${esc(p.name)}</h1><p class="sub">${esc(speciesLabel(p))}${p.birthday?` · ${age(p.birthday)}`:''}</p></div></div>
     <div class="row wrap"><button class="btn" onclick="editHealth(null,{petId:'${p.id}'})">${t('pet.addHealth')}</button><button class="btn" onclick="editPet('${p.id}')">${t('pet.editProfile')}</button></div></div>
   <div style="margin-bottom:16px">${seg([['overview',t('pet.tabOverview')],['health',`${t('pet.tabHealth')}${od?` <span class="badge">${od}</span>`:''}`]], petTab, 'setPetTab')}</div>
   ${petTab==='health' ? vPetHealth(p) : vPetOverview(p)}`;
@@ -423,15 +564,19 @@ function vPlace(p){
   </div>`;
 }
 
-/* ---------- views: more ---------- */
-function vMore(){
+/* ---------- views: profile (owner, expenses, settings) ---------- */
+function vProfile(){
+  const name = S.settings.ownerName || '', best = Math.max(0, ...S.pets.map(p => streak(p.id).n));
   const item = (to, ic, title, sub, extra='') => `<div class="li click" onclick="go('${to}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('${to}')"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${extra}<span class="muted">›</span></div>`;
-  return `<h1 style="margin-bottom:18px">${t('more.title')}</h1>
-  <div class="card more"><div class="list">
-    ${item('expenses','💳',t('more.expenses'),t('more.expensesSub'),`<b class="sm" style="white-space:nowrap">${money(monthSpend(todayISO().slice(0,7)))}</b>`)}
-    ${item('data','⚙️',t('more.settings'),t('more.settingsSub'))}
+  return `<h1 style="margin-bottom:18px">${t('profile.title')}</h1>
+  <div class="card row" style="gap:14px;margin-bottom:16px"><div class="avatar lg">${name ? esc(name[0].toUpperCase()) : '🙂'}</div>
+    <label class="grow"><span class="muted sm">${t('profile.name')}</span><input class="name-in" value="${esc(name)}" placeholder="${esc(t('profile.namePh'))}" maxlength="40" onchange="S.settings.ownerName=this.value.trim();save();render();toast(t('common.saved'))"></label></div>
+  <div class="grid g4" style="margin-bottom:16px">${stat(S.pets.length, t('profile.statPets'))}${stat(best ? `🔥 ${best}` : '0', t('profile.statStreak'))}${stat(money(monthSpend(todayISO().slice(0,7))), t('profile.statSpent'))}</div>
+  <div class="card"><div class="list">
+    ${item('expenses','💳',t('profile.expenses'),t('profile.expensesSub'))}
+    ${item('data','⚙️',t('profile.settings'),t('profile.settingsSub'))}
   </div></div>
-  <p class="muted sm" style="text-align:center;margin-top:24px">${t('more.footer')}</p>`;
+  <p class="muted sm" style="text-align:center;margin-top:24px">${t('profile.footer')}</p>`;
 }
 
 /* ---------- views: expenses ---------- */
@@ -443,7 +588,7 @@ function vExpenses(){
   const prev = monthSpend(addMonths(expMonth+'-01',-1).slice(0,7));
   const label = cap(new Date(expMonth+'-01T00:00').toLocaleDateString(locale(),{month:'long',year:'numeric'}));
   const bars = (arr,m) => arr.map(([l,v]) => `<div class="hbar"><span>${esc(l)}</span><div class="track"><span style="width:${v/m*100}%"></span></div><span style="text-align:right">${money(v)}</span></div>`).join('');
-  return `${backBtn(t('more.back'),'more')}<div class="head"><div><h1>${t('exp.title')}</h1><p class="sub">${t('exp.sub')}</p></div><button class="btn primary" onclick="editExpense()">${t('exp.add')}</button></div>
+  return `${backBtn(t('profile.back'),'profile')}<div class="head"><div><h1>${t('exp.title')}</h1><p class="sub">${t('exp.sub')}</p></div><button class="btn primary" onclick="editExpense()">${t('exp.add')}</button></div>
   <div class="row" style="margin-bottom:16px"><button class="btn sm" onclick="shiftMonth(-1)" aria-label="‹">‹</button><b style="min-width:170px;text-align:center">${label}</b><button class="btn sm" onclick="shiftMonth(1)" aria-label="›">›</button></div>
   <div class="grid g4" style="margin-bottom:16px">${stat(money(total),t('exp.total'))}${stat(list.length,t('exp.purchases'))}${stat(prev?`${total>=prev?'+':''}${Math.round((total-prev)/prev*100)}%`:'—',t('exp.vsPrev'))}</div>
   <div class="grid g2" style="margin-bottom:16px"><div class="card"><h2>${t('exp.byCategory')}</h2>${bars(byCat,mx)||`<p class="muted sm">${t('exp.noneMonth')}</p>`}</div><div class="card"><h2>${t('exp.byPet')}</h2>${bars(byPet,mxp)||`<p class="muted sm">${t('exp.noneMonth')}</p>`}</div></div>
@@ -453,7 +598,7 @@ function shiftMonth(n){ expMonth = addMonths(expMonth+'-01', n).slice(0,7); rend
 
 /* ---------- views: settings ---------- */
 function vData(){
-  return `${backBtn(t('more.back'),'more')}<h1>${t('settings.title')}</h1><p class="sub">${t('settings.sub')}</p>
+  return `${backBtn(t('profile.back'),'profile')}<h1>${t('settings.title')}</h1><p class="sub">${t('settings.sub')}</p>
   <div class="grid g2">
     <div class="card"><h2>${t('settings.prefs')}</h2>
       <label class="fld"><span>${t('settings.language')}</span><select onchange="setLanguage(this.value)">${Object.entries(I18N).map(([k,v])=>`<option value="${k}" ${LANG===k?'selected':''}>${v._name}</option>`).join('')}</select></label>
@@ -473,6 +618,9 @@ function field(f, v){
   const val = esc(v ?? f.def ?? ''), req = f.req ? 'required' : '';
   let inp;
   if(f.type==='select') inp = `<select name="${f.k}" ${req}>${Object.entries(f.opts).map(([k,l]) => `<option value="${esc(k)}" ${String(v??f.def??'')===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  else if(f.type==='photo') return `<div class="fld"><span>${f.l}</span><div class="photo-field"><div class="avatar lg photo-prev" id="photoPrev">${v ? `<img src="${esc(v)}" alt="">` : (f.icon||'📷')}</div>
+      <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" onclick="document.getElementById('photoIn').click()" id="photoBtn">${t(v ? 'form.photoChange' : 'form.photoAdd')}</button><button type="button" class="btn sm ghost" id="photoDel" ${v?'':'hidden'}>${t('form.photoRemove')}</button></div>
+      <input type="file" id="photoIn" accept="image/*" hidden><input type="hidden" name="${f.k}" value="${esc(v||'')}"></div></div>`;
   else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}">${val}</textarea>`;
   else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${req}>`;
   return `<label class="fld" ${f.id?`id="${f.id}"`:''}><span>${f.l}</span>${inp}</label>`;
@@ -498,10 +646,38 @@ function needPet(){ if(!S.pets.length){ toast(t('common.addPetFirst')); editPet(
 function editPet(id){
   const p = id ? pet(id) : null;
   openForm({ title: p ? t('form.petEdit',{name:esc(p.name)}) : t('form.petNew'), data: p || {species:'dog'},
-    fields:[{k:'name',l:t('form.name'),req:1,ph:t('form.namePh')}, [{k:'species',l:t('pet.species'),type:'select',opts:optsOf(Object.keys(SPECIES),'species.',SPECIES)},{k:'breed',l:t('pet.breed'),ph:t('form.breedPh')}],
+    fields:[{k:'photo',l:t('form.photo'),type:'photo',icon:SPECIES[p?.species]||'📷'}, {k:'name',l:t('form.name'),req:1,ph:t('form.namePh')}, [{k:'species',l:t('pet.species'),type:'select',opts:optsOf(Object.keys(SPECIES),'species.',SPECIES)},{k:'breed',l:t('pet.breed'),ph:t('form.breedPh')}],
       [{k:'sex',l:t('pet.sex'),type:'select',opts:{'':'—',Female:t('sex.Female'),Male:t('sex.Male')}},{k:'birthday',l:t('pet.birthday'),type:'date'}], {k:'food',l:t('pet.diet'),ph:t('form.dietPh')},
       [{k:'vetName',l:t('pet.vet')},{k:'vetPhone',l:t('pet.vetPhone'),type:'tel'}], [{k:'microchip',l:t('pet.microchip')},{k:'insurance',l:t('pet.insurance')}], {k:'notes',l:t('pet.notes'),type:'textarea',ph:t('form.notesPh')}],
-    onSave: d => { if(p) Object.assign(p,d); else { const n = {id:uid(),...d}; S.pets.push(n); petSel = n.id; petTab = 'overview'; view = 'pets'; toast(t('pet.added',{name:d.name})); } } });
+    after: form => {
+      const inp = form.querySelector('#photoIn'), hid = form.photo, prev = form.querySelector('#photoPrev'), del = form.querySelector('#photoDel'), btn = form.querySelector('#photoBtn');
+      const show = url => { hid.value = url; prev.innerHTML = url ? `<img src="${url}" alt="">` : (SPECIES[form.species.value]||'📷'); del.hidden = !url; btn.textContent = t(url ? 'form.photoChange' : 'form.photoAdd'); };
+      inp.onchange = () => { const f = inp.files[0]; if(f) resizeImage(f).then(show).catch(() => toast(t('form.photoError'))); inp.value = ''; };
+      del.onclick = () => show('');
+    },
+    onSave: d => {
+      const target = p || {id:uid()}, before = target.photo;
+      Object.assign(target, d); if(!d.photo) delete target.photo;
+      if(!p) S.pets.push(target);
+      if(!save()){ if(before) target.photo = before; else delete target.photo; }   // photo too big for storage: keep everything else
+      if(!p){ petSel = target.id; petTab = 'overview'; view = 'pets'; toast(t('pet.added',{name:d.name})); }
+    } });
+}
+// Shrink a photo before saving it on the device (longest side ≤ 720 px, JPEG, ~≤ 300 KB).
+function resizeImage(file, max = 720){
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let q = .82, out = c.toDataURL('image/jpeg', q);
+      while(out.length > 400000 && q > .4){ q -= .12; out = c.toDataURL('image/jpeg', q); }
+      ok(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(); };
+    img.src = url;
+  });
 }
 function deletePet(id){
   const p = pet(id); if(!confirm(t('pet.removeConfirm',{name:p.name}))) return;
@@ -516,7 +692,6 @@ function editTask(id, petId){
     onSave: d => { if(tk) Object.assign(tk,d); else S.tasks.push({id:uid(),...d}); },
     onDelete: tk ? () => { S.tasks = S.tasks.filter(x => x.id!==id); } : null });
 }
-function toggleTask(id){ const k = todayISO()+'|'+id; if(S.done[k]) delete S.done[k]; else S.done[k] = true; pruneDone(); save(); render(); }
 function pruneDone(){ const cut = addDays(todayISO(), -60); Object.keys(S.done).forEach(k => { if(k.slice(0,10) < cut) delete S.done[k]; }); }
 
 function editHealth(id, preset={}){

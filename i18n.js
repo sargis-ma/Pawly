@@ -14,7 +14,7 @@ const I18N = {
     'app.title': 'Pawly — уход за питомцами',
 
     /* navigation */
-    'nav.today': 'Главная', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
+    'nav.today': 'Сегодня', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
 
     /* common */
     'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.delete': 'Удалить', 'common.deleteConfirm': 'Удалить эту запись?',
@@ -111,9 +111,9 @@ const I18N = {
     'place.source': 'Источник: {src} · цены и длительность примерные, уточняйте на месте.',
     'place.updated': 'Цены обновлены {date} · могут измениться, уточняйте на месте.',
 
-    /* more */
-    'more.title': 'Ещё', 'more.back': '← Ещё', 'more.expenses': 'Расходы', 'more.expensesSub': 'Сколько стоят питомцы: по месяцам, категориям и питомцам',
-    'more.settings': 'Настройки', 'more.settingsSub': 'Язык, единицы, резервная копия', 'more.footer': 'Pawly · все данные хранятся на этом устройстве',
+    /* profile */
+    'profile.title': 'Профиль', 'profile.back': '← Профиль', 'profile.expenses': 'Расходы', 'profile.expensesSub': 'Сколько стоят питомцы: по месяцам, категориям и питомцам',
+    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · все данные хранятся на этом устройстве',
 
     /* expenses */
     'exp.title': 'Расходы', 'exp.sub': 'Сколько на самом деле стоят питомцы', 'exp.add': '+ Добавить расход',
@@ -142,6 +142,38 @@ const I18N = {
     'form.remNotesPh': 'Адрес, что взять с собой…', 'form.expNew': 'Новый расход', 'form.expEdit': 'Изменить расход',
     'form.amount': 'Сумма ({cur})', 'form.category': 'Категория', 'form.description': 'Описание', 'form.descriptionPh': 'например, мешок корма 15 кг',
 
+    /* today screen */
+    'nav.profile': 'Профиль',
+    'age.y': {one: '{n} год', few: '{n} года', many: '{n} лет', other: '{n} года'},
+    'age.m': {one: '{n} месяц', few: '{n} месяца', many: '{n} месяцев', other: '{n} месяца'},
+    'age.d': {one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня'},
+    'health.grooming': 'Груминг',
+    'today.hello': '{greet}, {name} 👋', 'today.helloAnon': '{greet} 👋',
+    'today.birthday': '🎂 Сегодня день рождения!', 'today.addPhoto': '📷 Добавить фото',
+    'today.prevPet': 'Предыдущий питомец', 'today.nextPet': 'Следующий питомец', 'today.showPet': 'Показать: {name}',
+    'ring.food': 'Еда', 'ring.walk': 'Прогулка', 'ring.care': 'Внимание', 'ring.none': 'нет задач', 'ring.count': '{d} из {n}',
+    'today.rings': 'Кольца дня', 'today.tapHint': 'Одно касание — и задача выполнена',
+    'today.noTasks': 'Добавьте задачи распорядка — кормление, прогулки, игры — и кольца оживут.',
+    'today.allClosed': 'Все кольца закрыты! 🎉',
+    'streak.days': {one: '🔥 {n} день подряд все кольца закрыты', few: '🔥 {n} дня подряд все кольца закрыты', many: '🔥 {n} дней подряд все кольца закрыты', other: '🔥 {n} дня подряд все кольца закрыты'},
+    'streak.continue': 'Закройте кольца сегодня — и серия продолжится',
+    'streak.start': 'Закройте все кольца сегодня — и начнётся новая серия ✨',
+    'nudge.title': 'Пора', 'nudge.allGood': 'Сейчас ничего не горит — всё под контролем 🌿',
+    'nudge.vaccine': '{pet}: прививка «{title}» — {when}', 'nudge.vaccineSub': 'Лучше записаться в ветклинику заранее',
+    'nudge.med': '{pet}: {title} — {when}', 'nudge.medSub': 'Профилактика по графику',
+    'nudge.grooming': '{pet}: груминг был {ago}', 'nudge.groomingNever': '{pet}: когда был последний груминг?', 'nudge.groomingSub': 'Обычно его делают раз в 4–6 недель',
+    'nudge.weight': '{pet}: последний раз взвешивали {ago}', 'nudge.weightNever': '{pet}: вес ещё не записан',
+    'nudge.weightSub': 'Регулярное взвешивание помогает вовремя заметить изменения',
+    'nudge.weeksAgo': {one: '{n} неделю назад', few: '{n} недели назад', many: '{n} недель назад', other: '{n} недели назад'},
+    'nudge.daysAgo': {one: '{n} день назад', few: '{n} дня назад', many: '{n} дней назад', other: '{n} дня назад'},
+    'nudge.findVet': 'Найти ветклинику', 'nudge.findGroomer': 'Найти груминг', 'nudge.done': 'Уже сделали', 'nudge.logWeight': 'Записать вес',
+    'today.week': 'Записи на неделю', 'today.weekEmpty': 'На этой неделе записей нет',
+    'profile.name': 'Ваше имя', 'profile.namePh': 'Как вас зовут?', 'profile.statPets': 'Питомцев',
+    'profile.statStreak': 'Лучшая серия, дней', 'profile.statSpent': 'Расходы за месяц',
+    'form.photo': 'Фото', 'form.photoAdd': '📷 Выбрать фото', 'form.photoChange': 'Заменить фото', 'form.photoRemove': 'Убрать',
+    'form.photoError': 'Не удалось открыть это фото',
+    'common.storageFull': 'Не хватает места на устройстве — фото не сохранено. Попробуйте другое фото.',
+
     /* demo data */
     'seed.luna': 'Луна', 'seed.milo': 'Мило', 'seed.golden': 'Золотистый ретривер', 'seed.tabby': 'Табби',
     'seed.lunaFood': 'Сухой корм с лососем и рисом — 2 стакана в день', 'seed.miloFood': 'Утром влажный корм, вечером сухой',
@@ -166,7 +198,7 @@ const I18N = {
 
     'app.title': 'Pawly — Pet Care',
 
-    'nav.today': 'Home', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
+    'nav.today': 'Today', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
 
     'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.deleteConfirm': 'Delete this item?',
     'common.saved': 'Saved', 'common.tryAgain': 'Try again', 'common.edit': 'Edit', 'common.optional': 'optional',
@@ -254,8 +286,8 @@ const I18N = {
     'place.source': 'Source: {src} · prices and durations are approximate, check with the place.',
     'place.updated': 'Prices updated {date} · may change, check with the place.',
 
-    'more.title': 'More', 'more.back': '← More', 'more.expenses': 'Expenses', 'more.expensesSub': 'What your pets cost: by month, category and pet',
-    'more.settings': 'Settings', 'more.settingsSub': 'Language, units, backup', 'more.footer': 'Pawly · all data is stored on this device',
+    'profile.title': 'Profile', 'profile.back': '← Profile', 'profile.expenses': 'Expenses', 'profile.expensesSub': 'What your pets cost: by month, category and pet',
+    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · all data is stored on this device',
 
     'exp.title': 'Expenses', 'exp.sub': 'Know what your pets really cost', 'exp.add': '+ Add expense',
     'exp.total': 'Total this month', 'exp.purchases': 'Purchases', 'exp.vsPrev': 'vs. previous month',
@@ -280,6 +312,34 @@ const I18N = {
     'form.whatPh': 'e.g. Vet appointment, Buy litter', 'form.for': 'For', 'form.repeat': 'Repeat',
     'form.remNotesPh': 'Location, what to bring…', 'form.expNew': 'New expense', 'form.expEdit': 'Edit expense',
     'form.amount': 'Amount ({cur})', 'form.category': 'Category', 'form.description': 'Description', 'form.descriptionPh': 'e.g. 15 kg kibble bag',
+
+    'nav.profile': 'Profile',
+    'age.y': {one: '{n} year', other: '{n} years'}, 'age.m': {one: '{n} month', other: '{n} months'}, 'age.d': {one: '{n} day', other: '{n} days'},
+    'health.grooming': 'Grooming',
+    'today.hello': '{greet}, {name} 👋', 'today.helloAnon': '{greet} 👋',
+    'today.birthday': '🎂 Happy birthday today!', 'today.addPhoto': '📷 Add photo',
+    'today.prevPet': 'Previous pet', 'today.nextPet': 'Next pet', 'today.showPet': 'Show {name}',
+    'ring.food': 'Food', 'ring.walk': 'Walk', 'ring.care': 'Attention', 'ring.none': 'no tasks', 'ring.count': '{d} of {n}',
+    'today.rings': 'Daily rings', 'today.tapHint': 'One tap marks a task done',
+    'today.noTasks': 'Add routine tasks — feeding, walks, play — and the rings come alive.',
+    'today.allClosed': 'All rings closed! 🎉',
+    'streak.days': {one: '🔥 {n} day in a row with all rings closed', other: '🔥 {n} days in a row with all rings closed'},
+    'streak.continue': 'Close the rings today to keep it going',
+    'streak.start': 'Close all rings today to start a new streak ✨',
+    'nudge.title': "It's time", 'nudge.allGood': 'Nothing urgent right now — all under control 🌿',
+    'nudge.vaccine': '{pet}: {title} vaccine — {when}', 'nudge.vaccineSub': 'Book a vet visit ahead of time',
+    'nudge.med': '{pet}: {title} — {when}', 'nudge.medSub': 'Preventive care on schedule',
+    'nudge.grooming': '{pet}: last groomed {ago}', 'nudge.groomingNever': '{pet}: when was the last grooming?', 'nudge.groomingSub': 'Usually every 4–6 weeks',
+    'nudge.weight': '{pet}: last weighed {ago}', 'nudge.weightNever': "{pet}: weight hasn't been logged yet",
+    'nudge.weightSub': 'Regular weigh-ins help you spot changes early',
+    'nudge.weeksAgo': {one: '{n} week ago', other: '{n} weeks ago'}, 'nudge.daysAgo': {one: '{n} day ago', other: '{n} days ago'},
+    'nudge.findVet': 'Find a vet', 'nudge.findGroomer': 'Find a groomer', 'nudge.done': 'Already done', 'nudge.logWeight': 'Log weight',
+    'today.week': 'This week', 'today.weekEmpty': 'No appointments this week',
+    'profile.name': 'Your name', 'profile.namePh': "What's your name?", 'profile.statPets': 'Pets',
+    'profile.statStreak': 'Best streak, days', 'profile.statSpent': 'Spent this month',
+    'form.photo': 'Photo', 'form.photoAdd': '📷 Choose photo', 'form.photoChange': 'Change photo', 'form.photoRemove': 'Remove',
+    'form.photoError': "Couldn't open this photo",
+    'common.storageFull': 'Not enough space on this device — the photo was not saved. Try another photo.',
 
     'seed.luna': 'Luna', 'seed.milo': 'Milo', 'seed.golden': 'Golden Retriever', 'seed.tabby': 'Tabby',
     'seed.lunaFood': 'Salmon & rice kibble — 2 cups/day', 'seed.miloFood': 'Wet food AM, dry food PM',
