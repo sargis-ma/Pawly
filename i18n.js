@@ -90,7 +90,7 @@ const I18N = {
 
     /* services */
     'services.title': 'Услуги', 'services.sub': 'Ветклиники, груминг, зоомагазины и гостиницы рядом с вами',
-    'services.list': '☰ Список', 'services.map': '🗺 Карта', 'services.viewLabel': 'Вид',
+    'services.list': 'Список', 'services.map': 'Карта', 'services.viewLabel': 'Вид',
     'services.loadError': 'Не удалось загрузить список мест.',
     'services.loadErrorHint': 'Проверьте интернет. Если вы открыли index.html как файл, откройте приложение по его веб-адресу.',
     'services.loading': 'Загружаем места…', 'services.search': 'Поиск по названию, услуге или адресу',
@@ -170,6 +170,8 @@ const I18N = {
     'today.week': 'Записи на неделю', 'today.weekEmpty': 'На этой неделе записей нет',
     'profile.name': 'Ваше имя', 'profile.namePh': 'Как вас зовут?', 'profile.statPets': 'Питомцев',
     'profile.statStreak': 'Лучшая серия, дней', 'profile.statSpent': 'Расходы за месяц',
+    'pet.age': 'Возраст', 'pets.weightPill': 'Вес {v}', 'services.filters': 'Фильтры',
+    'tile.weight': 'Вес', 'tile.task': 'Задача', 'tile.expense': 'Расход', 'tile.grooming': 'Груминг',
     'form.photo': 'Фото', 'form.photoAdd': '📷 Выбрать фото', 'form.photoChange': 'Заменить фото', 'form.photoRemove': 'Убрать',
     'form.photoError': 'Не удалось открыть это фото',
     'common.storageFull': 'Не хватает места на устройстве — фото не сохранено. Попробуйте другое фото.',
@@ -265,7 +267,7 @@ const I18N = {
     'schedule.doneToast': 'Done ✓', 'schedule.doneNext': 'Done ✓ — next one {date}',
 
     'services.title': 'Services', 'services.sub': 'Vets, groomers, pet shops, hotels and trainers near you',
-    'services.list': '☰ List', 'services.map': '🗺 Map', 'services.viewLabel': 'View',
+    'services.list': 'List', 'services.map': 'Map', 'services.viewLabel': 'View',
     'services.loadError': "Couldn't load the list of places.",
     'services.loadErrorHint': 'Check your connection — or if you opened index.html as a file, open the app from its web address instead.',
     'services.loading': 'Loading places…', 'services.search': 'Search by name, service or address',
@@ -337,6 +339,8 @@ const I18N = {
     'today.week': 'This week', 'today.weekEmpty': 'No appointments this week',
     'profile.name': 'Your name', 'profile.namePh': "What's your name?", 'profile.statPets': 'Pets',
     'profile.statStreak': 'Best streak, days', 'profile.statSpent': 'Spent this month',
+    'pet.age': 'Age', 'pets.weightPill': 'Weight {v}', 'services.filters': 'Filters',
+    'tile.weight': 'Weight', 'tile.task': 'Task', 'tile.expense': 'Expense', 'tile.grooming': 'Grooming',
     'form.photo': 'Photo', 'form.photoAdd': '📷 Choose photo', 'form.photoChange': 'Change photo', 'form.photoRemove': 'Remove',
     'form.photoError': "Couldn't open this photo",
     'common.storageFull': 'Not enough space on this device — the photo was not saved. Try another photo.',
