@@ -155,8 +155,8 @@ const overdueCount = () => dueItems(0).filter(i => i.date < todayISO()).length;
 const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!pid || e.petId===pid)).reduce((a,e) => a + (+e.amount||0), 0);
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
-const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['schedule','calendar'],['profile','user']];
-const NAV_GROUP = {expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
+const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['profile','user']];
+const NAV_GROUP = {schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
 function go(v, p=null, tab='overview'){
   view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
@@ -167,11 +167,12 @@ function go(v, p=null, tab='overview'){
   if(v==='shop'){ M.products = null; M.shops = null; }
   if(v==='store' && p) delete M.store[p];
   if(v==='product'){ pickQty = 1; pickSize = ''; }
-  if(v==='orders' || v==='seller'){ M.orders = null; M.shopOrders = null; M.myShop = null; }
+  if(v==='orders' || v==='seller' || v==='schedule'){ M.orders = null; M.shopOrders = null; M.myShop = null; }
+  if(v==='today' || v==='profile'){ M.my = null; M.orders = null; }
   render(); window.scrollTo(0,0);
 }
 function renderNav(){
-  const cur = NAV_GROUP[view] || view, badges = {schedule: overdueCount() + mkBadge(), shop: cartCount(), profile: Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status==='new').length : 0};
+  const cur = NAV_GROUP[view] || view, badges = {shop: cartCount(), profile: overdueCount() + mkBadge() + (Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status==='new').length : 0)};
   document.getElementById('nav').innerHTML = `<div class="brand">Pawly ${pawSolid(26)}</div>` + NAV.map(([k,ic]) =>
     `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</button>`).join('');
 }
@@ -222,7 +223,7 @@ function vToday(){
   return `<div class="today">
   <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
     ${themeBtn()}
-    <button class="iconbtn" onclick="go('schedule')" aria-label="${t('nav.schedule')}">${icon('bell')}${overdueCount() ? '<i class="ping"></i>' : ''}</button>
+    <button class="iconbtn" onclick="go('schedule')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
@@ -231,7 +232,7 @@ function vToday(){
   ${multi ? `<div class="dots" id="carDots">${S.pets.map((p,i) => `<button class="${i===todayIdx?'on':''}" onclick="showPet(${i})" aria-label="${esc(t('today.showPet',{name:p.name}))}"></button>`).join('')}</div>` : ''}
   <div class="card daycard" id="dayCard">${dayCard(S.pets[todayIdx])}</div>
   ${nudgeBlock()}
-  ${weekBlock()}
+  ${upcomingBlock()}
   </div>`;
 }
 function petSlide(p){
@@ -337,26 +338,61 @@ function nudges(){
     out.push({sort:n, urgent:n<0, icon:HEALTH[h.kind], title:t(h.kind==='vaccine' ? 'nudge.vaccine' : 'nudge.med', {pet:esc(petName(h.petId)), title:esc(h.title), when:rel(h.nextDue).toLowerCase()}),
       sub:t(h.kind==='vaccine' ? 'nudge.vaccineSub' : 'nudge.medSub'), go:['vet', t('nudge.findVet')], alt:[`logAgain('${h.id}')`, t('nudge.done')]});
   });
+  const neverGroomed = [];
   S.pets.forEach(p => {
     if(GROOMED.includes(p.species)){ const last = lastGrooming(p.id), days = last ? diffDays(last, td) : null;
-      if(days == null || days > 42) out.push({sort:20, icon:'✂️', title: last ? t('nudge.grooming',{pet:esc(p.name), ago:t('nudge.weeksAgo',{n:Math.floor(days/7)})}) : t('nudge.groomingNever',{pet:esc(p.name)}),
+      if(!last) neverGroomed.push(p);
+      else if(days > 42) out.push({sort:20, icon:'✂️', title: t('nudge.grooming',{pet:esc(p.name), ago:t('nudge.weeksAgo',{n:Math.floor(days/7)})}),
         sub:t('nudge.groomingSub'), go:['grooming', t('nudge.findGroomer')], alt:[`editHealth(null,{petId:'${p.id}',kind:'grooming',title:t('health.grooming')})`, t('nudge.done')]}); }
     const w = latestWeight(p.id), wd = w ? diffDays(w.date, td) : null;
-    if(wd == null || wd > 30) out.push({sort:30, icon:'⚖️', title: w ? t('nudge.weight',{pet:esc(p.name), ago:t('nudge.daysAgo',{n:wd})}) : t('nudge.weightNever',{pet:esc(p.name)}),
+    if(wd == null || wd > 30) out.push({sort: w ? 30 : 38, icon:'⚖️', title: w ? t('nudge.weight',{pet:esc(p.name), ago:t('nudge.daysAgo',{n:wd})}) : t('nudge.weightNever',{pet:esc(p.name)}),
       sub:t('nudge.weightSub'), go:['vet', t('nudge.findVet')], alt:[`editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`, t('nudge.logWeight')]});
   });
+  // no grooming records at all: one gentle hint for all such pets instead of one per pet
+  if(neverGroomed.length) out.push({sort:45, icon:'✂️', title: t('nudge.groomingNever',{pet: esc(new Intl.ListFormat(locale(), {type:'conjunction'}).format(neverGroomed.map(p => p.name)))}),
+    sub:t('nudge.groomingSub'), go:['grooming', t('nudge.findGroomer')], alt:[`editHealth(null,{petId:'${neverGroomed[0].id}',kind:'grooming',title:t('health.grooming')})`, t('nudge.done')]});
   return out.sort((a,b) => a.sort - b.sort);
 }
+let nudgeAll = false;
 function nudgeBlock(){
-  const ns = nudges();
-  return `<section class="block"><h2>${t('nudge.title')}</h2>${ns.length ? `<div class="nudges">${ns.map(n => `<div class="nudge ${n.urgent?'urgent':''}"><div class="ic">${n.icon}</div><div class="grow"><div class="t">${n.title}</div><div class="muted sm">${n.sub}</div>
-    <div class="row wrap" style="gap:6px;margin-top:10px"><button class="btn sm primary" onclick="findPlaces('${n.go[0]}')">${n.go[1]}</button><button class="btn sm ghost" onclick="${n.alt[0]}">${n.alt[1]}</button></div></div></div>`).join('')}</div>`
+  const ns = nudges(), shown = nudgeAll ? ns : ns.slice(0, 2), more = ns.length - 2;
+  return `<section class="block"><h2>${t('nudge.title')}</h2>${ns.length ? `<div class="nudges">${shown.map(n => `<div class="nudge ${n.urgent?'urgent':''}"><div class="ic">${n.icon}</div><div class="grow"><div class="t">${n.title}</div><div class="muted sm">${n.sub}</div>
+    <div class="row wrap" style="gap:6px;margin-top:10px"><button class="btn sm primary" onclick="findPlaces('${n.go[0]}')">${n.go[1]}</button><button class="btn sm ghost" onclick="${n.alt[0]}">${n.alt[1]}</button></div></div></div>`).join('')}</div>
+    ${more > 0 ? `<button class="btn ghost sm full" style="margin-top:8px" onclick="nudgeAll=!nudgeAll;render()" aria-expanded="${nudgeAll}">${nudgeAll ? t('nudge.less') : t('nudge.more',{n:more})}</button>` : ''}`
     : `<div class="card muted">${t('nudge.allGood')}</div>`}</section>`;
 }
-function weekBlock(){
-  const end = addDays(todayISO(), 7), rs = S.reminders.filter(r => !r.done && r.date <= end).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
-  return `<section class="block"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">${t('today.week')}</h2><button class="btn sm" onclick="editReminder()">${t('today.addReminder')}</button></div>
-    <div class="card"><div class="list">${rs.length ? rs.map(r => dueRow({type:'rem',id:r.id,date:r.date,time:r.time,title:r.title,petId:r.petId,icon:'📅',sub:r.notes})).join('') : `<p class="muted sm" style="margin:0">${t('today.weekEmpty')}</p>`}</div></div></section>`;
+// Reminders, bookings with masters and shop orders in one list (Today block + Profile counter).
+const ACTIVE_ORDER = ['new','confirmed','delivering'];
+function upcomingItems(days = 7){
+  const td = todayISO(), end = addDays(td, days), out = [];
+  S.reminders.filter(r => !r.done && r.date <= end).forEach(r => out.push({kind:'rem', key:r.date + (r.time || '99'), date:r.date, time:r.time, icon:'📅', title:r.title, sub:petName(r.petId)}));
+  if(M.me){
+    const my = mkNeed('my', () => API.myBookings()), os = mkNeed('orders', () => API.myOrders());
+    if(Array.isArray(my)) my.filter(b => ACTIVE.includes(b.status) && b.date >= td).forEach(b =>
+      out.push({kind:'book', key:b.date + (b.time || '99'), date:b.date, time:b.time, icon:SPEC_CATS[b.category] || '🐾', title:b.service_name, sub:b.other_name, status:b.status}));
+    if(Array.isArray(os)) os.filter(o => ACTIVE_ORDER.includes(o.status)).forEach(o =>
+      out.push({kind:'order', key:td + '00', icon:'📦', title:o.shop_name, sub:`${t('sh.count',{n:o.items.reduce((a,l) => a + l.qty, 0)})} · ${mkPrice(o.total)}`, status:o.status}));
+  }
+  return out.sort((a,b) => a.key.localeCompare(b.key));
+}
+function upRow(i){
+  const when = i.kind === 'order' ? '' : `${rel(i.date)}${i.time ? ', ' + fmtTime(i.time) : ''}`;
+  const pill = i.kind === 'rem' ? `<span class="pill ${i.date < todayISO() ? 'bad' : ''}">${when}</span>` : i.kind === 'book' ? statusPill(i.status) : orderPill(i.status);
+  return `<div class="li click" role="button" tabindex="0" onclick="go('${i.kind === 'order' ? 'orders' : 'schedule'}')"><div class="ic">${i.icon}</div><div class="grow"><div class="t">${esc(i.title)}</div>
+    <div class="muted sm">${esc(i.sub)}${i.kind === 'book' ? ' · ' + when : ''}</div></div>${pill}</div>`;
+}
+function upcomingBlock(){
+  const items = upcomingItems(), top = items.slice(0, 3), more = items.length - top.length;
+  return `<section class="block"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">${t('today.upcomingTitle')}</h2><button class="btn sm" onclick="editReminder()">${t('today.addReminder')}</button></div>
+    <div class="card"><div class="list">${top.map(upRow).join('') || `<p class="muted sm" style="margin:0">${t('today.upcomingEmpty')}</p>`}</div>
+    <button class="btn ghost sm full" style="margin-top:8px" onclick="go('schedule')">${t('today.allBookings')}${more ? ` · ${t('nudge.more',{n:more})}` : ''} ›</button></div></section>`;
+}
+function ordersMini(){
+  if(!M.me) return '';
+  const os = mkNeed('orders', () => API.myOrders()); if(!Array.isArray(os)) return '';
+  const act = os.filter(o => ACTIVE_ORDER.includes(o.status));
+  return `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">${t('schedule.orders')}</h2><button class="btn sm" onclick="go('orders')">${t('schedule.allOrders')}</button></div>
+    <div class="list">${act.map(o => upRow({kind:'order', icon:'📦', title:o.shop_name, sub:`${t('sh.count',{n:o.items.reduce((a,l) => a + l.qty, 0)})} · ${mkPrice(o.total)}`, status:o.status})).join('') || `<p class="muted" style="margin:6px 0">${t('schedule.noOrders')}</p>`}</div></div>`;
 }
 const stat = (n,l,c='') => `<div class="card stat"><div class="n" style="${c?`color:${c}`:''}">${n}</div><div class="l">${l}</div></div>`;
 function resolveBtn(i){ return i.type==='rem' ? `<button class="btn sm" onclick="completeReminder('${i.id}')">${t('today.markDone')}</button>` : `<button class="btn sm" onclick="logAgain('${i.id}')">${t('today.logIt')}</button>`; }
@@ -453,8 +489,9 @@ function vSchedule(){
   const groups = [['overdue', open.filter(r => r.date < td)], ['today', open.filter(r => r.date === td)], ['week', open.filter(r => r.date > td && diffDays(td,r.date) <= 7)], ['later', open.filter(r => diffDays(td,r.date) > 7)]];
   const done = S.reminders.filter(r => r.done).sort(byDateDesc).slice(0,10);
   const row = r => `<div class="li"><label class="check ${r.done?'on':''}" style="border:0;padding:4px" onclick="event.stopPropagation()"><input type="checkbox" ${r.done?'checked':''} onchange="${r.done?`reopenReminder('${r.id}')`:`completeReminder('${r.id}')`}"><span class="tick"></span></label><div class="grow click" style="cursor:pointer" onclick="editReminder('${r.id}')"><div class="t ${r.done?'muted':''}" style="${r.done?'text-decoration:line-through':''}">${esc(r.title)}</div><div class="muted sm">${petIcon(r.petId)} ${esc(petName(r.petId))}${r.time?` · ${fmtTime(r.time)}`:''}${r.repeat&&r.repeat!=='none'?` · 🔁 ${t('repeat.'+r.repeat)}`:''}${r.notes?` · ${esc(r.notes)}`:''}</div></div><span class="pill ${!r.done&&r.date<td?'bad':''}">${r.done?fmt(r.date):rel(r.date)}</span></div>`;
-  return `<div class="head"><div><h1>${t('schedule.title')}</h1><p class="sub">${t('schedule.sub')}</p></div><button class="btn primary" onclick="editReminder()">${t('schedule.add')}</button></div>
+  return `${backBtn(t('profile.back'),'profile')}<div class="head"><div><h1>${t('schedule.title')}</h1><p class="sub">${t('schedule.sub')}</p></div><button class="btn primary" onclick="editReminder()">${t('schedule.add')}</button></div>
   ${bookingsBlock()}
+  ${ordersMini()}
   <h2 style="margin-top:8px">${t('schedule.reminders')}</h2>
   <div class="grid">${groups.filter(g => g[1].length).map(([k,rs]) => `<div class="card"><h2 style="${k==='overdue'?'color:var(--danger)':''}">${t('schedule.'+k)}</h2><div class="list">${rs.map(row).join('')}</div></div>`).join('') || `<div class="card empty"><div class="e">📅</div><p>${t('schedule.empty')}</p></div>`}
   ${done.length ? `<div class="card"><h2 class="muted">${t('schedule.done')}</h2><div class="list">${done.map(row).join('')}</div></div>` : ''}</div>`;
@@ -647,7 +684,7 @@ function vProfile(){
     <label class="grow"><span class="muted sm">${t('profile.name')}</span><input class="name-in" value="${esc(name)}" placeholder="${esc(t('profile.namePh'))}" maxlength="40" onchange="S.settings.ownerName=this.value.trim();save();render();toast(t('common.saved'))"></label></div>
   <div class="grid g4" style="margin-bottom:16px">${stat(S.pets.length, t('profile.statPets'))}${stat(best ? `🔥 ${best}` : '0', t('profile.statStreak'))}${stat(money(monthSpend(todayISO().slice(0,7))), t('profile.statSpent'))}</div>
   <div class="card"><div class="list">
-    ${item('orders',icon('box'),t('sh.myOrders'),t('sh.myOrdersSub'))}
+    ${(n => item('schedule',icon('calendar'),t('profile.bookings'),t('profile.bookingsSub'), n ? `<span class="badge">${n}</span>` : ''))(upcomingItems().length)}
     ${item('seller',icon('store'),t('sh.sellerTitle'),t('sh.sellerItemSub'))}
     ${item('expenses',icon('dollar'),t('profile.expenses'),t('profile.expensesSub'))}
     ${item('data',icon('sliders'),t('profile.settings'),t('profile.settingsSub'))}

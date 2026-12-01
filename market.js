@@ -278,7 +278,9 @@ const verifiedBadge = () => `<span class="verified" title="${t('mk.verifiedHint'
 const specAvatar = (u, cls='') => isImg(u.avatar) ? `<div class="avatar ${cls} photo"><img src="${u.avatar}" alt=""></div>`
   : `<div class="avatar ${cls} initial tone-${TONES[[...(u.name || '?')].reduce((a,c) => a + c.charCodeAt(0), 0) % TONES.length]}">${esc((u.name || '?')[0].toUpperCase())}</div>`;
 const catLabel = c => `${SPEC_CATS[c] || ''} ${t('cat.' + c)}`;
-const demoNote = () => LIVE ? '' : `<div class="demo-note">🧪 ${t('mk.demoNote')}</div>`;
+const demoHidden = () => { try { return localStorage.getItem('pawly-demo-hidden') === '1'; } catch(e){ return false; } };
+function hideDemo(){ try { localStorage.setItem('pawly-demo-hidden', '1'); } catch(e){} document.querySelectorAll('.demo-line').forEach(el => el.remove()); }
+const demoNote = () => LIVE || demoHidden() ? '' : `<div class="demo-note demo-line" role="note" title="${esc(t('mk.demoNote'))}"><span class="grow">🧪 ${t('mk.demoShort')}</span><button class="demo-x" onclick="hideDemo()" aria-label="${t('mk.hide')}">✕</button></div>`;
 const modeSeg = () => seg([['masters', t('mk.masters')], ['places', t('mk.places')]], MK.mode, 'setMkMode');
 function setMkMode(m){ MK.mode = m; render(); }
 const STATUS_PILL = {requested:'warn', accepted:'ok', declined:'bad', cancelled:'', completed:'ok'};

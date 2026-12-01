@@ -404,3 +404,10 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
   .sticky-sum{position:static}
   .nav-btn .lbl{font-size:10.5px}
 }
+
+/* compact, dismissible demo-mode line */
+.demo-line{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 14px;border-radius:99px;font-size:13px;font-weight:600;margin-bottom:12px;min-height:0}
+.demo-line .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-x{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.08);color:inherit;cursor:pointer;font-size:13px;display:grid;place-items:center}
+.demo-x:hover{background:rgba(0,0,0,.15)}
+.li .badge{align-self:center}

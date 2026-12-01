@@ -83,7 +83,7 @@ const I18N = {
     'health.pillOverdue': 'Просрочено · {when}', 'health.pillNext': 'Следующая · {date}', 'health.weighIn': 'Взвешивание',
 
     /* schedule */
-    'schedule.title': 'Записи', 'schedule.sub': 'Визиты, дела и повторяющиеся напоминания. Сроки прививок и лечения — на главной и в профиле питомца.',
+    'schedule.title': 'Мои записи и заказы', 'schedule.sub': 'Записи к мастерам, заказы в магазинах и ваши напоминания — в одном месте.',
     'schedule.add': '+ Напоминание', 'schedule.overdue': 'Просрочено', 'schedule.today': 'Сегодня', 'schedule.week': 'Ближайшие 7 дней',
     'schedule.later': 'Позже', 'schedule.done': 'Недавно выполнено', 'schedule.empty': 'Нет предстоящих напоминаний.',
     'schedule.doneToast': 'Готово ✓', 'schedule.doneNext': 'Готово ✓ — следующее {date}',
@@ -180,6 +180,11 @@ const I18N = {
 
     /* marketplace */
     'schedule.reminders': 'Мои напоминания',
+    'schedule.orders': 'Заказы в магазинах', 'schedule.allOrders': 'Все заказы', 'schedule.noOrders': 'Активных заказов нет',
+    'today.upcomingTitle': 'Ближайшие записи и заказы', 'today.upcomingEmpty': 'Ничего не запланировано на неделю 🌿', 'today.allBookings': 'Все записи и заказы',
+    'nudge.more': 'Ещё {n}', 'nudge.less': 'Свернуть',
+    'profile.bookings': 'Мои записи и заказы', 'profile.bookingsSub': 'Мастера, заказы и напоминания',
+    'mk.demoShort': 'Демо-режим: мастера, магазины и отзывы — примеры', 'mk.hide': 'Скрыть',
     'mk.masters': 'Мастера', 'mk.places': 'Места', 'mk.sub': 'Частные мастера и организации: выгул, передержка, груминг и другое',
     'mk.demoNote': 'Демо-режим: мастера, магазины, товары и отзывы — примеры. Всё хранится только на этом устройстве.',
     'mk.demoAuth': 'Демо: аккаунт создаётся только на этом устройстве. Не используйте настоящий пароль.',
@@ -361,7 +366,7 @@ const I18N = {
     'health.noRecords': 'No health records yet.', 'health.noMatch': 'No records match.',
     'health.pillOverdue': 'Overdue · {when}', 'health.pillNext': 'Next · {date}', 'health.weighIn': 'Weigh-in',
 
-    'schedule.title': 'Appointments', 'schedule.sub': 'Appointments, errands and recurring reminders. Health due dates show on Home and in each pet’s profile.',
+    'schedule.title': 'My bookings & orders', 'schedule.sub': 'Bookings with masters, shop orders and your reminders — all in one place.',
     'schedule.add': '+ Reminder', 'schedule.overdue': 'Overdue', 'schedule.today': 'Today', 'schedule.week': 'Next 7 days',
     'schedule.later': 'Later', 'schedule.done': 'Recently completed', 'schedule.empty': 'No upcoming reminders.',
     'schedule.doneToast': 'Done ✓', 'schedule.doneNext': 'Done ✓ — next one {date}',
@@ -448,6 +453,11 @@ const I18N = {
     'common.storageFull': 'Not enough space on this device — the photo was not saved. Try another photo.',
 
     'schedule.reminders': 'My reminders',
+    'schedule.orders': 'Shop orders', 'schedule.allOrders': 'All orders', 'schedule.noOrders': 'No active orders',
+    'today.upcomingTitle': 'Upcoming bookings & orders', 'today.upcomingEmpty': 'Nothing planned this week 🌿', 'today.allBookings': 'All bookings & orders',
+    'nudge.more': '{n} more', 'nudge.less': 'Show less',
+    'profile.bookings': 'My bookings & orders', 'profile.bookingsSub': 'Masters, orders and reminders',
+    'mk.demoShort': 'Demo mode: sample masters, shops and reviews', 'mk.hide': 'Hide',
     'mk.masters': 'Masters', 'mk.places': 'Places', 'mk.sub': 'Independent masters and businesses: walking, pet sitting, grooming and more',
     'mk.demoNote': 'Demo mode: masters, shops, products and reviews are samples. Everything stays on this device.',
     'mk.demoAuth': 'Demo: the account exists only on this device. Do not use a real password.',
