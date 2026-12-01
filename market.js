@@ -520,8 +520,8 @@ function bookingsBlock(){
 }
 
 /* ---------------- master cabinet ---------------- */
-function vCabinet(){
-  const back = backBtn(t('profile.back'), 'profile');
+function vCabinet(home = false){
+  const back = home ? '' : backBtn(t('profile.back'), 'profile');
   if(M.me === undefined) return back + loadingCard();
   if(!M.me) return back + accountCard();
   if(M.me.role === 'company') return back + `<div class="card cta tone-lav"><div class="grow">${t('mk.companyNotMaster')}</div><button class="btn primary" onclick="go('seller')">${t('co.cabinet')}</button></div>`;
@@ -531,7 +531,7 @@ function vCabinet(){
   if(s.error || s.missing || inc.error) return back + errorCard();
   const req = inc.filter(b => b.status === 'requested'), up = inc.filter(b => b.status === 'accepted'), hist = inc.filter(b => !ACTIVE.includes(b.status)).slice(0, 10);
   const done = inc.filter(b => b.status === 'completed').length;
-  return `${back}${demoNote()}<h1>${t('mk.cabinet')}</h1><p class="sub">${t('mk.cabSub')}</p>
+  return `${back}${demoNote()}${dashHead(t('mk.cabinet'), t('mk.cabSub'))}
   <div class="card" style="margin-bottom:16px"><div class="row" style="gap:14px">${specAvatar(me,'lg')}<div class="grow"><b style="font-size:18px">${esc(shortName(me.name))}</b> ${me.verified ? verifiedBadge() : ''}<div class="sm">${ratingLine(s)}</div></div></div>
     <label class="switch"><input type="checkbox" ${me.is_listed ? 'checked' : ''} onchange="toggleListed(this)"><span class="knob"></span><span class="grow"><b>${t('mk.listed')}</b><span class="muted sm" style="display:block">${t(me.is_listed ? 'mk.listedOn' : 'mk.listedHint')}</span></span></label>
     <div class="row wrap" style="margin-top:12px"><button class="btn" onclick="editMasterProfile()">${icon('pencil',18)} ${t('mk.editProfile')}</button><button class="btn ghost" onclick="go('master','${me.id}')">${t('mk.viewAsClient')}</button></div></div>

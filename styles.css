@@ -412,3 +412,9 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .demo-x:hover{background:rgba(0,0,0,.15)}
 .li .badge{align-self:center}
 .pill.role-owner{background:var(--p-cream);color:var(--text)}.pill.role-specialist{background:var(--ok-soft);color:var(--ok)}.pill.role-company{background:var(--accent-soft);color:var(--accent)}
+
+/* ⋯ profile menu */
+.menu-sheet{width:min(420px,100%)}
+.menu-item{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:14px 8px;border-top:1px solid var(--line);cursor:pointer;font-weight:650;text-align:left;border-radius:12px;color:var(--text)}
+.menu-item:hover{background:var(--surface2)}
+.menu-item.danger{color:var(--danger)}

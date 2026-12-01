@@ -25,6 +25,8 @@ const ICONS = {
   dollar:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M14.5 9.3c-.5-.8-1.4-1.3-2.5-1.3-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5v11"/>',
   scissors:'<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 19 16.5M8.6 15.6 19 7.5"/>',
   list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>', map:'<path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7z"/><path d="M9 4.5V17M15 7v12.5"/>',
+  dots:'<circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>',
+  logout:'<path d="M15 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3M10 16.5 14.5 12 10 7.5M14.5 12H4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
   bag:'<path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
   box:'<path d="M4 8 12 4l8 4v8l-8 4-8-4z"/><path d="m4 8 8 4 8-4M12 12v8"/>',
@@ -169,6 +171,7 @@ function go(v, p=null, tab='overview'){
   if(v==='product'){ pickQty = 1; pickSize = ''; }
   if(v==='orders' || v==='seller' || v==='schedule'){ M.orders = null; M.shopOrders = null; M.myShop = null; }
   if(v==='today' || v==='profile'){ M.my = null; M.orders = null; }
+  if(v==='profile' && isPro()){ M.inc = null; M.shopOrders = null; M.myShop = null; delete M.spec[M.me.id]; }   // Profile = the dashboard for masters and companies
   render(); window.scrollTo(0,0);
 }
 function renderNav(){
@@ -223,7 +226,7 @@ function vToday(){
   return `<div class="today">
   <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
     ${themeBtn()}
-    <button class="iconbtn" onclick="go('${M.me?.role==='company' ? 'seller' : M.me?.role==='specialist' ? 'cabinet' : 'schedule'}')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
+    <button class="iconbtn" onclick="go('${isPro() ? 'profile' : 'schedule'}')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
@@ -684,7 +687,28 @@ function vPlace(p){
 }
 
 /* ---------- views: profile (owner, expenses, settings) ---------- */
+// Title row of a dashboard with the ⋯ menu (account, expenses, settings, sign out).
+const dashHead = (title, sub) => `<div class="head"><div class="grow"><h1>${title}</h1><p class="sub">${sub}</p></div>
+  <button class="iconbtn" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots')}</button></div>`;
+function openProfileMenu(){
+  const me = M.me; if(!me) return;
+  const company = me.role === 'company', shopId = M.myShop && !M.myShop.none && !M.myShop.error ? M.myShop.id : null;
+  const it = (ic, label, act, cls='') => `<button class="menu-item ${cls}" onclick="closeModal();${act}">${icon(ic,20)}<span class="grow">${label}</span>${cls ? '' : icon('chevR',18)}</button>`;
+  const m = document.getElementById('modal');
+  m.innerHTML = `<div class="sheet menu-sheet" role="dialog" aria-modal="true" aria-label="${t('pm.menu')}">
+    <div class="row" style="gap:14px;margin-bottom:14px">${specAvatar(me,'lg')}<div class="grow"><b style="font-size:18px">${esc(me.name)}</b><div class="muted sm">${esc(me.email || '')}</div>
+      <span class="pill role-${me.role}" style="margin-top:6px">${t('mk.roleShort.' + me.role)}</span></div><button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
+    ${company ? it('pencil', t('sh.editShop'), 'editShop()') : it('pencil', t('mk.editProfile'), 'editMasterProfile()')}
+    ${company ? (shopId ? it('store', t('mk.viewAsClient'), `go('store','${shopId}')`) : '') : it('user', t('mk.viewAsClient'), `go('master','${me.id}')`)}
+    ${it('dollar', t('profile.expenses'), "go('expenses')")}
+    ${it('sliders', t('profile.settings'), "go('data')")}
+    ${it('logout', t('mk.signout'), 'signOut()', 'danger')}
+  </div>`;
+  m.classList.add('open');
+}
 function vProfile(){
+  if(M.me?.role === 'specialist') return vCabinet(true);
+  if(M.me?.role === 'company') return vSeller(true);
   const name = S.settings.ownerName || '', best = Math.max(0, ...S.pets.map(p => streak(p.id).n));
   const item = (to, ic, title, sub, extra='') => `<div class="li click" onclick="go('${to}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('${to}')"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${extra}<span class="muted">›</span></div>`;
   return `<h1 style="margin-bottom:18px">${t('profile.title')}</h1>

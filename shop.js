@@ -541,8 +541,8 @@ function reorder(orderId){
 }
 
 /* ---------------- company dashboard ---------------- */
-function vSeller(){
-  const back = backBtn(t('profile.back'), 'profile');
+function vSeller(home = false){
+  const back = home ? '' : backBtn(t('profile.back'), 'profile');
   if(M.me === undefined) return back + loadingCard();
   if(!M.me) return `${back}<h1>${t('co.cabinet')}</h1>${accountCard()}`;
   if(M.me.role !== 'company') return `${back}<h1>${t('co.cabinet')}</h1><div class="card cta tone-cream"><div class="grow">${t('co.onlyCompanies')}</div><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`;
@@ -558,7 +558,7 @@ function vSeller(){
   const req = inc.filter(b => b.status === 'requested'), upB = inc.filter(b => b.status === 'accepted'), histB = inc.filter(b => !ACTIVE.includes(b.status)).slice(0, 10);
   const revenue = os.filter(o => o.status === 'delivered').reduce((a,o) => a + o.subtotal, 0), svcs = s.services || [];
   const replyBtn = r => r.src === 'booking' ? reviewRow(r, true) : reviewRow(r, true).replace(`openReply('${r.id}')`, `openShopReply('${r.id}')`);
-  return `${back}${demoNote()}<h1>${t('co.cabinet')}</h1><p class="sub">${t('co.cabinetSub')}</p>
+  return `${back}${demoNote()}${dashHead(t('co.cabinet'), t('co.cabinetSub'))}
   <div class="card" style="margin-bottom:16px"><div class="row" style="gap:14px;align-items:flex-start">${shopLogo(s,'lg')}<div class="grow"><b style="font-size:18px">${esc(s.name)}</b> ${s.verified ? verifiedBadge() : ''}
       <div class="row wrap" style="gap:6px;margin:6px 0">${kindPills(s)}</div><div class="sm">${ratingLine(s)}</div>
       ${s.address ? `<div class="muted sm">📍 ${esc(s.address)}</div>` : ''}${s.hours ? `<div class="muted sm">🕘 ${esc(s.hours)}</div>` : ''}</div></div>
