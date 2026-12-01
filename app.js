@@ -25,7 +25,11 @@ const ICONS = {
   dollar:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M14.5 9.3c-.5-.8-1.4-1.3-2.5-1.3-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5v11"/>',
   scissors:'<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 19 16.5M8.6 15.6 19 7.5"/>',
   list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>', map:'<path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7z"/><path d="M9 4.5V17M15 7v12.5"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+  bag:'<path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  box:'<path d="M4 8 12 4l8 4v8l-8 4-8-4z"/><path d="m4 8 8 4 8-4M12 12v8"/>',
+  store:'<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.6 2.5s2.7-1.1 2.7-2.5c0 1.4 1.2 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 10.9 20 9.5M10 20v-5h4v5"/>',
+  trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   moon:'<path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/>'
 };
@@ -151,29 +155,33 @@ const overdueCount = () => dueItems(0).filter(i => i.date < todayISO()).length;
 const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!pid || e.petId===pid)).reduce((a,e) => a + (+e.amount||0), 0);
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
-const NAV = [['today','home'],['services','pin'],['pets','paw'],['schedule','calendar'],['profile','user']];
-const NAV_GROUP = {expenses:'profile', data:'profile', cabinet:'profile', master:'services'};
+const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['schedule','calendar'],['profile','user']];
+const NAV_GROUP = {expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
 function go(v, p=null, tab='overview'){
-  view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null;
+  view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
   // marketplace data can change on other devices: refresh it when opening these screens
   if(v==='services' && !p) M.specs = null;
   if(v==='schedule' || v==='cabinet'){ M.my = null; M.inc = null; if(M.me) delete M.spec[M.me.id]; }
   if(v==='master' && p) delete M.spec[p];
+  if(v==='shop'){ M.products = null; M.shops = null; }
+  if(v==='store' && p) delete M.store[p];
+  if(v==='product'){ pickQty = 1; pickSize = ''; }
+  if(v==='orders' || v==='seller'){ M.orders = null; M.shopOrders = null; M.myShop = null; }
   render(); window.scrollTo(0,0);
 }
 function renderNav(){
-  const od = overdueCount() + mkBadge(), cur = NAV_GROUP[view] || view;
+  const cur = NAV_GROUP[view] || view, badges = {schedule: overdueCount() + mkBadge(), shop: cartCount(), profile: Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status==='new').length : 0};
   document.getElementById('nav').innerHTML = `<div class="brand">Pawly ${pawSolid(26)}</div>` + NAV.map(([k,ic]) =>
-    `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${k==='schedule'&&od?`<span class="badge">${od}</span>`:''}</button>`).join('');
+    `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</button>`).join('');
 }
 function render(){
   S.closed ||= {};
   renderNav();
-  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, profile:vProfile, expenses:vExpenses, data:vData};
+  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, expenses:vExpenses, data:vData};
   document.getElementById('main').innerHTML = (V[view] || vToday)();
   if(view==='today') afterTodayRender();
-  renderPlaceList(); renderMasterList();
+  renderPlaceList(); renderMasterList(); renderShopList();
 }
 const backBtn = (label, to) => `<button class="backlink" onclick="go('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
 const seg = (items, cur, fn) => `<div class="seg" role="tablist">${items.map(([k,l]) => `<button role="tab" aria-selected="${cur===k}" class="${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
@@ -639,6 +647,8 @@ function vProfile(){
     <label class="grow"><span class="muted sm">${t('profile.name')}</span><input class="name-in" value="${esc(name)}" placeholder="${esc(t('profile.namePh'))}" maxlength="40" onchange="S.settings.ownerName=this.value.trim();save();render();toast(t('common.saved'))"></label></div>
   <div class="grid g4" style="margin-bottom:16px">${stat(S.pets.length, t('profile.statPets'))}${stat(best ? `🔥 ${best}` : '0', t('profile.statStreak'))}${stat(money(monthSpend(todayISO().slice(0,7))), t('profile.statSpent'))}</div>
   <div class="card"><div class="list">
+    ${item('orders',icon('box'),t('sh.myOrders'),t('sh.myOrdersSub'))}
+    ${item('seller',icon('store'),t('sh.sellerTitle'),t('sh.sellerItemSub'))}
     ${item('expenses',icon('dollar'),t('profile.expenses'),t('profile.expensesSub'))}
     ${item('data',icon('sliders'),t('profile.settings'),t('profile.settingsSub'))}
   </div></div>
