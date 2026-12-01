@@ -32,7 +32,9 @@
   - *выключите*, если хотите, чтобы пользователи входили сразу после регистрации (проще для старта);
   - *оставьте включённым*, если нужна проверка почты. Тогда приложение попросит подтвердить письмо.
 
-**Authentication → URL Configuration → Site URL**: `https://sargis-ma.github.io/Pawly/`
+**Authentication → URL Configuration**:
+- **Site URL**: `https://sargis-ma.github.io/Pawly/` — обязательно с `/Pawly/` в конце, иначе ссылка из письма ведёт на страницу 404.
+- **Redirect URLs** → **Add URL**: `https://sargis-ma.github.io/Pawly/**`
 
 ## Шаг 4. Вставьте ключи в приложение
 

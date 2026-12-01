@@ -179,14 +179,18 @@ const SupaAPI = {
   },
   async signUp({email, password, name, role, phone}){
     await this.init();
-    const {data, error} = await this.sb.auth.signUp({email: email.trim(), password, options:{data:{name: name.trim(), role, phone: phone || ''}}});
+    const {data, error} = await this.sb.auth.signUp({email: email.trim(), password, options:{emailRedirectTo: APP_URL, data:{name: name.trim(), role, phone: phone || ''}}});
     if(error) throw new Error(/registered|exists/i.test(error.message) ? 'exists' : error.message);
     if(!data.session) return {confirm:true};
     return this.session();
   },
   async signIn({email, password}){
     await this.init(); const {error} = await this.sb.auth.signInWithPassword({email: email.trim(), password});
-    if(error) throw new Error('badLogin'); return this.session();
+    if(error) throw new Error(/not confirmed/i.test(error.message) ? 'notConfirmed' : 'badLogin'); return this.session();
+  },
+  async resendConfirm(email){
+    await this.init(); const {error} = await this.sb.auth.resend({type:'signup', email: email.trim(), options:{emailRedirectTo: APP_URL}});
+    if(error) throw new Error(/rate|seconds/i.test(error.message) ? 'rate' : error.message);
   },
   async signOut(){ await this.init(); await this.sb.auth.signOut(); },
   async updateMe(f){
@@ -239,6 +243,7 @@ const SupaAPI = {
   async replyReview(id, text){ await this.init(); this.ok(await this.sb.rpc('reply_review', {p_review:id, p_text:text})); }
 };
 const API = LIVE ? SupaAPI : LocalAPI;
+const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');   // e.g. https://sargis-ma.github.io/Pawly/
 
 /* ---------------- state & loading ---------------- */
 let masterSel = null, mkAfterAuth = null;
@@ -257,8 +262,15 @@ function mkNeed(key, fn, sub){
   return null;
 }
 function mkReset(){ M.specs = null; M.spec = {}; M.my = null; M.inc = null; }
-async function mkInit(){ try { M.me = await API.session() || null; } catch(e){ console.error(e); M.me = null; } render(); }
-const errText = e => t({exists:'mk.errExists', badLogin:'mk.errLogin', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
+async function mkInit(){
+  const h = new URLSearchParams(location.hash.slice(1)), linkError = h.get('error_code') || h.get('error'), fromLink = h.has('access_token');
+  try { M.me = await API.session() || null; } catch(e){ console.error(e); M.me = null; }
+  if(linkError || fromLink) history.replaceState(null, '', location.pathname + location.search);   // tidy the address bar
+  render();
+  if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: shortName(M.me.name)}));
+  else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
+}
+const errText = e => t({exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
 async function mkRun(fn, okMsg){
   try { await fn(); mkReset(); if(okMsg) toast(okMsg); render(); return true; }
   catch(e){ console.error(e); toast(errText(e)); return false; }
@@ -389,7 +401,13 @@ function openAuth(mode = 'signin', after){
         const cb = mkAfterAuth; mkAfterAuth = null;
         setTimeout(() => { if(up && r.role === 'specialist') go('cabinet'); else if(cb) cb(); }, 0);
         return true;
-      } catch(e){ toast(errText(e)); return false; }
+      } catch(e){
+        if(e?.message === 'notConfirmed' && API.resendConfirm && confirm(t('mk.resendAsk', {email: d.email}))){
+          try { await API.resendConfirm(d.email); toast(t('mk.resent')); } catch(e2){ toast(errText(e2)); }
+          return false;
+        }
+        toast(errText(e)); return false;
+      }
     }});
 }
 async function signOut(){ await API.signOut(); M.me = null; mkReset(); toast(t('mk.signedOut')); go('profile'); }
