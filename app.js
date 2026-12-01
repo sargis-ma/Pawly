@@ -26,6 +26,7 @@ const ICONS = {
   scissors:'<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 19 16.5M8.6 15.6 19 7.5"/>',
   list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>', map:'<path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7z"/><path d="M9 4.5V17M15 7v12.5"/>',
   dots:'<circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>',
+  key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8.5-8.5M16 7l2.5 2.5M13.5 9.5l2 2"/>',
   logout:'<path d="M15 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3M10 16.5 14.5 12 10 7.5M14.5 12H4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
   bag:'<path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
@@ -698,10 +699,10 @@ function openProfileMenu(){
   m.innerHTML = `<div class="sheet menu-sheet" role="dialog" aria-modal="true" aria-label="${t('pm.menu')}">
     <div class="row" style="gap:14px;margin-bottom:14px">${specAvatar(me,'lg')}<div class="grow"><b style="font-size:18px">${esc(me.name)}</b><div class="muted sm">${esc(me.email || '')}</div>
       <span class="pill role-${me.role}" style="margin-top:6px">${t('mk.roleShort.' + me.role)}</span></div><button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
-    ${company ? it('pencil', t('sh.editShop'), 'editShop()') : it('pencil', t('mk.editProfile'), 'editMasterProfile()')}
     ${company ? (shopId ? it('store', t('mk.viewAsClient'), `go('store','${shopId}')`) : '') : it('user', t('mk.viewAsClient'), `go('master','${me.id}')`)}
     ${it('dollar', t('profile.expenses'), "go('expenses')")}
     ${it('sliders', t('profile.settings'), "go('data')")}
+    ${it('key', t('mk.changePw'), 'openNewPassword()')}
     ${it('logout', t('mk.signout'), 'signOut()', 'danger')}
   </div>`;
   m.classList.add('open');

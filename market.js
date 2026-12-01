@@ -58,6 +58,12 @@ const LocalAPI = {
     d.session = u.id; this.save(); return this.session();
   },
   async signOut(){ this.db().session = null; this.save(); },
+  async requestReset(email){ return {demo:true, email: email.trim().toLowerCase()}; },
+  async resetDemo(email, password){
+    const u = this.db().users.find(x => x.email === email && x.passHash); if(!u) throw new Error('badLogin');
+    u.passHash = await sha(email + '|' + password); this.save();
+  },
+  async updatePassword(password){ const u = this.me(); if(!u) throw new Error('auth'); u.passHash = await sha(u.email + '|' + password); this.save(); },
   async updateMe(f){
     const u = this.me(); if(!u) throw new Error('auth');
     ['name','about','avatar','districts','is_listed','phone'].forEach(k => { if(k in f) u[k] = f[k]; });   // the account type never changes
@@ -194,6 +200,14 @@ const SupaAPI = {
     await this.init(); const {error} = await this.sb.auth.signInWithPassword({email: email.trim(), password});
     if(error) throw new Error(/not confirmed/i.test(error.message) ? 'notConfirmed' : 'badLogin'); return this.session();
   },
+  async requestReset(email){
+    await this.init(); const {error} = await this.sb.auth.resetPasswordForEmail(email.trim(), {redirectTo: APP_URL});
+    if(error) throw new Error(/rate|seconds/i.test(error.message) ? 'rate' : error.message);
+  },
+  async updatePassword(password){
+    await this.init(); const {error} = await this.sb.auth.updateUser({password});
+    if(error) throw new Error(/different|same/i.test(error.message) ? 'samePw' : /weak|short|characters/i.test(error.message) ? 'weakPw' : error.message);
+  },
   async resendConfirm(email){
     await this.init(); const {error} = await this.sb.auth.resend({type:'signup', email: email.trim(), options:{emailRedirectTo: APP_URL}});
     if(error) throw new Error(/rate|seconds/i.test(error.message) ? 'rate' : error.message);
@@ -270,14 +284,15 @@ function mkNeed(key, fn, sub){
 }
 function mkReset(){ M.specs = null; M.spec = {}; M.my = null; M.inc = null; }
 async function mkInit(){
-  const h = new URLSearchParams(location.hash.slice(1)), linkError = h.get('error_code') || h.get('error'), fromLink = h.has('access_token');
+  const h = new URLSearchParams(location.hash.slice(1)), linkError = h.get('error_code') || h.get('error'), fromLink = h.has('access_token'), recovery = h.get('type') === 'recovery';
   try { M.me = await API.session() || null; } catch(e){ console.error(e); M.me = null; }
   if(linkError || fromLink) history.replaceState(null, '', location.pathname + location.search);   // tidy the address bar
   render();
-  if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: shortName(M.me.name)}));
+  if(recovery && M.me) setTimeout(() => openNewPassword(), 300);
+  else if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: displayName(M.me)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
 }
-const errText = e => t({clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
+const errText = e => t({samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
 async function mkRun(fn, okMsg){
   try { await fn(); mkReset(); if(okMsg) toast(okMsg); render(); return true; }
   catch(e){ console.error(e); toast(errText(e)); return false; }
@@ -401,7 +416,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
                   {k:'name',l:t('mk.yourName'),req:1,ac:'name',id:'fName'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
                   {k:'phone',l:t('mk.phone'),type:'tel',ph:'+374 …',ac:'tel'}]
               : [{k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,ac:'current-password'}],
-    footer: `<button type="button" class="linkbtn" onclick="openAuth('${up ? 'signin' : 'signup'}')">${t(up ? 'mk.haveAccount' : 'mk.noAccount')}</button>`,
+    footer: `${up ? '' : `<button type="button" class="linkbtn" onclick="openForgot(document.querySelector('#frm [name=email]').value)">${t('mk.forgot')}</button><br>`}<button type="button" class="linkbtn" onclick="openAuth('${up ? 'signin' : 'signup'}')">${t(up ? 'mk.haveAccount' : 'mk.noAccount')}</button>`,
     after: f => { if(!up) return;
       // a company signs up with its company name; the hint explains each account type
       const sync = () => { const r = f.role.value; document.querySelector('#fName span').textContent = t(r === 'company' ? 'mk.companyName' : 'mk.yourName');
@@ -424,6 +439,31 @@ function openAuth(mode = 'signin', after, role = 'owner'){
         }
         toast(errText(e)); return false;
       }
+    }});
+}
+// "Forgot password?": an email with a link back to Pawly (demo mode: set the new password at once).
+function openForgot(email = ''){
+  openForm({ title: t('mk.resetTitle'), submitLabel: t('mk.resetSend'), data: {email},
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.resetIntro')}</p>`,
+    fields: [{k:'email', l:t('mk.email'), type:'email', req:1, ac:'email'}],
+    footer: `<button type="button" class="linkbtn" onclick="openAuth('signin')">${t('mk.backToSignin')}</button>`,
+    onSubmit: async d => {
+      try { const r = await API.requestReset(d.email);
+        if(r?.demo){ setTimeout(() => openNewPassword(r.email), 0); return true; }
+        toast(t('mk.resetSent')); return true;
+      } catch(e){ toast(errText(e)); return false; }
+    }});
+}
+// New password: after the reset link, from the ⋯ menu, or (demo) right after "Forgot password?".
+function openNewPassword(demoEmail){
+  openForm({ title: t('mk.newPwTitle'), submitLabel: t('common.save'),
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t(demoEmail ? 'mk.demoReset' : 'mk.newPwIntro')}</p>`,
+    fields: [{k:'pw', l:t('mk.newPw'), type:'password', req:1, minlength:6, ac:'new-password'}, {k:'pw2', l:t('mk.newPw2'), type:'password', req:1, minlength:6, ac:'new-password'}],
+    onSubmit: async d => {
+      if(d.pw !== d.pw2){ toast(t('mk.pwMismatch')); return false; }
+      try { if(demoEmail) await API.resetDemo(demoEmail, d.pw); else await API.updatePassword(d.pw);
+        toast(t('mk.pwChanged')); if(demoEmail) setTimeout(() => openAuth('signin'), 0); return true;
+      } catch(e){ toast(errText(e)); return false; }
     }});
 }
 async function signOut(){ await API.signOut(); M.me = null; mkReset(); toast(t('mk.signedOut')); go('profile'); }
