@@ -3,6 +3,7 @@
  * shop ratings & reviews, and a seller dashboard.
  * Extends LocalAPI / SupaAPI from market.js; loaded after it and before app.js. */
 const SHOP_CATS = {food:'🍖', treats:'🦴', toys:'🧸', clothes:'🧥', beds:'🛏️', ammo:'🦮', bowls:'🥣', care:'🧴', health:'💊', litter:'🪣', aqua:'🐠', carriers:'🧳'};
+const COMPANY_KINDS = {shop:'🛍️', vet:'🩺', grooming:'✂️', hotel:'🏨', training:'🎓', other:'🐾'};
 const SHOP_PETS = {all:'🐾', dog:'🐕', cat:'🐈', bird:'🦜', rodent:'🐹', fish:'🐠', reptile:'🦎'};
 const ORDER_FLOW = ['new','confirmed','delivering','delivered'];
 const ORDER_PILL = {new:'warn', confirmed:'ok', delivering:'ok', delivered:'ok', cancelled:''};
@@ -18,31 +19,35 @@ const avgRating = rs => ({rating: rs.length ? rs.reduce((a,r) => a + r.rating, 0
 
 /* ---------------- demo backend ---------------- */
 Object.assign(LocalAPI, {
-  sdb(){ const d = this.db(); if(!d.shops){ Object.assign(d, demoShops(d)); this.save(); } return d; },
-  shopCard(s){ return {...s, ...avgRating(this.sdb().shop_reviews.filter(r => r.shop_id === s.id))}; },
-  shopReviews(id){ const d = this.sdb(); return d.shop_reviews.filter(r => r.shop_id === id).sort((a,b) => b.created_at.localeCompare(a.created_at))
-    .map(r => ({...r, client_name: shortName(d.users.find(u => u.id === r.client_id)?.name)})); },
+  sdb(){ const d = this.db(); if(!d.shops){ Object.assign(d, demoShops(d)); this.save(); } if(d.accountsV !== 2){ upgradeAccounts(d); this.save(); } return d; },
+  // a company's reviews = reviews for its orders + reviews for its bookings
+  companyReviews(s){ const d = this.sdb();
+    return [...d.shop_reviews.filter(r => r.shop_id === s.id).map(r => ({...r, src:'order'})), ...d.reviews.filter(r => r.specialist_id === s.owner_id).map(r => ({...r, src:'booking'}))]; },
+  shopCard(s){ return {...s, ...avgRating(this.companyReviews(s))}; },
+  shopReviews(id){ const d = this.sdb(), s = d.shops.find(x => x.id === id); if(!s) return [];
+    return this.companyReviews(s).sort((a,b) => b.created_at.localeCompare(a.created_at)).map(r => ({...r, client_name: shortName(d.users.find(u => u.id === r.client_id)?.name)})); },
+  companyServices(s){ return this.sdb().services.filter(x => x.specialist_id === s.owner_id); },
   async listShops(){ return this.sdb().shops.filter(s => s.is_listed).map(s => this.shopCard(s)); },
   async listProducts(){ const d = this.sdb(), ok = new Set(d.shops.filter(s => s.is_listed).map(s => s.id)); return d.products.filter(p => p.is_active && ok.has(p.shop_id)); },
   async getShop(id){
     const d = this.sdb(), s = d.shops.find(x => x.id === id), me = this.me();
     if(!s || (!s.is_listed && s.owner_id !== me?.id)) return null;
-    return {...this.shopCard(s), reviews: this.shopReviews(id)};
+    return {...this.shopCard(s), services: this.companyServices(s), reviews: this.shopReviews(id)};
   },
   async myShop(){
     const d = this.sdb(), me = this.me(); if(!me) return null;
     const s = d.shops.find(x => x.owner_id === me.id); if(!s) return {none:true};
-    return {...this.shopCard(s), products: d.products.filter(p => p.shop_id === s.id), reviews: this.shopReviews(s.id)};
+    return {...this.shopCard(s), products: d.products.filter(p => p.shop_id === s.id), services: this.companyServices(s), reviews: this.shopReviews(s.id)};
   },
   async saveShop(f){
-    const d = this.sdb(), me = this.me(); if(!me) throw new Error('auth');
+    const d = this.sdb(), me = this.me(); if(me?.role !== 'company') throw new Error('auth');
     let s = d.shops.find(x => x.owner_id === me.id);
-    if(!s){ s = {id:newId(), owner_id:me.id, name:'', about:'', logo:'', phone:'', districts:[], delivery_fee:0, free_from:null, min_order:0, verified:false, is_listed:false, created_at:nowISO()}; d.shops.push(s); }
-    ['name','about','logo','phone','districts','delivery_fee','free_from','min_order','is_listed'].forEach(k => { if(k in f) s[k] = f[k]; });
+    if(!s){ s = {id:newId(), owner_id:me.id, name:me.name, about:'', logo:'', phone:'', districts:[], kinds:['shop'], address:'', hours:'', delivery_fee:0, free_from:null, min_order:0, verified:false, is_listed:false, created_at:nowISO()}; d.shops.push(s); }
+    ['name','about','logo','phone','districts','kinds','address','hours','delivery_fee','free_from','min_order','is_listed'].forEach(k => { if(k in f) s[k] = f[k]; });
     this.save();
   },
   async saveProduct(p){
-    const d = this.sdb(), me = this.me(), s = d.shops.find(x => x.owner_id === me?.id); if(!s) throw new Error('auth');
+    const d = this.sdb(), me = this.me(), s = d.shops.find(x => x.owner_id === me?.id); if(!s || me.role !== 'company') throw new Error('auth');
     if(p.id){ const x = d.products.find(y => y.id === p.id && y.shop_id === s.id); if(!x) throw new Error('auth'); Object.assign(x, p); }
     else d.products.push({...p, id:newId(), shop_id:s.id, created_at:nowISO()});
     this.save();
@@ -50,6 +55,7 @@ Object.assign(LocalAPI, {
   async deleteProduct(id){ const d = this.sdb(), s = d.shops.find(x => x.owner_id === this.me()?.id); d.products = d.products.filter(p => !(p.id === id && p.shop_id === s?.id)); this.save(); },
   async placeOrder(shopId, items, info){
     const d = this.sdb(), me = this.me(); if(!me) throw new Error('auth');
+    if(me.role !== 'owner') throw new Error('clientsOnly');
     const s = d.shops.find(x => x.id === shopId && x.is_listed); if(!s) throw new Error('state');
     if(s.owner_id === me.id) throw new Error('own');
     const lines = [];
@@ -100,6 +106,40 @@ Object.assign(LocalAPI, {
     r.reply = text; r.replied_at = nowISO(); this.save();
   }
 });
+
+// Older local data → three account types: sample sellers become companies, every company card gets kinds/address/hours,
+// a shop opened earlier from a client or master account is hidden (it now needs a company account), sample clinic & salon are added.
+function upgradeAccounts(d){
+  d.shops.forEach(s => { s.kinds ||= ['shop']; s.address ??= ''; s.hours ??= '';
+    const o = d.users.find(u => u.id === s.owner_id);
+    if(o?.demo){ o.role = 'company'; o.name = s.name; } else if(o && o.role !== 'company') s.is_listed = false; });
+  if(!d.shops.some(s => s.id === 'demo-shop4')) addDemoCompanies(d);
+  d.accountsV = 2;
+}
+function addDemoCompanies(d){
+  const ago = n => new Date(Date.now() - n*864e5).toISOString(), clients = d.users.filter(u => u.id.startsWith('demo-c'));
+  const list = [
+    ['demo-shop4','Ветцентр «Добрый доктор»',['vet','shop'],'Ветеринарная клиника: приём, вакцинация, анализы, УЗИ. При клинике — аптека и лечебные корма.','ул. Примерная, 12','Ежедневно 9:00–21:00',['Арабкир','Кентрон'],true,
+      [['vet','Приём ветеринара',6000,30],['vet','Вакцинация (с вакциной)',9000,30],['vet','Чипирование',7000,15],['vet','УЗИ брюшной полости',12000,30]],
+      [['Лечебный корм для чувствительного пищеварения','food','dog',8900,null,'2 кг','🍖'],['Витамины для кошек','health','cat',3800,4500,'60 таблеток','💊'],['Пелёнки впитывающие','care','all',2600,null,'30 шт.','🧻']],
+      [[5,'Врачи внимательные, всё объяснили. Привились без стресса.'],[5,'Сделали УЗИ в тот же день, очень благодарны.'],[4,'Хорошая клиника, но пришлось подождать 20 минут.']]],
+    ['demo-shop5','Груминг-салон «Пушистик»',['grooming'],'Стрижки собак и кошек, SPA, экспресс-линька. Работаем без седации, с любовью к каждому хвосту.','пр. Демо, 5','Вт–Вс 10:00–19:00',['Давташен','Аджапняк'],false,
+      [['grooming','Комплексный груминг (малые породы)',12000,120],['grooming','Экспресс-линька',9000,90],['grooming','Стрижка когтей',2000,15],['grooming','Груминг кошки',10000,90]],
+      [],
+      [[5,'Шпиц после груминга — как игрушка! Мастера очень бережные.'],[5,'Кот спокойно перенёс стрижку, спасибо!']]]
+  ];
+  list.forEach(([id, name, kinds, about, address, hours, districts, verified, svcs, prods, revs], i) => {
+    const owner = id + '-owner';
+    d.users.push({id:owner, demo:true, role:'company', name, avatar:'', about:'', districts:[], verified:false, is_listed:false, phone:`+374 00 000 2${10+i}`, created_at:ago(450)});
+    d.shops.push({id, demo:true, owner_id:owner, name, about, logo:'', phone:`+374 00 000 2${10+i}`, districts, kinds, address, hours, delivery_fee:700, free_from:15000, min_order:2000, verified, is_listed:true, created_at:ago(450)});
+    svcs.forEach(([category, sname, price, duration], j) => d.services.push({id:`${id}-s${j}`, specialist_id:owner, category, name:sname, price, duration, created_at:ago(300)}));
+    prods.forEach(([pname, category, pet, price, old_price, unit, emoji], j) => d.products.push({id:`${id}-p${j}`, shop_id:id, name:pname, category, pet, price, old_price, unit, emoji, stock:null, sizes:[], image:'', description:'', is_active:true, created_at:ago(100)}));
+    revs.forEach(([rating, text], j) => { const c = clients[(i*3 + j) % Math.max(1, clients.length)], bid = `${id}-b${j}`, when = ago(6 + j*11), sv = d.services.find(x => x.specialist_id === owner);
+      if(!c) return;
+      d.bookings.push({id:bid, client_id:c.id, specialist_id:owner, service_id:sv.id, service_name:sv.name, price:sv.price, pet_name:'', pet_species:'', date:when.slice(0,10), time:'11:00', comment:'', status:'completed', created_at:when, updated_at:when});
+      d.reviews.push({id:`${id}-r${j}`, booking_id:bid, specialist_id:owner, client_id:c.id, rating, text, reply:'', created_at:when}); });
+  });
+}
 
 // Sample shops and products for demo mode only (marked "Демо-режим" in the UI). No real brands.
 function demoShops(d){
@@ -170,27 +210,33 @@ function demoShops(d){
 }
 
 /* ---------------- Supabase backend ---------------- */
-const shopErr = e => { const m = String(e?.message || e); return new Error(/stock/i.test(m) ? 'stock' : /minimum/i.test(m) ? 'minOrder' : /own shop/i.test(m) ? 'own' : /not available/i.test(m) ? 'gone' : m); };
+const shopErr = e => { const m = String(e?.message || e); return new Error(/clients only/i.test(m) ? 'clientsOnly' : /stock/i.test(m) ? 'stock' : /minimum/i.test(m) ? 'minOrder' : /own shop/i.test(m) ? 'own' : /not available/i.test(m) ? 'gone' : m); };
 Object.assign(SupaAPI, {
   async listShops(){ await this.init(); return this.ok(await this.sb.from('shop_cards').select('*').eq('is_listed', true)); },
   async listProducts(){
     await this.init(); const ids = new Set((await this.listShops()).map(s => s.id));
     return this.ok(await this.sb.from('products').select('*').eq('is_active', true)).filter(p => ids.has(p.shop_id));
   },
-  async shopReviews(id){
-    const rv = this.ok(await this.sb.from('shop_reviews').select('*').eq('shop_id', id).order('created_at', {ascending:false}));
+  async shopReviews(id, ownerId){
+    const a = this.ok(await this.sb.from('shop_reviews').select('*').eq('shop_id', id)).map(r => ({...r, src:'order'}));
+    const b = ownerId ? this.ok(await this.sb.from('reviews').select('*').eq('specialist_id', ownerId)).map(r => ({...r, src:'booking'})) : [];
+    const rv = [...a, ...b].sort((x,y) => y.created_at.localeCompare(x.created_at));
     const nm = await this.names(rv.map(r => r.client_id)); return rv.map(r => ({...r, client_name: shortName(nm[r.client_id]?.name)}));
   },
-  async getShop(id){ await this.init(); const s = this.ok(await this.sb.from('shop_cards').select('*').eq('id', id).maybeSingle()); return s ? {...s, reviews: await this.shopReviews(id)} : null; },
+  async companyServices(ownerId){ return this.ok(await this.sb.from('services').select('*').eq('specialist_id', ownerId)); },
+  async getShop(id){
+    await this.init(); const s = this.ok(await this.sb.from('shop_cards').select('*').eq('id', id).maybeSingle());
+    return s ? {...s, services: await this.companyServices(s.owner_id), reviews: await this.shopReviews(id, s.owner_id)} : null;
+  },
   async myShop(){
     const me = await this.uid(); if(!me) return null;
     const s = this.ok(await this.sb.from('shop_cards').select('*').eq('owner_id', me).maybeSingle()); if(!s) return {none:true};
     const products = this.ok(await this.sb.from('products').select('*').eq('shop_id', s.id));
-    return {...s, products, reviews: await this.shopReviews(s.id)};
+    return {...s, products, services: await this.companyServices(me), reviews: await this.shopReviews(s.id, me)};
   },
   async saveShop(f){
     const me = await this.uid(); if(!me) throw new Error('auth');
-    const row = Object.fromEntries(Object.entries(f).filter(([k]) => ['name','about','logo','phone','districts','delivery_fee','free_from','min_order','is_listed'].includes(k)));
+    const row = Object.fromEntries(Object.entries(f).filter(([k]) => ['name','about','logo','phone','districts','kinds','address','hours','delivery_fee','free_from','min_order','is_listed'].includes(k)));
     const ex = this.ok(await this.sb.from('shops').select('id').eq('owner_id', me).maybeSingle());
     if(ex) this.ok(await this.sb.from('shops').update(row).eq('id', ex.id)); else this.ok(await this.sb.from('shops').insert({...row, owner_id: me}));
   },
@@ -238,9 +284,10 @@ function saveCart(){ try { localStorage.setItem(CKEY, JSON.stringify(CART)); } c
 const cartCount = () => CART.reduce((a,l) => a + l.qty, 0);
 const cartLine = (id, size='') => CART.find(l => l.id === id && (l.size || '') === (size || ''));
 function addToCart(p, size = '', qty = 1){
+  if(clientOnly()) return false;
   const l = cartLine(p.id, size), max = p.stock ?? 99;
   if(l) l.qty = Math.min(max, l.qty + qty); else CART.push({id:p.id, shop_id:p.shop_id, size, qty:Math.min(max, qty)});
-  saveCart(); navigator.vibrate?.(8);
+  saveCart(); navigator.vibrate?.(8); return true;
 }
 function setCartQty(id, size, q){
   const l = cartLine(id, size); if(!l) return;
@@ -251,7 +298,7 @@ function setCartQty(id, size, q){
 function quickAdd(id){
   const p = (M.products || []).find(x => x.id === id); if(!p) return;
   if(p.sizes?.length) return go('product', id);
-  addToCart(p); toast(t('sh.added', {name: p.name})); render();
+  if(addToCart(p) !== false){ toast(t('sh.added', {name: p.name})); render(); }
 }
 
 /* ---------------- small UI pieces ---------------- */
@@ -289,7 +336,7 @@ function vShop(){
   <div class="row wrap" style="gap:8px;margin-bottom:12px">${[['popular','sh.sortPopular'],['cheap','sh.sortCheap'],['dear','sh.sortDear'],['new','sh.sortNew']].map(([k,l]) => chip2(SF.sort===k, `SF.sort='${k}'`, t(l))).join('')}
     ${chip2(SF.sale, 'SF.sale=!SF.sale', t('sh.sale'))}<span class="grow"></span><span class="muted sm" id="shopCount"></span></div>
   <div class="prodgrid" id="shopList"></div>
-  <div class="card cta tone-cream" style="margin-top:18px"><div class="grow"><b>${t('sh.sellCta')}</b></div><button class="btn primary" onclick="go('seller')">${t('sh.sellBtn')}</button></div>`;
+  ${M.me?.role === 'company' ? '' : `<div class="card cta tone-cream" style="margin-top:18px"><div class="grow"><b>${t('sh.sellCta')}</b></div><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`}`;
 }
 function productCard(p){
   const s = shopById(p.shop_id), inCart = CART.filter(l => l.id === p.id).reduce((a,l) => a + l.qty, 0), out = p.stock === 0;
@@ -309,7 +356,7 @@ function renderShopList(){
   document.getElementById('shopCount').textContent = t('sh.count', {n:list.length});
   el.innerHTML = list.map(productCard).join('')
     || (M.products.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('sh.noMatch')}</p><button class="btn sm" onclick="Object.assign(SF,{q:'',pet:'all',cat:'all',sale:false});render()">${t('services.clear')}</button></div>`
-        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🛍️</div><p>${t('sh.emptyCatalog')}</p><button class="btn primary" onclick="go('seller')">${t('sh.sellBtn')}</button></div>`);
+        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🛍️</div><p>${t('sh.emptyCatalog')}</p><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`);
 }
 
 /* ---------------- product page ---------------- */
@@ -345,26 +392,34 @@ function vProduct(){
 function addFromPage(id){
   const p = (M.products || []).find(x => x.id === id); if(!p) return;
   if(p.sizes?.length && !pickSize) return toast(t('sh.pickSize'));
-  addToCart(p, pickSize, pickQty); toast(t('sh.added', {name: p.name})); pickQty = 1; render();
+  if(addToCart(p, pickSize, pickQty) !== false){ toast(t('sh.added', {name: p.name})); pickQty = 1; render(); }
 }
 
 /* ---------------- shop page ---------------- */
+const kindPills = s => (s.kinds || ['shop']).map(k => `<span class="pill white">${COMPANY_KINDS[k] || '🐾'} ${t('ck.' + k)}</span>`).join('');
+function openCompanyBooking(shopId, svcId){
+  const s = M.store[shopId]; if(!s || s.error) return;
+  openBooking(s.owner_id, svcId, {id: s.owner_id, name: s.name, services: s.services || []});
+}
 function vStore(){
   const back = backBtn(t('sh.back'), 'shop');
   const s = mkNeed('store', () => API.getShop(shopSel), shopSel), all = mkNeed('products', () => API.listProducts());
   mkNeed('shops', () => API.listShops());
   if(!s || !all) return back + loadingCard();
   if(s.error || s.missing) return back + errorCard();
-  const items = (Array.isArray(all) ? all : []).filter(p => p.shop_id === s.id);
+  const items = (Array.isArray(all) ? all : []).filter(p => p.shop_id === s.id), svcs = s.services || [];
   return `${back}${demoNote()}
   <div class="card mhero tone-lav">${shopLogo(s, 'xl')}<div class="grow"><h1 style="margin:0">${esc(s.name)}</h1>${s.verified ? verifiedBadge() : ''}
+    <div class="row wrap" style="gap:6px;margin-top:8px">${kindPills(s)}</div>
     <div class="row wrap" style="gap:8px;margin-top:8px">${s.review_count ? `${stars(s.rating,'lg')}<b>${rate1(s.rating)}</b><span class="muted">${t('mk.reviews',{n:s.review_count})}</span>` : `<span class="muted">${t('mk.noReviews')}</span>`}</div>
-    <p style="margin:10px 0 0">🚚 ${deliveryText(s)}${s.min_order ? ` · ${t('sh.minOrder',{p:mkPrice(s.min_order)})}` : ''}</p>
-    ${(s.districts || []).length ? `<p class="muted sm" style="margin:4px 0 0">📍 ${s.districts.map(esc).join(', ')}</p>` : ''}</div></div>
-  ${s.phone ? `<div class="actions"><a class="btn" href="tel:${esc(s.phone.replace(/[^\d+]/g,''))}">📞 ${t('mk.call')}</a></div>` : ''}
+    ${s.address ? `<p style="margin:10px 0 0">📍 ${esc(s.address)}</p>` : ''}${s.hours ? `<p style="margin:4px 0 0">🕘 ${esc(s.hours)}</p>` : ''}
+    ${items.length ? `<p class="muted sm" style="margin:4px 0 0">🚚 ${deliveryText(s)}${s.min_order ? ` · ${t('sh.minOrder',{p:mkPrice(s.min_order)})}` : ''}</p>` : ''}</div></div>
+  <div class="actions">${svcs.length ? `<button class="btn primary big" onclick="openCompanyBooking('${s.id}')">📅 ${t('mk.book')}</button>` : ''}${s.phone ? `<a class="btn" href="tel:${esc(s.phone.replace(/[^\d+]/g,''))}">📞 ${t('mk.call')}</a>` : ''}</div>
   ${s.about ? `<div class="card" style="margin-bottom:16px"><h2>${t('mk.about')}</h2><p style="margin:0;white-space:pre-line">${esc(s.about)}</p></div>` : ''}
-  <h2>${t('sh.products')} · ${items.length}</h2><div class="prodgrid" style="margin-bottom:20px">${items.map(productCard).join('') || `<p class="muted">${t('sh.noProducts')}</p>`}</div>
-  <div class="card"><h2>${t('mk.reviewsTitle')}</h2><div class="list">${s.reviews.map(r => reviewRow(r, false)).join('') || `<p class="muted">${t('sh.noShopReviews')}</p>`}</div></div>`;
+  ${svcs.length ? `<div class="card" style="margin-bottom:16px"><h2>${t('co.services')}</h2><div class="list">${svcs.map(x => `<div class="li"><div class="ic">${SPEC_CATS[x.category] || '🐾'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ` · ⏱ ${fmtDuration(x.duration)}` : ''}</div></div>
+      <div style="text-align:right"><b class="price">${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}</b><div><button class="btn sm" style="margin-top:6px" onclick="openCompanyBooking('${s.id}','${x.id}')">${t('mk.choose')}</button></div></div></div>`).join('')}</div></div>` : ''}
+  ${items.length ? `<h2>${t('sh.products')} · ${items.length}</h2><div class="prodgrid" style="margin-bottom:20px">${items.map(productCard).join('')}</div>` : ''}
+  <div class="card"><h2>${t('mk.reviewsTitle')}</h2><div class="list">${s.reviews.map(r => reviewRow(r, false)).join('') || `<p class="muted">${t('co.noReviews')}</p>`}</div></div>`;
 }
 
 /* ---------------- cart & checkout ---------------- */
@@ -402,6 +457,7 @@ function vCart(){
 }
 function checkout(){
   if(!M.me) return openAuth('signup', () => checkout());
+  if(clientOnly()) return;
   const gs = cartGroups().filter(g => g.ok.length && !g.below);
   if(!gs.length) return;
   openForm({ title: t('sh.checkoutTitle'), submitLabel: t('sh.placeOrder'), data: {phone: M.me.phone || '', payment: 'cash', address: S.settings.address || ''},
@@ -484,60 +540,77 @@ function reorder(orderId){
   toast(n ? t('sh.reordered') : t('sh.errGone')); if(n) go('cart');
 }
 
-/* ---------------- seller dashboard ---------------- */
+/* ---------------- company dashboard ---------------- */
 function vSeller(){
   const back = backBtn(t('profile.back'), 'profile');
   if(M.me === undefined) return back + loadingCard();
-  if(!M.me) return `${back}<h1>${t('sh.sellerTitle')}</h1>${accountCard()}`;
+  if(!M.me) return `${back}<h1>${t('co.cabinet')}</h1>${accountCard()}`;
+  if(M.me.role !== 'company') return `${back}<h1>${t('co.cabinet')}</h1><div class="card cta tone-cream"><div class="grow">${t('co.onlyCompanies')}</div><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`;
   const s = mkNeed('myShop', () => API.myShop());
   if(!s) return back + loadingCard();
   if(s.error) return back + errorCard();
   if(s.none) return `${back}${demoNote()}<h1>${t('sh.openTitle')}</h1><p class="sub">${t('sh.openSub')}</p>
-    <div class="card tone-cream"><ol class="steps-list"><li>${t('sh.open1')}</li><li>${t('sh.open2')}</li><li>${t('sh.open3')}</li></ol><button class="btn primary big" onclick="editShop()">${icon('store',20)} ${t('sh.openBtn')}</button></div>`;
-  const os = mkNeed('shopOrders', () => API.shopOrders());
-  if(!os) return back + loadingCard();
-  if(os.error) return back + errorCard();
+    <div class="card tone-cream"><ol class="steps-list"><li>${t('sh.open1')}</li><li>${t('sh.open2')}</li><li>${t('sh.open3')}</li></ol><button class="btn primary big" onclick="editShop()">${icon('store',20)} ${t('sh.editShop')}</button></div>`;
+  const os = mkNeed('shopOrders', () => API.shopOrders()), inc = mkNeed('inc', () => API.incomingBookings());
+  if(!os || !inc) return back + loadingCard();
+  if(os.error || inc.error) return back + errorCard();
   const fresh = os.filter(o => o.status === 'new'), work = os.filter(o => ['confirmed','delivering'].includes(o.status)), hist = os.filter(o => ['delivered','cancelled'].includes(o.status)).slice(0, 12);
-  const revenue = os.filter(o => o.status === 'delivered').reduce((a,o) => a + o.subtotal, 0);
-  return `${back}${demoNote()}<h1>${t('sh.sellerTitle')}</h1><p class="sub">${t('sh.sellerSub')}</p>
-  <div class="card" style="margin-bottom:16px"><div class="row" style="gap:14px">${shopLogo(s,'lg')}<div class="grow"><b style="font-size:18px">${esc(s.name)}</b> ${s.verified ? verifiedBadge() : ''}<div class="sm">${ratingLine(s)}</div><div class="muted sm">🚚 ${deliveryText(s)}</div></div></div>
+  const req = inc.filter(b => b.status === 'requested'), upB = inc.filter(b => b.status === 'accepted'), histB = inc.filter(b => !ACTIVE.includes(b.status)).slice(0, 10);
+  const revenue = os.filter(o => o.status === 'delivered').reduce((a,o) => a + o.subtotal, 0), svcs = s.services || [];
+  const replyBtn = r => r.src === 'booking' ? reviewRow(r, true) : reviewRow(r, true).replace(`openReply('${r.id}')`, `openShopReply('${r.id}')`);
+  return `${back}${demoNote()}<h1>${t('co.cabinet')}</h1><p class="sub">${t('co.cabinetSub')}</p>
+  <div class="card" style="margin-bottom:16px"><div class="row" style="gap:14px;align-items:flex-start">${shopLogo(s,'lg')}<div class="grow"><b style="font-size:18px">${esc(s.name)}</b> ${s.verified ? verifiedBadge() : ''}
+      <div class="row wrap" style="gap:6px;margin:6px 0">${kindPills(s)}</div><div class="sm">${ratingLine(s)}</div>
+      ${s.address ? `<div class="muted sm">📍 ${esc(s.address)}</div>` : ''}${s.hours ? `<div class="muted sm">🕘 ${esc(s.hours)}</div>` : ''}</div></div>
     <label class="switch"><input type="checkbox" ${s.is_listed ? 'checked' : ''} onchange="toggleShopListed(this)"><span class="knob"></span><span class="grow"><b>${t('sh.listed')}</b><span class="muted sm" style="display:block">${t(s.is_listed ? 'sh.listedOn' : 'sh.listedOff')}</span></span></label>
     <div class="row wrap" style="margin-top:12px"><button class="btn" onclick="editShop()">${icon('pencil',18)} ${t('sh.editShop')}</button>${s.is_listed ? `<button class="btn ghost" onclick="go('store','${s.id}')">${t('mk.viewAsClient')}</button>` : ''}</div></div>
-  <div class="grid g4" style="margin-bottom:16px">${stat(fresh.length, t('sh.statNew'))}${stat(s.products.length, t('sh.statProducts'))}${stat(mkPrice(revenue), t('sh.statRevenue'))}${stat(s.review_count ? '★ ' + rate1(s.rating) : '—', t('mk.statRating'))}</div>
+  <div class="grid g4" style="margin-bottom:16px">${stat(req.length, t('co.statBookings'))}${stat(fresh.length, t('sh.statNew'))}${stat(mkPrice(revenue), t('sh.statRevenue'))}${stat(s.review_count ? '★ ' + rate1(s.rating) : '—', t('mk.statRating'))}</div>
   <div class="grid g2" style="margin-bottom:16px">
-    <div class="grid"><h2 style="margin:0">${t('sh.newOrders')} ${fresh.length ? `<span class="badge">${fresh.length}</span>` : ''}</h2>${fresh.map(o => orderCard(o, true)).join('') || `<div class="card muted">${t('mk.noRequests')}</div>`}</div>
-    <div class="grid"><h2 style="margin:0">${t('sh.inWork')}</h2>${work.map(o => orderCard(o, true)).join('') || `<div class="card muted">${t('mk.noRequests')}</div>`}
+    <div class="grid">
+      <div class="card ${req.length ? 'tone-red' : ''}"><h2>${t('co.newBookings')} ${req.length ? `<span class="badge">${req.length}</span>` : ''}</h2><div class="list">${req.map(b => bookingRow(b, true)).join('') || `<p class="muted" style="margin:0">${t('mk.noRequests')}</p>`}</div></div>
+      <div class="card"><h2>${t('mk.reqUpcoming')}</h2><div class="list">${upB.map(b => bookingRow(b, true)).join('') || `<p class="muted" style="margin:0">${t('mk.noRequests')}</p>`}</div>
+        ${histB.length ? `<details class="past"><summary>${t('mk.history')} (${histB.length})</summary><div class="list">${histB.map(b => bookingRow(b, true)).join('')}</div></details>` : ''}</div>
+    </div>
+    <div class="grid"><h2 style="margin:0">${t('sh.newOrders')} ${fresh.length ? `<span class="badge">${fresh.length}</span>` : ''}</h2>${fresh.map(o => orderCard(o, true)).join('') || `<div class="card muted">${t('mk.noRequests')}</div>`}
+      ${work.length ? `<h2 style="margin:8px 0 0">${t('sh.inWork')}</h2>${work.map(o => orderCard(o, true)).join('')}` : ''}
       ${hist.length ? `<details class="past"><summary>${t('mk.history')} (${hist.length})</summary><div class="grid" style="margin-top:10px">${hist.map(o => orderCard(o, true)).join('')}</div></details>` : ''}</div>
   </div>
+  <div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${t('co.services')} · ${svcs.length}</h2><button class="btn sm primary" onclick="editService()">${t('mk.addService')}</button></div>
+    <div class="list">${svcs.map(x => `<div class="li click" onclick="editService('${x.id}')"><div class="ic">${SPEC_CATS[x.category] || '🐾'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ' · ' + fmtDuration(x.duration) : ''}</div></div><b class="price">${x.price != null ? mkPrice(x.price) : '—'}</b></div>`).join('')
+      || `<p class="muted" style="margin:0">${t('co.noServicesYet')}</p>`}</div></div>
   <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">${t('sh.products')} · ${s.products.length}</h2><button class="btn primary sm" onclick="editProduct()">${t('sh.addProduct')}</button></div>
   <div class="prodgrid" style="margin-bottom:16px">${s.products.map(p => `<div class="prod" role="button" tabindex="0" onclick="editProduct('${p.id}')">
       <div class="pimg tone-${CAT_TONE[p.category] || 'cream'}">${productImg(p)}${!p.is_active ? `<span class="soldout">${t('sh.hidden')}</span>` : p.stock === 0 ? `<span class="soldout">${t('sh.outOfStock')}</span>` : ''}</div>
       <div class="pname">${esc(p.name)}</div><div class="pprices">${priceBlock(p)}</div><div class="muted sm">${p.stock != null ? t('sh.stockN', {n:p.stock}) : t('sh.stockAny')}</div></div>`).join('')
-    || `<div class="card muted" style="grid-column:1/-1">${t('sh.noProductsYet')}</div>`}</div>
-  <div class="card"><h2>${t('sh.shopReviews')}</h2><div class="list">${s.reviews.map(r => reviewRow({...r, id:r.id}, true).replace(`openReply('${r.id}')`, `openShopReply('${r.id}')`)).join('') || `<p class="muted" style="margin:0">${t('sh.noShopReviews')}</p>`}</div></div>`;
+    || `<div class="card muted" style="grid-column:1/-1">${t('co.noProductsYet')}</div>`}</div>
+  <div class="card"><h2>${t('co.reviews')}</h2><div class="list">${s.reviews.map(replyBtn).join('') || `<p class="muted" style="margin:0">${t('co.noReviews')}</p>`}</div></div>`;
 }
 async function toggleShopListed(cb){
   const s = M.myShop;
-  if(cb.checked && !(s?.products?.length)){ cb.checked = false; return toast(t('sh.needProduct')); }
-  await shRun(() => API.saveShop({is_listed: cb.checked}), t(cb.checked ? 'sh.nowListed' : 'mk.nowHidden'));
+  if(cb.checked && !(s?.products?.length || s?.services?.length)){ cb.checked = false; return toast(t('co.needItem')); }
+  await shRun(() => API.saveShop({is_listed: cb.checked}), t(cb.checked ? 'co.nowListed' : 'mk.nowHidden'));
 }
 function openShopReply(id){
   openForm({ title: t('mk.replyTitle'), submitLabel: t('mk.replyBtn'), fields: [{k:'text', l:t('mk.reply'), type:'textarea', req:1}],
     onSubmit: d => shRun(() => API.replyShopReview(id, d.text), t('common.saved')) });
 }
 function editShop(){
-  if(!M.me) return openAuth('signup', () => go('seller'));
+  if(!M.me) return openAuth('signup', () => go('seller'), 'company');
   const s = M.myShop && !M.myShop.none && !M.myShop.error ? M.myShop : null;
-  openForm({ title: t(s ? 'sh.editShop' : 'sh.openBtn'), submitLabel: t('common.save'),
-    data: s ? {photo: isImg(s.logo) ? s.logo : '', name: s.name, about: s.about, phone: s.phone, delivery_fee: s.delivery_fee, free_from: s.free_from ?? '', min_order: s.min_order, districts: s.districts}
-            : {delivery_fee: 700, free_from: 15000, min_order: 2000, phone: M.me.phone || '', districts: []},
-    fields: [{k:'photo', l:t('sh.logo'), type:'photo', icon:'🏪'}, {k:'name', l:t('sh.shopName'), req:1, ph:t('sh.shopNamePh')}, {k:'about', l:t('mk.about'), type:'textarea', ph:t('sh.aboutPh')},
-      {k:'phone', l:t('mk.phone'), type:'tel', req:1, ph:'+374 …'},
+  openForm({ title: t('sh.editShop'), submitLabel: t('common.save'),
+    data: s ? {photo: isImg(s.logo) ? s.logo : '', name: s.name, kinds: s.kinds || ['shop'], address: s.address, hours: s.hours, about: s.about, phone: s.phone, delivery_fee: s.delivery_fee, free_from: s.free_from ?? '', min_order: s.min_order, districts: s.districts}
+            : {name: M.me.name, kinds: ['shop'], delivery_fee: 700, free_from: 15000, min_order: 2000, phone: M.me.phone || '', districts: []},
+    fields: [{k:'photo', l:t('sh.logo'), type:'photo', icon:'🏪'}, {k:'name', l:t('sh.shopName'), req:1, ph:t('sh.shopNamePh')},
+      {k:'kinds', l:t('co.kinds'), type:'checks', opts:Object.keys(COMPANY_KINDS), labels:Object.fromEntries(Object.keys(COMPANY_KINDS).map(k => [k, `${COMPANY_KINDS[k]} ${t('ck.'+k)}`]))},
+      {k:'address', l:t('co.address'), ph:t('co.addressPh')}, {k:'hours', l:t('co.hours'), ph:t('co.hoursPh')},
+      {k:'about', l:t('mk.about'), type:'textarea', ph:t('sh.aboutPh')}, {k:'phone', l:t('mk.phone'), type:'tel', req:1, ph:'+374 …'},
       [{k:'delivery_fee', l:t('sh.deliveryFeeL'), type:'number'}, {k:'free_from', l:t('sh.freeFromL'), type:'number'}], {k:'min_order', l:t('sh.minOrderL'), type:'number'},
       {k:'districts', l:t('sh.deliveryAreas'), type:'checks', opts:DISTRICTS}],
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t('co.cardIntro')}</p>`,
     after: f => wirePhoto(f, '🏪'),
-    onSubmit: d => shRun(() => API.saveShop({logo: d.photo || null, name: d.name, about: d.about, phone: d.phone, delivery_fee: Math.round(d.delivery_fee || 0),
-      free_from: d.free_from == null ? null : Math.round(d.free_from), min_order: Math.round(d.min_order || 0), districts: d.districts}), t('common.saved')).then(ok => { if(ok) setTimeout(() => go('seller'), 0); return ok; }) });
+    onSubmit: d => { if(!d.kinds.length){ toast(t('co.pickKind')); return false; }
+      return shRun(() => API.saveShop({logo: d.photo || null, name: d.name, kinds: d.kinds, address: d.address, hours: d.hours, about: d.about, phone: d.phone, delivery_fee: Math.round(d.delivery_fee || 0),
+        free_from: d.free_from == null ? null : Math.round(d.free_from), min_order: Math.round(d.min_order || 0), districts: d.districts}), t('common.saved')).then(ok => { if(ok) setTimeout(() => go('seller'), 0); return ok; }); } });
 }
 function editProduct(id){
   const s = M.myShop, p = id ? s.products.find(x => x.id === id) : null;
@@ -559,7 +632,7 @@ function editProduct(id){
       const ok = await shRun(() => API.saveProduct({id: p?.id, name: d.name, category: d.category, pet: d.pet, price: Math.round(d.price), old_price: d.old_price > d.price ? Math.round(d.old_price) : null,
         unit: d.unit, stock: d.stock == null ? null : Math.max(0, Math.round(d.stock)), sizes: d.sizes ? d.sizes.split(',').map(x => x.trim()).filter(Boolean).slice(0, 12) : [],
         image: d.photo || null, emoji: p?.emoji || SHOP_CATS[d.category], description: d.description, is_active: d.active === '1'}), t('common.saved'));
-      if(ok && first && !M.myShop?.is_listed){ try { await API.saveShop({is_listed:true}); shReset(); toast(t('sh.nowListed')); render(); } catch(e){} }
+      if(ok && first && !(s.services || []).length && !M.myShop?.is_listed){ try { await API.saveShop({is_listed:true}); shReset(); toast(t('co.nowListed')); render(); } catch(e){} }
       return ok;
     }});
 }

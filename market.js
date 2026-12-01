@@ -6,9 +6,11 @@
  * Loaded before app.js; uses its helpers (t, esc, icon, openForm, render…) only at call time. */
 const CFG = window.PAWLY_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
-const SPEC_CATS = {walking:'🦮', sitting:'🏡', visits:'🐈', grooming:'✂️', training:'🎓', vet:'🩺'};
+const SPEC_CATS = {walking:'🦮', sitting:'🏡', visits:'🐈', grooming:'✂️', training:'🎓', vet:'🩺', hotel:'🏨', other:'🐾'};
+const ROLES = ['owner','specialist','company'];   // client · private master · company — fixed at sign-up
 const DISTRICTS = ['Аджапняк','Арабкир','Аван','Давташен','Эребуни','Канакер-Зейтун','Кентрон','Малатия-Себастия','Нор-Норк','Норк-Мараш','Нубарашен','Шенгавит'];
 const DURATIONS = [15,30,45,60,90,120,180,240,480,1440];
+const displayName = u => u?.role === 'company' ? (u.name || '—') : shortName(u?.name);   // companies keep their full name
 const shortName = n => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : (p[0] || '—'); };
 const isImg = s => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s || '');
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : uid() + uid());
@@ -42,9 +44,12 @@ const LocalAPI = {
   async signUp({email, password, name, role, phone}){
     const d = this.db(); email = email.trim().toLowerCase();
     if(d.users.some(u => u.email === email)) throw new Error('exists');
-    const u = {id:newId(), email, passHash: await sha(email + '|' + password), name: name.trim(), role: role === 'specialist' ? 'specialist' : 'owner',
+    const u = {id:newId(), email, passHash: await sha(email + '|' + password), name: name.trim(), role: ROLES.includes(role) ? role : 'owner',
       phone: phone || '', avatar:'', about:'', districts:[], verified:false, is_listed:false, created_at: nowISO()};
-    d.users.push(u); d.session = u.id; this.save(); return this.session();
+    d.users.push(u); d.session = u.id;
+    if(u.role === 'company'){ this.sdb(); d.shops.push({id:newId(), owner_id:u.id, name:u.name.slice(0,60), about:'', logo:'', phone:u.phone, districts:[], kinds:['shop'], address:'', hours:'',
+      delivery_fee:0, free_from:null, min_order:0, verified:false, is_listed:false, created_at:nowISO()}); }
+    this.save(); return this.session();
   },
   async signIn({email, password}){
     const d = this.db(); email = email.trim().toLowerCase();
@@ -55,7 +60,7 @@ const LocalAPI = {
   async signOut(){ this.db().session = null; this.save(); },
   async updateMe(f){
     const u = this.me(); if(!u) throw new Error('auth');
-    ['name','about','avatar','districts','is_listed','phone','role'].forEach(k => { if(k in f) u[k] = f[k]; });
+    ['name','about','avatar','districts','is_listed','phone'].forEach(k => { if(k in f) u[k] = f[k]; });   // the account type never changes
     this.save(); return this.session();
   },
   async listSpecialists(){ return this.db().users.filter(u => u.role === 'specialist' && u.is_listed).map(u => this.card(u)); },
@@ -66,7 +71,7 @@ const LocalAPI = {
     return {...this.card(u), reviews};
   },
   async saveService(s){
-    const d = this.db(), me = this.me(); if(me?.role !== 'specialist') throw new Error('auth');
+    const d = this.db(), me = this.me(); if(!['specialist','company'].includes(me?.role)) throw new Error('auth');
     if(s.id){ const x = d.services.find(y => y.id === s.id && y.specialist_id === me.id); if(!x) throw new Error('auth'); Object.assign(x, s); }
     else d.services.push({...s, id:newId(), specialist_id:me.id, created_at:nowISO()});
     this.save();
@@ -74,6 +79,7 @@ const LocalAPI = {
   async deleteService(id){ const d = this.db(), me = this.me(); d.services = d.services.filter(s => !(s.id === id && s.specialist_id === me?.id)); this.save(); },
   async createBooking(b){
     const d = this.db(), me = this.me(); if(!me) throw new Error('auth');
+    if(me.role !== 'owner') throw new Error('clientsOnly');
     const s = d.services.find(x => x.id === b.service_id); if(!s) throw new Error('state');
     if(s.specialist_id === me.id) throw new Error('self');
     if(b.date < todayISO()) throw new Error('state');
@@ -93,11 +99,11 @@ const LocalAPI = {
     const d = this.db(), me = this.me(); if(!me) return [];
     return d.bookings.filter(b => b[field] === me.id).map(b => {
       const o = d.users.find(u => u.id === b[otherField]), open = b.status === 'accepted' || b.status === 'completed';
-      return {...b, other_id:o?.id, other_name:shortName(o?.name), other_avatar:o?.avatar || '', other_phone: open ? (o?.phone || '') : '', review: d.reviews.find(r => r.booking_id === b.id) || null};
+      return {...b, other_id:o?.id, other_role:o?.role, other_name:displayName(o), other_avatar:o?.avatar || '', other_phone: open ? (o?.phone || '') : '', review: d.reviews.find(r => r.booking_id === b.id) || null};
     }).sort((a,b) => (b.date + b.time).localeCompare(a.date + a.time));
   },
   async myBookings(){ return this.bookingsFor('client_id', 'specialist_id'); },
-  async incomingBookings(){ return this.me()?.role === 'specialist' ? this.bookingsFor('specialist_id', 'client_id') : []; },
+  async incomingBookings(){ return ['specialist','company'].includes(this.me()?.role) ? this.bookingsFor('specialist_id', 'client_id') : []; },
   async setBookingStatus(id, status){
     const d = this.db(), me = this.me(), b = d.bookings.find(x => x.id === id);
     if(!b || !me) throw new Error('auth'); if(!canTransition(b, status, me.id)) throw new Error('state');
@@ -195,7 +201,7 @@ const SupaAPI = {
   async signOut(){ await this.init(); await this.sb.auth.signOut(); },
   async updateMe(f){
     const id = await this.uid(); if(!id) throw new Error('auth');
-    const cols = ['name','about','avatar','districts','is_listed','role'], upd = Object.fromEntries(Object.entries(f).filter(([k]) => cols.includes(k)));
+    const cols = ['name','about','avatar','districts','is_listed'], upd = Object.fromEntries(Object.entries(f).filter(([k]) => cols.includes(k)));
     if(Object.keys(upd).length) this.ok(await this.sb.from('profiles').update(upd).eq('id', id));
     if('phone' in f) this.ok(await this.sb.from('contacts').upsert({id, phone: f.phone || ''}));
     return this.session();
@@ -208,7 +214,7 @@ const SupaAPI = {
   async listSpecialists(){ await this.init(); return this.withServices(this.ok(await this.sb.from('specialist_cards').select('*').eq('is_listed', true))); },
   async names(ids){
     ids = [...new Set(ids.filter(Boolean))]; if(!ids.length) return {};
-    return Object.fromEntries(this.ok(await this.sb.from('profiles').select('id,name,avatar').in('id', ids)).map(p => [p.id, p]));
+    return Object.fromEntries(this.ok(await this.sb.from('profiles').select('id,name,avatar,role').in('id', ids)).map(p => [p.id, p]));
   },
   async getSpecialist(id){
     await this.init();
@@ -225,7 +231,8 @@ const SupaAPI = {
   async deleteService(id){ await this.init(); this.ok(await this.sb.from('services').delete().eq('id', id)); },
   async createBooking(b){
     await this.init();
-    this.ok(await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment}));
+    const {error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment});
+    if(error) throw new Error(/clients only/i.test(error.message) ? 'clientsOnly' : /yourself/i.test(error.message) ? 'self' : error.message);
   },
   async bookingsFor(field, otherField){
     const me = await this.uid(); if(!me) return [];
@@ -233,11 +240,11 @@ const SupaAPI = {
     const others = bs.map(b => b[otherField]), nm = await this.names(others);
     const contacts = others.length ? this.ok(await this.sb.from('contacts').select('*').in('id', [...new Set(others)])) : [];
     const rv = bs.length ? this.ok(await this.sb.from('reviews').select('*').in('booking_id', bs.map(b => b.id))) : [];
-    return bs.map(b => ({...b, other_id:b[otherField], other_name:shortName(nm[b[otherField]]?.name), other_avatar:nm[b[otherField]]?.avatar || '',
+    return bs.map(b => ({...b, other_id:b[otherField], other_role:nm[b[otherField]]?.role, other_name:displayName(nm[b[otherField]]), other_avatar:nm[b[otherField]]?.avatar || '',
       other_phone: contacts.find(c => c.id === b[otherField])?.phone || '', review: rv.find(r => r.booking_id === b.id) || null}));
   },
   async myBookings(){ return this.bookingsFor('client_id', 'specialist_id'); },
-  async incomingBookings(){ return M.me?.role === 'specialist' ? this.bookingsFor('specialist_id', 'client_id') : []; },
+  async incomingBookings(){ return ['specialist','company'].includes(M.me?.role) ? this.bookingsFor('specialist_id', 'client_id') : []; },
   async setBookingStatus(id, status){ await this.init(); this.ok(await this.sb.rpc('set_booking_status', {p_booking:id, p_status:status})); },
   async addReview({booking_id, rating, text}){ await this.init(); this.ok(await this.sb.rpc('add_review', {p_booking:booking_id, p_rating:rating, p_text:text})); },
   async replyReview(id, text){ await this.init(); this.ok(await this.sb.rpc('reply_review', {p_review:id, p_text:text})); }
@@ -270,11 +277,14 @@ async function mkInit(){
   if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: shortName(M.me.name)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
 }
-const errText = e => t({exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
+const errText = e => t({clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
 async function mkRun(fn, okMsg){
   try { await fn(); mkReset(); if(okMsg) toast(okMsg); render(); return true; }
   catch(e){ console.error(e); toast(errText(e)); return false; }
 }
+const isPro = () => !!M.me && M.me.role !== 'owner';
+// Only client accounts book and buy; masters and companies are told why.
+function clientOnly(){ if(isPro()){ toast(t('mk.errClientsOnly')); return true; } return false; }
 const mkBadge = () => (M.my && !M.my.error ? M.my.filter(b => b.status === 'completed' && !b.review).length : 0)
                     + (M.inc && !M.inc.error ? M.inc.filter(b => b.status === 'requested').length : 0);
 
@@ -329,7 +339,7 @@ function vMasters(){
     <button class="chip ${MK.min4?'on':''}" onclick="MK.min4=!MK.min4;render()">${t('mk.min4')}</button></div>` : ''}
   <div class="row wrap" style="gap:8px;margin-bottom:12px">${sortChip('best',t('mk.sortBest'))}${sortChip('popular',t('mk.sortPopular'))}${sortChip('cheap',t('mk.sortCheap'))}<span class="grow"></span><span class="muted sm" id="mkCount"></span></div>
   <div class="grid g2" id="mkList"></div>
-  ${M.me?.role !== 'specialist' ? `<div class="card cta tone-cream" style="margin-top:18px"><div class="grow"><b>${t('mk.becomeCta')}</b></div><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>` : ''}`;
+  ${!isPro() ? `<div class="card cta tone-cream" style="margin-top:18px"><div class="grow"><b>${t('mk.becomeCta')}</b></div><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>` : ''}`;
 }
 function renderMasterList(){
   const el = document.getElementById('mkList'), all = M.specs; if(!el || !Array.isArray(all)) return;
@@ -382,24 +392,30 @@ function reviewRow(r, canReply){
 }
 
 /* ---------------- account ---------------- */
-function openAuth(mode = 'signin', after){
+function openAuth(mode = 'signin', after, role = 'owner'){
   if(after) mkAfterAuth = after;
   const up = mode === 'signup';
-  openForm({ title: t(up ? 'mk.signupTitle' : 'mk.signinTitle'), data:{role:'owner'}, submitLabel: t(up ? 'mk.signupBtn' : 'mk.signinBtn'),
+  openForm({ title: t(up ? 'mk.signupTitle' : 'mk.signinTitle'), data:{role}, submitLabel: t(up ? 'mk.signupBtn' : 'mk.signinBtn'),
     intro: `<p class="muted" style="margin:-8px 0 16px">${t(up ? 'mk.signupIntro' : 'mk.signinIntro')}</p>${LIVE ? '' : `<div class="demo-note sm">🧪 ${t('mk.demoAuth')}</div>`}`,
-    fields: up ? [{k:'name',l:t('mk.yourName'),req:1,ac:'name'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
-                  {k:'phone',l:t('mk.phone'),type:'tel',ph:'+374 …',ac:'tel'}, {k:'role',l:t('mk.iAm'),type:'select',opts:{owner:t('mk.roleOwner'), specialist:t('mk.roleSpecialist')}}]
+    fields: up ? [{k:'role',l:t('mk.accountType'),type:'select',opts:{owner:t('mk.roleOwner'), specialist:t('mk.roleSpecialist'), company:t('mk.roleCompany')}},
+                  {k:'name',l:t('mk.yourName'),req:1,ac:'name',id:'fName'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
+                  {k:'phone',l:t('mk.phone'),type:'tel',ph:'+374 …',ac:'tel'}]
               : [{k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,ac:'current-password'}],
     footer: `<button type="button" class="linkbtn" onclick="openAuth('${up ? 'signin' : 'signup'}')">${t(up ? 'mk.haveAccount' : 'mk.noAccount')}</button>`,
+    after: f => { if(!up) return;
+      // a company signs up with its company name; the hint explains each account type
+      const sync = () => { const r = f.role.value; document.querySelector('#fName span').textContent = t(r === 'company' ? 'mk.companyName' : 'mk.yourName');
+        f.name.autocomplete = r === 'company' ? 'organization' : 'name'; document.getElementById('roleHint').textContent = t('mk.roleHint.' + r); };
+      f.role.insertAdjacentHTML('afterend', '<span class="muted sm" id="roleHint" style="display:block;margin-top:6px"></span>'); f.role.onchange = sync; sync(); },
     onSubmit: async d => {
       try {
         const r = up ? await API.signUp(d) : await API.signIn(d);
         if(r?.confirm){ toast(t('mk.checkEmail')); return true; }
         M.me = r; mkReset();
-        if(!S.settings.ownerName && r.name){ S.settings.ownerName = r.name.split(' ')[0]; save(); }
-        toast(t(up ? 'mk.welcome' : 'mk.signedIn', {name: shortName(r.name)}));
+        if(!S.settings.ownerName && r.name && r.role !== 'company'){ S.settings.ownerName = r.name.split(' ')[0]; save(); }
+        toast(t(up ? 'mk.welcome' : 'mk.signedIn', {name: displayName(r)}));
         const cb = mkAfterAuth; mkAfterAuth = null;
-        setTimeout(() => { if(up && r.role === 'specialist') go('cabinet'); else if(cb) cb(); }, 0);
+        setTimeout(() => { if(r.role === 'specialist') go('cabinet'); else if(r.role === 'company') go('seller'); else if(cb) cb(); }, 0);
         return true;
       } catch(e){
         if(e?.message === 'notConfirmed' && API.resendConfirm && confirm(t('mk.resendAsk', {email: d.email}))){
@@ -411,33 +427,36 @@ function openAuth(mode = 'signin', after){
     }});
 }
 async function signOut(){ await API.signOut(); M.me = null; mkReset(); toast(t('mk.signedOut')); go('profile'); }
-async function becomeSpecialist(){
-  if(!M.me) return openAuth('signup');
-  if(M.me.role === 'specialist') return go('cabinet');
-  if(!confirm(t('mk.becomeConfirm'))) return;
-  try { M.me = await API.updateMe({role:'specialist'}); mkReset(); go('cabinet'); } catch(e){ toast(errText(e)); }
+// Masters and companies are separate accounts: from another account we offer to sign up anew.
+async function proSignup(role){
+  const home = role === 'company' ? 'seller' : 'cabinet';
+  if(M.me?.role === role) return go(home);
+  if(M.me){ if(!confirm(t('mk.proSeparate'))) return; await API.signOut(); M.me = null; mkReset(); render(); }
+  openAuth('signup', null, role);
 }
+const becomeSpecialist = () => proSignup('specialist');
+const becomeCompany = () => proSignup('company');
 function accountCard(){
   if(M.me === undefined) return `<div class="card" style="margin-bottom:16px">${t('mk.loading')}</div>`;
   if(!M.me) return `<div class="card tone-lav" style="margin-bottom:16px"><h2>${t('mk.accountTitle')}</h2><p style="margin:0 0 14px">${t('mk.loginPrompt')}</p>
     <div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>`;
-  const me = M.me, spec = me.role === 'specialist';
+  const me = M.me, role = me.role, main = {owner:['schedule','profile.bookings'], specialist:['cabinet','mk.cabinet'], company:['seller','co.cabinet']}[role] || ['schedule','profile.bookings'];
   return `<div class="card" style="margin-bottom:16px"><div class="row" style="gap:14px">${specAvatar(me,'lg')}<div class="grow"><b style="font-size:18px">${esc(me.name)}</b>
-      <div class="muted sm">${esc(me.email || '')}</div><span class="pill ${spec ? 'ok' : ''}" style="margin-top:6px">${t(spec ? 'mk.roleSpecShort' : 'mk.roleOwnerShort')}</span></div></div>
-    <div class="row wrap" style="margin-top:14px">${spec ? `<button class="btn primary" onclick="go('cabinet')">${t('mk.cabinet')}</button>` : `<button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button>`}
-      <button class="btn" onclick="go('schedule')">${t('mk.myBookings')}</button><button class="btn ghost" onclick="signOut()">${t('mk.signout')}</button></div></div>`;
+      <div class="muted sm">${esc(me.email || '')}</div><span class="pill role-${role}" style="margin-top:6px">${t('mk.roleShort.' + role)}</span></div></div>
+    <div class="row wrap" style="margin-top:14px"><button class="btn primary" onclick="go('${main[0]}')">${t(main[1])}</button><button class="btn ghost" onclick="signOut()">${t('mk.signout')}</button></div></div>`;
 }
 
 /* ---------------- booking ---------------- */
-async function openBooking(specId, svcId){
-  if(!M.me) return openAuth('signup', () => openBooking(specId, svcId));
+async function openBooking(specId, svcId, prov){
+  if(!M.me) return openAuth('signup', () => openBooking(specId, svcId, prov));
+  if(clientOnly()) return;
   if(specId === M.me.id) return toast(t('mk.errSelf'));
-  let s = M.spec[specId];
+  let s = prov || M.spec[specId];
   if(!s || s.error || s.missing) s = (Array.isArray(M.specs) && M.specs.find(x => x.id === specId)) || await API.getSpecialist(specId).catch(() => null);
   if(!s?.services?.length) return toast(t('mk.noServices'));
   const pets = S.pets.length ? Object.fromEntries(S.pets.map(p => [p.id, `${SPECIES[p.species]} ${p.name}`])) : null;
   const times = Object.fromEntries(Array.from({length:29}, (_,i) => { const m = 7*60 + i*30, v = `${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; return [v, fmtTime(v)]; }));
-  openForm({ title: t('mk.bookTitle', {name: esc(shortName(s.name))}), submitLabel: t('mk.sendRequest'),
+  openForm({ title: t('mk.bookTitle', {name: esc(prov ? s.name : shortName(s.name))}), submitLabel: t('mk.sendRequest'),
     data: {service: svcId || s.services[0].id, date: addDays(todayISO(), 1), time: '10:00', pet: S.pets[0]?.id || ''},
     fields: [{k:'service', l:t('mk.service'), type:'select', opts: Object.fromEntries(s.services.map(x => [x.id, `${SPEC_CATS[x.category] || ''} ${x.name} — ${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}`]))},
       pets ? {k:'pet', l:t('form.pet'), type:'select', opts:pets} : {k:'petName', l:t('mk.petName'), req:1},
@@ -477,7 +496,7 @@ function bookingRow(b, asMaster){
     if(ACTIVE.includes(b.status)) acts.push(`<button class="btn sm ghost" onclick="setStatus('${b.id}','cancelled')">${t('mk.cancel')}</button>`);
     if(b.status === 'completed' && !b.review) acts.push(`<button class="btn sm primary" onclick="openReview('${b.id}')">${t('mk.leaveReview')}</button>`);
   }
-  return `<div class="li booking"><div ${asMaster ? '' : `onclick="go('master','${b.other_id}')" style="cursor:pointer"`}>${specAvatar({name:b.other_name, avatar:b.other_avatar})}</div><div class="grow">
+  return `<div class="li booking"><div ${asMaster || b.other_role === 'company' ? '' : `onclick="go('master','${b.other_id}')" style="cursor:pointer"`}>${specAvatar({name:b.other_name, avatar:b.other_avatar})}</div><div class="grow">
     <div class="row wrap" style="gap:8px"><b>${esc(b.service_name)}</b>${statusPill(b.status)}</div>
     <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)} · ${when}${b.pet_name ? ` · ${SPECIES[b.pet_species] || '🐾'} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
     ${b.comment ? `<div class="sm" style="margin-top:4px">💬 ${esc(b.comment)}</div>` : ''}
@@ -488,7 +507,8 @@ function bookingRow(b, asMaster){
 function bookingsBlock(){
   if(!M.me) return `<div class="card tone-cream cta" style="margin-bottom:16px"><div class="grow">${t('mk.bookingsLogin')}</div><button class="btn primary" onclick="go('services')">${t('mk.findMaster')}</button></div>`;
   const my = mkNeed('my', () => API.myBookings());
-  const inc = M.me.role === 'specialist' ? mkNeed('inc', () => API.incomingBookings()) : [];
+  if(isPro()) return `<button class="card cta tone-lav" style="width:100%;margin-bottom:16px;border:0;cursor:pointer;text-align:left" onclick="go('${M.me.role === 'company' ? 'seller' : 'cabinet'}')"><div class="grow"><b>${t('mk.proBookingsHint')}</b></div>${icon('chevR')}</button>`;
+  const inc = [];
   const newReq = Array.isArray(inc) ? inc.filter(b => b.status === 'requested').length : 0;
   const hint = newReq ? `<button class="card cta tone-red" style="width:100%;margin-bottom:16px;border:0;cursor:pointer;text-align:left" onclick="go('cabinet')"><div class="grow"><b>${t('mk.incomingHint',{n:newReq})}</b></div>${icon('chevR')}</button>` : '';
   if(!my) return hint + loadingCard();
@@ -504,6 +524,7 @@ function vCabinet(){
   const back = backBtn(t('profile.back'), 'profile');
   if(M.me === undefined) return back + loadingCard();
   if(!M.me) return back + accountCard();
+  if(M.me.role === 'company') return back + `<div class="card cta tone-lav"><div class="grow">${t('mk.companyNotMaster')}</div><button class="btn primary" onclick="go('seller')">${t('co.cabinet')}</button></div>`;
   if(M.me.role !== 'specialist') return back + `<div class="card cta tone-cream"><div class="grow">${t('mk.becomeCta')}</div><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>`;
   const me = M.me, s = mkNeed('spec', () => API.getSpecialist(me.id), me.id), inc = mkNeed('inc', () => API.incomingBookings());
   if(!s || !inc) return back + loadingCard();
@@ -543,16 +564,17 @@ function editMasterProfile(){
     onSubmit: async d => { try { M.me = await API.updateMe({avatar: d.photo || null, name: d.name, about: d.about, phone: d.phone, districts: d.districts}); mkReset(); toast(t('common.saved')); return true; } catch(e){ toast(errText(e)); return false; } } });
 }
 function editService(id){
-  const s = M.spec[M.me.id], x = id ? s.services.find(y => y.id === id) : null;
+  const company = M.me.role === 'company', s = company ? M.myShop : M.spec[M.me.id], x = id ? s.services.find(y => y.id === id) : null;
   openForm({ title: t(x ? 'mk.serviceEdit' : 'mk.serviceNew'), submitLabel: t('common.save'), data: x ? {...x, price: x.price ?? '', duration: String(x.duration || 60)} : {category:'walking', duration:'60'},
     fields: [{k:'category', l:t('mk.category'), type:'select', opts:Object.fromEntries(Object.keys(SPEC_CATS).map(k => [k, catLabel(k)]))},
       {k:'name', l:t('mk.serviceName'), req:1, ph:t('mk.serviceNamePh')},
       [{k:'price', l:t('mk.price'), type:'number'}, {k:'duration', l:t('mk.duration'), type:'select', opts:Object.fromEntries(DURATIONS.map(m => [String(m), fmtDuration(m)]))}]],
-    onDelete: x ? () => mkRun(() => API.deleteService(x.id), t('common.saved')) : null,
+    onDelete: x ? () => mkRun(() => API.deleteService(x.id), t('common.saved')).then(() => { if(company) shReset(); render(); }) : null,
     onSubmit: async d => {
-      const first = !s.services.length;
+      const first = !s.services.length && !(s.products || []).length;
       const ok = await mkRun(() => API.saveService({id: x?.id, category: d.category, name: d.name, price: d.price == null ? null : Math.round(d.price), duration: +d.duration}), t('common.saved'));
-      if(ok && first && !M.me.is_listed){ try { M.me = await API.updateMe({is_listed:true}); mkReset(); toast(t('mk.nowListed')); render(); } catch(e){} }
+      if(ok && company){ shReset(); if(first && !s.is_listed){ try { await API.saveShop({is_listed:true}); shReset(); toast(t('co.nowListed')); } catch(e){} } render(); }
+      else if(ok && first && !M.me.is_listed){ try { M.me = await API.updateMe({is_listed:true}); mkReset(); toast(t('mk.nowListed')); render(); } catch(e){} }
       return ok;
     }});
 }

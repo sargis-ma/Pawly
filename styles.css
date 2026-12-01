@@ -411,3 +411,4 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .demo-x{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.08);color:inherit;cursor:pointer;font-size:13px;display:grid;place-items:center}
 .demo-x:hover{background:rgba(0,0,0,.15)}
 .li .badge{align-self:center}
+.pill.role-owner{background:var(--p-cream);color:var(--text)}.pill.role-specialist{background:var(--ok-soft);color:var(--ok)}.pill.role-company{background:var(--accent-soft);color:var(--accent)}

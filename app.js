@@ -223,7 +223,7 @@ function vToday(){
   return `<div class="today">
   <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
     ${themeBtn()}
-    <button class="iconbtn" onclick="go('schedule')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
+    <button class="iconbtn" onclick="go('${M.me?.role==='company' ? 'seller' : M.me?.role==='specialist' ? 'cabinet' : 'schedule'}')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
@@ -576,6 +576,15 @@ function nearMe(){
     err => { pf.locating = false; render(); toast(t(err.code === 1 ? 'services.geoDenied' : 'services.geoFailed')); },
     {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
 }
+// Companies registered in Pawly (bookable, with reviews), shown above the reference list of places.
+function companiesBlock(){
+  const cs = mkNeed('shops', () => API.listShops()); if(!Array.isArray(cs) || !cs.length) return '';
+  const list = [...cs].sort((a,b) => bayes(b) - bayes(a));
+  return `<h2>${t('co.registered')}</h2><div class="grid g2" style="margin-bottom:22px">${list.map(c => `<div class="card mcard tone-lav" role="button" tabindex="0" onclick="go('store','${c.id}')" onkeydown="if(event.key==='Enter')go('store','${c.id}')">
+    <div class="row" style="align-items:flex-start;gap:14px">${shopLogo(c,'lg')}<div class="grow"><div class="t">${esc(c.name)} ${c.verified ? verifiedBadge() : ''}</div><div class="sm">${ratingLine(c)}</div>
+      ${c.address ? `<div class="muted sm">📍 ${esc(c.address)}</div>` : ''}</div></div>
+    <div class="row wrap" style="gap:6px;margin-top:10px">${kindPills(c)}</div></div>`).join('')}</div><h2>${t('co.directory')}</h2>`;
+}
 function vServices(){
   if(placeSel){ const p = PL?.places.find(x => x.id===placeSel); if(p) return vPlace(p); }
   if(MK.mode === 'masters') return vMasters();
@@ -586,7 +595,7 @@ function vServices(){
   const types = Object.keys(PL.types || {}), districts = [...new Set(PL.places.map(p => p.district).filter(Boolean))].sort((a,b) => a.localeCompare(b, locale()));
   const nF = (pf.district!=='all') + pf.openNow + !!pf.me;
   const cat = (k, ic, label) => `<button class="chip cat ${pf.type===k?'on':''}" onclick="pf.type='${k}';render()" aria-pressed="${pf.type===k}"><span class="ci">${ic}</span>${esc(label)}</button>`;
-  return head + `
+  return head + `${pf.mode === 'list' ? companiesBlock() : ''}
   <div class="search">${icon('search')}<input id="placeSearch" type="search" placeholder="${esc(t('services.search'))}" value="${esc(pf.q)}" oninput="pf.q=this.value;renderPlaceList()" autocomplete="off">
     <button class="filterbtn ${pf.showFilters?'on':''}" onclick="pf.showFilters=!pf.showFilters;render()" aria-label="${t('services.filters')}" aria-expanded="${!!pf.showFilters}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
   <div class="chips cats">${cat('all','🐾',t('services.allTypes'))}${types.map(k => cat(k, PLACE_ICON[k]||'📍', typeLabel(k))).join('')}</div>
@@ -684,8 +693,9 @@ function vProfile(){
     <label class="grow"><span class="muted sm">${t('profile.name')}</span><input class="name-in" value="${esc(name)}" placeholder="${esc(t('profile.namePh'))}" maxlength="40" onchange="S.settings.ownerName=this.value.trim();save();render();toast(t('common.saved'))"></label></div>
   <div class="grid g4" style="margin-bottom:16px">${stat(S.pets.length, t('profile.statPets'))}${stat(best ? `🔥 ${best}` : '0', t('profile.statStreak'))}${stat(money(monthSpend(todayISO().slice(0,7))), t('profile.statSpent'))}</div>
   <div class="card"><div class="list">
-    ${(n => item('schedule',icon('calendar'),t('profile.bookings'),t('profile.bookingsSub'), n ? `<span class="badge">${n}</span>` : ''))(upcomingItems().length)}
-    ${item('seller',icon('store'),t('sh.sellerTitle'),t('sh.sellerItemSub'))}
+    ${M.me?.role === 'specialist' ? item('cabinet',icon('user'),t('mk.cabinet'),t('mk.cabSub'))
+      : M.me?.role === 'company' ? item('seller',icon('store'),t('co.cabinet'),t('co.cabinetSub'))
+      : (n => item('schedule',icon('calendar'),t('profile.bookings'),t('profile.bookingsSub'), n ? `<span class="badge">${n}</span>` : ''))(upcomingItems().length)}
     ${item('expenses',icon('dollar'),t('profile.expenses'),t('profile.expensesSub'))}
     ${item('data',icon('sliders'),t('profile.settings'),t('profile.settingsSub'))}
   </div></div>
@@ -735,7 +745,7 @@ function field(f, v){
   else if(f.type==='photo') return `<div class="fld"><span>${f.l}</span><div class="photo-field"><div class="avatar lg photo-prev" id="photoPrev">${v ? `<img src="${esc(v)}" alt="">` : (f.icon||'📷')}</div>
       <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" onclick="document.getElementById('photoIn').click()" id="photoBtn">${t(v ? 'form.photoChange' : 'form.photoAdd')}</button><button type="button" class="btn sm ghost" id="photoDel" ${v?'':'hidden'}>${t('form.photoRemove')}</button></div>
       <input type="file" id="photoIn" accept="image/*" hidden><input type="hidden" name="${f.k}" value="${esc(v||'')}"></div></div>`;
-  else if(f.type==='checks') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${f.opts.map(o => `<label class="chk"><input type="checkbox" name="${f.k}" value="${esc(o)}" ${(v||[]).includes(o)?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div></fieldset>`;
+  else if(f.type==='checks') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${f.opts.map(o => `<label class="chk"><input type="checkbox" name="${f.k}" value="${esc(o)}" ${(v||[]).includes(o)?'checked':''}><span>${esc(f.labels?.[o] ?? o)}</span></label>`).join('')}</div></fieldset>`;
   else if(f.type==='stars') return `<fieldset class="fld"><legend>${f.l}</legend><div class="starpick" data-v="${esc(v||5)}">${[1,2,3,4,5].map(i => `<label><input type="radio" name="${f.k}" value="${i}" ${String(v||5)===String(i)?'checked':''} onchange="this.closest('.starpick').dataset.v=this.value"><span aria-label="${i}">★</span></label>`).join('')}</div></fieldset>`;
   else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}" ${req}>${val}</textarea>`;
   else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${f.minlength?`minlength="${f.minlength}"`:''} ${f.ac?`autocomplete="${f.ac}"`:''} ${req}>`;
