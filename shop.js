@@ -308,7 +308,8 @@ function renderShopList(){
   const list = filterProducts(M.products);
   document.getElementById('shopCount').textContent = t('sh.count', {n:list.length});
   el.innerHTML = list.map(productCard).join('')
-    || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('sh.noMatch')}</p><button class="btn sm" onclick="Object.assign(SF,{q:'',pet:'all',cat:'all',sale:false});render()">${t('services.clear')}</button></div>`;
+    || (M.products.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('sh.noMatch')}</p><button class="btn sm" onclick="Object.assign(SF,{q:'',pet:'all',cat:'all',sale:false});render()">${t('services.clear')}</button></div>`
+        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🛍️</div><p>${t('sh.emptyCatalog')}</p><button class="btn primary" onclick="go('seller')">${t('sh.sellBtn')}</button></div>`);
 }
 
 /* ---------------- product page ---------------- */

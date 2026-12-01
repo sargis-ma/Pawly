@@ -4,6 +4,6 @@
  * Where to find them: Supabase → Project Settings → API → "Project URL" and "anon public" key.
  * The anon key is meant to be public; the database rules in supabase/schema.sql protect the data. */
 window.PAWLY_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseUrl: 'https://ccopgsyakfejmdevbqeq.supabase.co',
+  supabaseAnonKey: 'sb_publishable_4yZEAUG0vhhZ4g9veuf0cg_XJphxP_r'
 };

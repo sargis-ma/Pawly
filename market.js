@@ -166,7 +166,7 @@ function demoMarket(){
 const SupaAPI = {
   async init(){
     if(this.sb) return;
-    await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
     this.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   },
   async uid(){ await this.init(); const {data} = await this.sb.auth.getSession(); return data.session?.user?.id || null; },
@@ -332,7 +332,8 @@ function renderMasterList(){
       <div class="row wrap" style="gap:6px;margin:12px 0">${specCats(s).map(c => `<span class="pill white">${catLabel(c)}</span>`).join('')}</div>
       ${s.about ? `<p class="sm clamp2" style="margin:0 0 12px">${esc(s.about)}</p>` : ''}
       <div class="row"><b class="grow">${mp != null ? t('services.from',{p:mkPrice(mp)}) : ''}</b><button class="btn primary sm" onclick="event.stopPropagation();openBooking('${s.id}')">${t('mk.book')}</button></div></div>`; }).join('')
-    || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('mk.noMatch')}</p><button class="btn sm" onclick="Object.assign(MK,{q:'',cat:'all',district:'all',verified:false,min4:false});render()">${t('services.clear')}</button></div>`;
+    || (all.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('mk.noMatch')}</p><button class="btn sm" onclick="Object.assign(MK,{q:'',cat:'all',district:'all',verified:false,min4:false});render()">${t('services.clear')}</button></div>`
+        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🐾</div><p>${t('mk.emptyCatalog')}</p><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>`);
 }
 
 /* ---------------- master page ---------------- */
