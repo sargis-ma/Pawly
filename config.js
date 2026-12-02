@@ -8,5 +8,5 @@ window.PAWLY_CONFIG = {
   supabaseAnonKey: 'sb_publishable_4yZEAUG0vhhZ4g9veuf0cg_XJphxP_r',
   // Phone for clinics/salons/shops who want to join (Профиль → «⋯» → «Помощь и сотрудничество»).
   // International format, e.g. '+374 91 123456'. Used for the «Позвонить» and «WhatsApp» buttons.
-  partnerPhone: ''
+  partnerPhone: '+374 99 275834'
 };
