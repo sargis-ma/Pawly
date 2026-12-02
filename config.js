@@ -5,5 +5,8 @@
  * The anon key is meant to be public; the database rules in supabase/schema.sql protect the data. */
 window.PAWLY_CONFIG = {
   supabaseUrl: 'https://ccopgsyakfejmdevbqeq.supabase.co',
-  supabaseAnonKey: 'sb_publishable_4yZEAUG0vhhZ4g9veuf0cg_XJphxP_r'
+  supabaseAnonKey: 'sb_publishable_4yZEAUG0vhhZ4g9veuf0cg_XJphxP_r',
+  // Phone for clinics/salons/shops who want to join (Профиль → «⋯» → «Помощь и сотрудничество»).
+  // International format, e.g. '+374 91 123456'. Used for the «Позвонить» and «WhatsApp» buttons.
+  partnerPhone: ''
 };

@@ -27,6 +27,8 @@ const ICONS = {
   list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>', map:'<path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7z"/><path d="M9 4.5V17M15 7v12.5"/>',
   dots:'<circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>',
   key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8.5-8.5M16 7l2.5 2.5M13.5 9.5l2 2"/>',
+  heart:'<path d="M12 19.5s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z"/>',
+  help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>',
   logout:'<path d="M15 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3M10 16.5 14.5 12 10 7.5M14.5 12H4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
   bag:'<path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
@@ -159,7 +161,7 @@ const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
 const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['profile','user']];
-const NAV_GROUP = {schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
+const NAV_GROUP = {favorites:'profile', addresses:'profile', notify:'profile', help:'profile', schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
 function go(v, p=null, tab='overview'){
   view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
@@ -172,7 +174,6 @@ function go(v, p=null, tab='overview'){
   if(v==='product'){ pickQty = 1; pickSize = ''; }
   if(v==='orders' || v==='seller' || v==='schedule'){ M.orders = null; M.shopOrders = null; M.myShop = null; }
   if(v==='today' || v==='profile'){ M.my = null; M.orders = null; }
-  if(v==='profile' && isPro()){ M.inc = null; M.shopOrders = null; M.myShop = null; delete M.spec[M.me.id]; }   // Profile = the dashboard for masters and companies
   render(); window.scrollTo(0,0);
 }
 function renderNav(){
@@ -183,7 +184,7 @@ function renderNav(){
 function render(){
   S.closed ||= {};
   renderNav();
-  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, expenses:vExpenses, data:vData};
+  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, favorites:vFavorites, addresses:vAddresses, notify:vNotify, help:vHelp, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, expenses:vExpenses, data:vData};
   document.getElementById('main').innerHTML = (V[view] || vToday)();
   if(view==='today') afterTodayRender();
   renderPlaceList(); renderMasterList(); renderShopList();
@@ -227,8 +228,8 @@ function vToday(){
   return `<div class="today">
   <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
     ${themeBtn()}
-    <button class="iconbtn" onclick="go('${isPro() ? 'profile' : 'schedule'}')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
-    <button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
+    <button class="iconbtn" onclick="go('schedule')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
+    <button class="iconbtn me ${isImg(S.settings.ownerPhoto) ? 'photo' : ''}" onclick="go('profile')" aria-label="${t('nav.profile')}">${isImg(S.settings.ownerPhoto) ? `<img src="${S.settings.ownerPhoto}" alt="">` : name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
     ${multi ? `<button class="carnav prev" onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">${icon('chevL')}</button><button class="carnav next" onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">${icon('chevR')}</button>` : ''}
@@ -585,7 +586,7 @@ function companiesBlock(){
   const cs = mkNeed('shops', () => API.listShops()); if(!Array.isArray(cs) || !cs.length) return '';
   const list = [...cs].sort((a,b) => bayes(b) - bayes(a));
   return `<h2>${t('co.registered')}</h2><div class="grid g2" style="margin-bottom:22px">${list.map(c => `<div class="card mcard tone-lav" role="button" tabindex="0" onclick="go('store','${c.id}')" onkeydown="if(event.key==='Enter')go('store','${c.id}')">
-    <div class="row" style="align-items:flex-start;gap:14px">${shopLogo(c,'lg')}<div class="grow"><div class="t">${esc(c.name)} ${c.verified ? verifiedBadge() : ''}</div><div class="sm">${ratingLine(c)}</div>
+    <div class="row" style="align-items:flex-start;gap:14px">${shopLogo(c,'lg')}<div class="grow">${favBtn('company', c.id, 'corner')}<div class="t">${esc(c.name)} ${c.verified ? verifiedBadge() : ''}</div><div class="sm">${ratingLine(c)}</div>
       ${c.address ? `<div class="muted sm">📍 ${esc(c.address)}</div>` : ''}</div></div>
     <div class="row wrap" style="gap:6px;margin-top:10px">${kindPills(c)}</div></div>`).join('')}</div><h2>${t('co.directory')}</h2>`;
 }
@@ -618,7 +619,7 @@ function renderPlaceList(){
   if(pf.mode==='map') return renderPlaceMap(list);
   document.getElementById('placeList').innerHTML = list.map(p => { const mp = minPrice(p);
     return `<div class="card placecard tone-${p.type}" role="button" tabindex="0" onclick="go('services','${p.id}')" onkeydown="if(event.key==='Enter')go('services','${p.id}')">
-      <div class="row" style="align-items:flex-start"><div class="avatar">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</div></div></div>
+      <div class="row" style="align-items:flex-start"><div class="avatar">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</div></div>${favBtn('place', p.id)}</div>
       <div class="muted sm" style="margin:10px 0">${esc(p.address)}</div>
       <div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}${mp!=null?`<span class="pill white">${t('services.from',{p:priceFmt(mp)})}</span>`:''}</div></div>`; }).join('')
     || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('services.noMatch')}</p><button class="btn sm" onclick="Object.assign(pf,{q:'',type:'all',district:'all',openNow:false});render()">${t('services.clear')}</button></div>`;
@@ -669,7 +670,7 @@ function vPlace(p){
   const tel = p.phone ? `tel:${esc(p.phone.replace(/[^\d+]/g,''))}` : '';
   const hours = is247(p) ? `<p style="margin:0">${t('place.allDay')}</p>` : `<dl class="kv hours">${order.map(d => `<dt class="${d===today?'today':''}">${dayName(d)}</dt><dd class="${d===today?'today':''}">${(p.hours?.[d]||[]).length ? p.hours[d].map(([a,b]) => `${fmtTime(a)} – ${fmtTime(b)}`).join(', ') : `<span class="muted">${t('place.dayOff')}</span>`}</dd>`).join('')}</dl>`;
   return `${backBtn(t('place.back'),'services')}
-  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div></div></div>
+  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div>${favBtn('place', p.id)}</div></div>
   <div class="actions">
     ${tel ? `<a class="btn" href="${tel}">${t('place.call')}</a>` : ''}
     <a class="btn" href="${route}" target="_blank" rel="noopener">${t('place.route')}</a>
@@ -687,44 +688,223 @@ function vPlace(p){
   </div>`;
 }
 
-/* ---------- views: profile (owner, expenses, settings) ---------- */
-// Title row of a dashboard with the ⋯ menu (account, expenses, settings, sign out).
+/* ---------- views: profile (pet owner) ---------- */
+// Dashboard title row with the ⋯ menu — kept for the (hidden for now) master/company dashboards.
 const dashHead = (title, sub) => `<div class="head"><div class="grow"><h1>${title}</h1><p class="sub">${sub}</p></div>
   <button class="iconbtn" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots')}</button></div>`;
+const ownerName = () => S.settings.ownerName || M.me?.name || '';
+const ownerAvatar = (cls = '') => isImg(S.settings.ownerPhoto) ? `<div class="avatar ${cls} photo"><img src="${S.settings.ownerPhoto}" alt=""></div>`
+  : `<div class="avatar ${cls} initial tone-lav">${ownerName() ? esc(ownerName()[0].toUpperCase()) : '🙂'}</div>`;
 function openProfileMenu(){
-  const me = M.me; if(!me) return;
-  const company = me.role === 'company', shopId = M.myShop && !M.myShop.none && !M.myShop.error ? M.myShop.id : null;
-  const it = (ic, label, act, cls='') => `<button class="menu-item ${cls}" onclick="closeModal();${act}">${icon(ic,20)}<span class="grow">${label}</span>${cls ? '' : icon('chevR',18)}</button>`;
+  const me = M.me;
+  const it = (ic, label, act, cls='') => `<button class="menu-item ${cls}" onclick="closeModal();${act}">${icon(ic,20)}<span class="grow">${label}</span>${cls ? '' : '<span class="muted">›</span>'}</button>`;
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="sheet menu-sheet" role="dialog" aria-modal="true" aria-label="${t('pm.menu')}">
-    <div class="row" style="gap:14px;margin-bottom:14px">${specAvatar(me,'lg')}<div class="grow"><b style="font-size:18px">${esc(me.name)}</b><div class="muted sm">${esc(me.email || '')}</div>
-      <span class="pill role-${me.role}" style="margin-top:6px">${t('mk.roleShort.' + me.role)}</span></div><button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
-    ${company ? (shopId ? it('store', t('mk.viewAsClient'), `go('store','${shopId}')`) : '') : it('user', t('mk.viewAsClient'), `go('master','${me.id}')`)}
-    ${it('dollar', t('profile.expenses'), "go('expenses')")}
-    ${it('sliders', t('profile.settings'), "go('data')")}
-    ${it('key', t('mk.changePw'), 'openNewPassword()')}
-    ${it('logout', t('mk.signout'), 'signOut()', 'danger')}
+    <div class="row" style="gap:14px;margin-bottom:14px">${ownerAvatar('lg')}<div class="grow"><b style="font-size:18px">${esc(ownerName() || t('op.noName'))}</b><div class="muted sm">${esc(me?.email || t('op.notSignedIn'))}</div></div>
+      <button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
+    ${it('paw', t('ap.become'), 'openMasterApplication()')}
+    ${it('help', t('help.title'), "go('help')")}
+    ${me ? it('logout', t('mk.signout'), 'signOut()', 'warn') + it('trash', t('acc.delete'), 'deleteAccount()', 'danger') : it('user', t('mk.signin'), "openAuth('signin')")}
   </div>`;
   m.classList.add('open');
 }
+function editOwnerProfile(){
+  openForm({ title: t('op.editTitle'), submitLabel: t('common.save'),
+    data: {photo: isImg(S.settings.ownerPhoto) ? S.settings.ownerPhoto : '', name: ownerName(), district: S.settings.district || ''},
+    fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:'🙂'}, {k:'name', l:t('op.name'), req:1, ph:t('profile.namePh')},
+      {k:'district', l:t('op.district'), type:'select', opts:{'':'—', ...Object.fromEntries(DISTRICTS.map(d => [d, d]))}}],
+    after: f => wirePhoto(f, '🙂'),
+    onSave: d => {
+      const before = S.settings.ownerPhoto;
+      S.settings.ownerName = d.name; S.settings.district = d.district; if(d.photo) S.settings.ownerPhoto = d.photo; else delete S.settings.ownerPhoto;
+      if(!save()){ if(before) S.settings.ownerPhoto = before; else delete S.settings.ownerPhoto; }
+      if(M.me) API.updateMe({name: d.name, avatar: d.photo || null, districts: d.district ? [d.district] : []}).then(u => { M.me = u; }).catch(() => {});   // keep the account in sync (best effort)
+    }});
+}
 function vProfile(){
-  if(M.me?.role === 'specialist') return vCabinet(true);
-  if(M.me?.role === 'company') return vSeller(true);
-  const name = S.settings.ownerName || '', best = Math.max(0, ...S.pets.map(p => streak(p.id).n));
+  const name = ownerName(), favN = FAV_KINDS.reduce((a,k) => a + favs()[k].length, 0), addr = mainAddress(), nt = notifySettings();
   const item = (to, ic, title, sub, extra='') => `<div class="li click" onclick="go('${to}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('${to}')"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${extra}<span class="muted">›</span></div>`;
-  return `<h1 style="margin-bottom:18px">${t('profile.title')}</h1>
-  ${accountCard()}
-  <div class="card row" style="gap:14px;margin-bottom:16px"><div class="avatar lg">${name ? esc(name[0].toUpperCase()) : '🙂'}</div>
-    <label class="grow"><span class="muted sm">${t('profile.name')}</span><input class="name-in" value="${esc(name)}" placeholder="${esc(t('profile.namePh'))}" maxlength="40" onchange="S.settings.ownerName=this.value.trim();save();render();toast(t('common.saved'))"></label></div>
-  <div class="grid g4" style="margin-bottom:16px">${stat(S.pets.length, t('profile.statPets'))}${stat(best ? `🔥 ${best}` : '0', t('profile.statStreak'))}${stat(money(monthSpend(todayISO().slice(0,7))), t('profile.statSpent'))}</div>
+  const badge = n => n ? `<span class="badge">${n}</span>` : '';
+  const ntOn = ['vaccines','bookings','meds'].filter(k => nt[k]).map(k => t('nt.' + k)).join(', ');
+  return `<div class="card owner-head"><div class="row" style="gap:14px">${ownerAvatar('xl')}<div class="grow">
+      <h1 style="margin:0">${esc(name || t('op.noName'))}</h1>
+      <div class="muted">📍 ${esc(S.settings.district || t('op.noDistrict'))}</div>
+      ${M.me ? `<div class="muted sm">${esc(M.me.email || '')}</div>` : ''}
+      <button class="btn sm" style="margin-top:10px" onclick="editOwnerProfile()">${icon('pencil',16)} ${t('op.edit')}</button></div>
+    <button class="iconbtn" style="align-self:flex-start" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots')}</button></div></div>
+  ${M.me === null ? `<div class="card tone-lav" style="margin-bottom:16px"><p style="margin:0 0 12px">${t('mk.loginPrompt')}</p><div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>` : ''}
   <div class="card"><div class="list">
-    ${M.me?.role === 'specialist' ? item('cabinet',icon('user'),t('mk.cabinet'),t('mk.cabSub'))
-      : M.me?.role === 'company' ? item('seller',icon('store'),t('co.cabinet'),t('co.cabinetSub'))
-      : (n => item('schedule',icon('calendar'),t('profile.bookings'),t('profile.bookingsSub'), n ? `<span class="badge">${n}</span>` : ''))(upcomingItems().length)}
-    ${item('expenses',icon('dollar'),t('profile.expenses'),t('profile.expensesSub'))}
-    ${item('data',icon('sliders'),t('profile.settings'),t('profile.settingsSub'))}
+    ${item('pets', icon('paw'), t('op.pets'), S.pets.length ? S.pets.map(p => esc(p.name)).join(', ') : t('op.noPets'), badge(0))}
+    ${item('schedule', icon('calendar'), t('profile.bookings'), t('profile.bookingsSub'), badge(upcomingItems().length))}
+    ${item('favorites', icon('heart'), t('fav.title'), favN ? t('fav.count', {n:favN}) : t('fav.emptyShort'))}
+    ${item('addresses', icon('pin'), t('addr.title'), addr ? esc(addr) : t('addr.none'))}
+    ${item('notify', icon('bell'), t('nt.title'), ntOn || t('nt.allOff'))}
+    ${item('expenses', icon('dollar'), t('profile.expenses'), t('profile.expensesSub'))}
+    ${item('data', icon('sliders'), t('profile.settings'), t('profile.settingsSub'))}
   </div></div>
   <p class="muted sm" style="text-align:center;margin-top:24px">${t('profile.footer')}</p>`;
+}
+
+/* ---------- favourites (♥ on masters, places, companies and products) ---------- */
+const FAV_KINDS = ['master','place','company','product'];
+function favs(){ S.favorites ||= {}; FAV_KINDS.forEach(k => S.favorites[k] ||= []); return S.favorites; }
+const isFav = (k, id) => favs()[k].includes(id);
+const favBtn = (k, id, cls = '') => `<button class="favbtn ${cls} ${isFav(k,id) ? 'on' : ''}" onclick="event.stopPropagation();toggleFav('${k}','${id}',this)" aria-pressed="${isFav(k,id)}" aria-label="${t(isFav(k,id) ? 'fav.remove' : 'fav.add')}">${icon('heart',20)}</button>`;
+function toggleFav(k, id, btn){
+  const f = favs()[k], i = f.indexOf(id), on = i < 0;
+  if(on) f.push(id); else f.splice(i, 1);
+  save();
+  if(btn){ btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.setAttribute('aria-label', t(on ? 'fav.remove' : 'fav.add')); }
+  toast(t(on ? 'fav.added' : 'fav.removed'));
+  if(view === 'favorites') render();
+}
+function vFavorites(){
+  const f = favs(), back = backBtn(t('profile.back'), 'profile'), total = FAV_KINDS.reduce((a,k) => a + f[k].length, 0);
+  if(!total) return `${back}<h1>${t('fav.title')}</h1><div class="card empty"><div class="e">♡</div><p>${t('fav.empty')}</p><div class="row wrap" style="justify-content:center"><button class="btn primary" onclick="go('services')">${t('nav.services')}</button><button class="btn" onclick="go('shop')">${t('nav.shop')}</button></div></div>`;
+  const specs = f.master.length ? mkNeed('specs', () => API.listSpecialists()) : [], shops = f.company.length ? mkNeed('shops', () => API.listShops()) : [], prods = f.product.length ? mkNeed('products', () => API.listProducts()) : [];
+  if(f.place.length && !PL) loadPlaces();
+  const row = (go_, ic, title, sub, k, id) => `<div class="li click" onclick="${go_}"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${favBtn(k, id)}</div>`;
+  const masters = Array.isArray(specs) ? specs.filter(s => f.master.includes(s.id)) : null;
+  const companies = Array.isArray(shops) ? shops.filter(s => f.company.includes(s.id)) : null;
+  const places = PL ? PL.places.filter(p => f.place.includes(p.id)) : null;
+  const products = Array.isArray(prods) ? prods.filter(p => f.product.includes(p.id)) : null;
+  const sec = (title, n, body) => n ? `<h2 style="margin-top:18px">${title} · ${n}</h2>${body}` : '';
+  return `${back}<h1>${t('fav.title')}</h1><p class="sub">${t('fav.sub')}</p>
+  ${sec(t('mk.masters'), f.master.length, masters ? `<div class="card"><div class="list">${masters.map(s => row(`go('master','${s.id}')`, specAvatar(s), esc(shortName(s.name)), `${s.review_count ? '★ ' + rate1(s.rating) + ' · ' : ''}${specCats(s).map(c => t('cat.' + c)).join(', ')}`, 'master', s.id)).join('') || `<p class="muted">${t('fav.gone')}</p>`}</div></div>` : loadingCard())}
+  ${sec(t('fav.places'), f.company.length + f.place.length, (companies && places) || (!f.company.length && places) || (!f.place.length && companies) ? `<div class="card"><div class="list">${[
+      ...(companies || []).map(c => row(`go('store','${c.id}')`, shopLogo(c), esc(c.name), (c.kinds || []).map(k => t('ck.' + k)).join(', '), 'company', c.id)),
+      ...(places || []).map(p => row(`go('services','${p.id}')`, PLACE_ICON[p.type] || '📍', esc(p.name), `${esc(typeLabel(p.type))} · ${esc(districtOf(p))}`, 'place', p.id))].join('') || `<p class="muted">${t('fav.gone')}</p>`}</div></div>` : loadingCard())}
+  ${sec(t('sh.products'), f.product.length, products ? `<div class="prodgrid">${products.map(productCard).join('') || `<p class="muted">${t('fav.gone')}</p>`}</div>` : loadingCard())}`;
+}
+
+/* ---------- my addresses (several, one main) ---------- */
+function addresses(){
+  S.addresses ||= [];
+  if(!S.addresses.length && S.settings.address){ S.addresses.push({id:uid(), label:t('addr.home'), text:S.settings.address, main:true}); delete S.settings.address; save(); }
+  return S.addresses;
+}
+const mainAddress = () => (addresses().find(a => a.main) || addresses()[0])?.text || '';
+function rememberAddress(text){   // a new address typed at checkout is kept for next time
+  text = (text || '').trim(); if(!text || addresses().some(a => a.text === text)) return;
+  S.addresses.push({id:uid(), label:t('addr.other'), text, main: !S.addresses.length});
+}
+function vAddresses(){
+  const list = addresses();
+  return `${backBtn(t('profile.back'), 'profile')}<div class="head"><div><h1>${t('addr.title')}</h1><p class="sub">${t('addr.sub')}</p></div><button class="btn primary" onclick="editAddress()">${t('addr.add')}</button></div>
+  <div class="card"><div class="list">${list.map(a => `<div class="li click" onclick="editAddress('${a.id}')"><div class="ic">${icon('pin',20)}</div><div class="grow"><div class="t">${esc(a.label || t('addr.other'))}</div><div class="muted sm">${esc(a.text)}</div></div>
+      ${a.main ? `<span class="pill ok">${t('addr.main')}</span>` : `<button class="btn sm" onclick="event.stopPropagation();setMainAddress('${a.id}')">${t('addr.makeMain')}</button>`}</div>`).join('')
+    || `<div class="empty"><div class="e">📍</div><p>${t('addr.empty')}</p></div>`}</div></div>`;
+}
+function setMainAddress(id){ addresses().forEach(a => a.main = a.id === id); save(); render(); toast(t('common.saved')); }
+function editAddress(id){
+  const a = id ? addresses().find(x => x.id === id) : null;
+  openForm({ title: t(a ? 'addr.edit' : 'addr.new'), data: a ? {...a, main: a.main ? '1' : '0'} : {label: addresses().length ? '' : t('addr.home'), main: addresses().length ? '0' : '1'},
+    fields: [{k:'label', l:t('addr.label'), ph:t('addr.labelPh')}, {k:'text', l:t('addr.text'), type:'textarea', req:1, ph:t('sh.addressPh')},
+      {k:'main', l:t('addr.main'), type:'select', opts:{'1':t('addr.mainYes'), '0':t('addr.mainNo')}}],
+    onSave: d => {
+      const list = addresses(), row = a || {id:uid()};
+      Object.assign(row, {label:d.label, text:d.text, main: d.main === '1'});
+      if(!a) list.push(row);
+      if(row.main) list.forEach(x => x.main = x === row); else if(!list.some(x => x.main)) list[0].main = true;
+    },
+    onDelete: a ? () => { S.addresses = addresses().filter(x => x.id !== id); if(S.addresses.length && !S.addresses.some(x => x.main)) S.addresses[0].main = true; } : null });
+}
+
+/* ---------- notifications (vaccines, bookings, medicines) ---------- */
+// Without a push server, reminders are shown when Pawly is opened (once a day), if the browser allows notifications.
+function notifySettings(){ S.settings.notify ||= {vaccines:true, bookings:true, meds:true}; return S.settings.notify; }
+function setNotify(k, on){ notifySettings()[k] = on; save(); toast(t('common.saved')); }
+function notifyLines(){
+  const nt = notifySettings(), td = todayISO(), out = [];
+  if(nt.vaccines) S.health.filter(h => (h.kind === 'vaccine' || h.kind === 'medication') && h.nextDue && !superseded(h) && pet(h.petId) && diffDays(td, h.nextDue) <= 3)
+    .forEach(h => out.push(`${HEALTH[h.kind]} ${petName(h.petId)}: ${h.title} — ${rel(h.nextDue).toLowerCase()}`));
+  if(nt.bookings){
+    S.reminders.filter(r => !r.done && r.date <= addDays(td, 1)).forEach(r => out.push(`📅 ${r.title} — ${rel(r.date).toLowerCase()}${r.time ? ', ' + fmtTime(r.time) : ''}`));
+    (Array.isArray(M.my) ? M.my : []).filter(b => b.status === 'accepted' && b.date >= td && b.date <= addDays(td, 1)).forEach(b => out.push(`🐾 ${b.service_name} — ${rel(b.date).toLowerCase()}, ${fmtTime(b.time)}`));
+  }
+  if(nt.meds) S.tasks.filter(x => x.type === 'meds' && !S.done[td + '|' + x.id]).forEach(x => out.push(`💊 ${petName(x.petId)}: ${x.title}${x.time ? ' — ' + fmtTime(x.time) : ''}`));
+  return out;
+}
+async function showNotification(lines){
+  if(!lines.length || !('Notification' in window) || Notification.permission !== 'granted') return false;
+  const body = lines.slice(0, 5).join('\n') + (lines.length > 5 ? `\n${t('nudge.more', {n: lines.length - 5})}` : '');
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if(reg) await reg.showNotification('Pawly', {body, icon:'icons/icon-192.png', tag:'pawly-daily'}); else new Notification('Pawly', {body, icon:'icons/icon-192.png'}); return true; }
+  catch(e){ return false; }
+}
+function maybeNotify(){
+  if(S.settings.notifyLast === todayISO()) return;
+  showNotification(notifyLines()).then(ok => { if(ok){ S.settings.notifyLast = todayISO(); save(); } });
+}
+function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => render()); }
+function vNotify(){
+  const nt = notifySettings(), supported = 'Notification' in window, perm = supported ? Notification.permission : 'unsupported';
+  const sw = (k, sub) => `<label class="switch"><input type="checkbox" ${nt[k] ? 'checked' : ''} onchange="setNotify('${k}', this.checked)"><span class="knob"></span><span class="grow"><b>${t('nt.' + k)}</b><span class="muted sm" style="display:block">${t(sub)}</span></span></label>`;
+  return `${backBtn(t('profile.back'), 'profile')}<h1>${t('nt.title')}</h1><p class="sub">${t('nt.sub')}</p>
+  <div class="card" style="margin-bottom:16px">${sw('vaccines','nt.vaccinesSub')}${sw('bookings','nt.bookingsSub')}${sw('meds','nt.medsSub')}</div>
+  <div class="card ${perm === 'granted' ? '' : 'tone-cream'}"><h2>${t('nt.browser')}</h2>
+    <p style="margin:0 0 12px">${t(perm === 'granted' ? 'nt.granted' : perm === 'denied' ? 'nt.denied' : perm === 'unsupported' ? 'nt.unsupported' : 'nt.ask')}</p>
+    ${perm === 'default' ? `<button class="btn primary" onclick="askNotifyPermission()">${t('nt.allow')}</button>` : ''}
+    ${perm === 'granted' ? `<button class="btn" onclick="showNotification(notifyLines()).then(ok => toast(t(ok ? 'nt.sent' : 'nt.nothing')))">${t('nt.test')}</button>` : ''}
+    <p class="muted sm" style="margin:12px 0 0">${t('nt.limits')}</p></div>`;
+}
+
+/* ---------- help & partnership ---------- */
+function vHelp(){
+  const phone = (window.PAWLY_CONFIG || {}).partnerPhone || '', digits = phone.replace(/[^\d]/g, '');
+  const faq = [1,2,3,4,5].map(i => `<details class="faq"><summary>${t('help.q' + i)}</summary><p>${t('help.a' + i)}</p></details>`).join('');
+  const contact = digits ? `<div class="row wrap"><a class="btn primary" href="tel:+${digits}">📞 ${t('mk.call')}</a><a class="btn" href="https://wa.me/${digits}" target="_blank" rel="noopener">💬 WhatsApp</a></div>`
+    : `<p class="muted" style="margin:0">${t('help.noPhone')}</p>`;
+  return `${backBtn(t('profile.back'), 'profile')}<h1>${t('help.title')}</h1><p class="sub">${t('help.sub')}</p>
+  <div class="card" style="margin-bottom:16px"><h2>${t('help.faq')}</h2>${faq}</div>
+  <div class="card tone-lav"><h2>${t('help.partnerTitle')}</h2><p style="margin:0 0 14px">${t('help.partnerText')}</p>${contact}</div>`;
+}
+
+/* ---------- become a master: application checked by the admin ---------- */
+async function openMasterApplication(){
+  if(!M.me) return openAuth('signup', () => openMasterApplication());
+  let last = null;
+  try { last = await API.lastApplication(); } catch(e){ return toast(errText(e)); }
+  if(last) showApplicationStatus(last); else applicationForm();
+}
+function applicationForm(){
+  const cats = ['walking','sitting','visits','grooming','training','vet'];
+  openForm({ title: t('ap.formTitle'), submitLabel: t('ap.send'), data: {phone: M.me?.phone || '', districts: S.settings.district ? [S.settings.district] : []},
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t('ap.intro')}</p>`,
+    fields: [{k:'services', l:t('ap.services'), type:'checks', opts:cats, labels:Object.fromEntries(cats.map(c => [c, catLabel(c)]))},
+      {k:'districts', l:t('ap.districts'), type:'checks', opts:DISTRICTS},
+      {k:'experience', l:t('ap.experience'), type:'textarea', req:1, ph:t('ap.experiencePh')},
+      {k:'phone', l:t('mk.phone'), type:'tel', req:1, ac:'tel', ph:'+374 …'}],
+    onSubmit: async d => {
+      if(!d.services.length){ toast(t('ap.pickService')); return false; }
+      if(!d.districts.length){ toast(t('ap.pickDistrict')); return false; }
+      try { await API.submitApplication({services:d.services, districts:d.districts, experience:d.experience, phone:d.phone}); }
+      catch(e){ toast(errText(e)); return false; }
+      toast(t('ap.sent')); setTimeout(() => showApplicationStatus({status:'pending', created_at:new Date().toISOString(), services:d.services}), 0);
+      return true;
+    }});
+}
+function showApplicationStatus(a){
+  const st = {pending:['⏳','ap.pending','ap.pendingText'], approved:['✅','ap.approved','ap.approvedText'], rejected:['✖️','ap.rejected','ap.rejectedText']}[a.status] || ['⏳','ap.pending','ap.pendingText'];
+  const m = document.getElementById('modal');
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="apTitle">
+    <div class="ap-status"><div class="e">${st[0]}</div><h3 id="apTitle">${t(st[1])}</h3><p>${t(st[2])}</p>
+      ${a.created_at ? `<p class="muted sm">${t('ap.sentOn', {date: fmtLong(a.created_at.slice(0,10))})}</p>` : ''}
+      ${a.status === 'rejected' && a.admin_note ? `<div class="reply" style="text-align:left"><b>${t('ap.note')}</b><p style="margin:4px 0 0">${esc(a.admin_note)}</p></div>` : ''}</div>
+    <div class="row wrap" style="justify-content:center;margin-top:18px">${a.status === 'rejected' ? `<button class="btn primary" onclick="closeModal();applicationForm()">${t('ap.again')}</button>` : ''}<button class="btn" onclick="closeModal()">${t('ap.ok')}</button></div></div>`;
+  m.classList.add('open');
+}
+
+/* ---------- delete account ---------- */
+function deleteAccount(){
+  if(!M.me) return;
+  openForm({ title: t('acc.delete'), submitLabel: t('acc.deleteBtn'),
+    intro: `<div class="card tone-red" style="margin:-6px 0 16px;box-shadow:none"><p style="margin:0">${t('acc.deleteWarn')}</p></div>`,
+    fields: [{k:'confirm', l:t('acc.typeWord'), req:1, ph:t('acc.word')}],
+    onSubmit: async d => {
+      if(d.confirm.trim().toUpperCase() !== t('acc.word').toUpperCase()){ toast(t('acc.typeWordHint')); return false; }
+      try { await API.deleteAccount(); } catch(e){ toast(errText(e)); return false; }
+      M.me = null; mkReset(); shReset(); toast(t('acc.deleted')); setTimeout(() => go('profile'), 0); return true;
+    }});
 }
 
 /* ---------- views: expenses ---------- */
@@ -748,6 +928,7 @@ function shiftMonth(n){ expMonth = addMonths(expMonth+'-01', n).slice(0,7); rend
 function vData(){
   return `${backBtn(t('profile.back'),'profile')}<h1>${t('settings.title')}</h1><p class="sub">${t('settings.sub')}</p>
   <div class="grid g2">
+    ${M.me ? `<div class="card"><h2>${t('mk.accountTitle')}</h2><p class="muted" style="margin:0 0 12px">${esc(M.me.email || '')}</p><button class="btn" onclick="openNewPassword()">${icon('key',18)} ${t('mk.changePw')}</button></div>` : ''}
     <div class="card"><h2>${t('settings.prefs')}</h2>
       <label class="fld"><span>${t('settings.language')}</span><select onchange="setLanguage(this.value)">${Object.entries(I18N).map(([k,v])=>`<option value="${k}" ${LANG===k?'selected':''}>${v._name}</option>`).join('')}</select></label>
       <label class="fld"><span>${t('settings.theme')}</span><select onchange="setTheme(this.value)">${['system','light','dark'].map(k=>`<option value="${k}" ${(S.settings.theme||'system')===k?'selected':''}>${t('theme.'+k)}</option>`).join('')}</select></label>
@@ -892,6 +1073,7 @@ function editExpense(id, preset={}){
 
 /* ---------- boot ---------- */
 load(); applyTheme(); render(); loadPlaces(); mkInit();
+setTimeout(maybeNotify, 4000);   // daily reminders when Pawly opens
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
   if(document.getElementById('modal').classList.contains('open')) return;

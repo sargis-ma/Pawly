@@ -44,7 +44,7 @@ const LocalAPI = {
   async signUp({email, password, name, role, phone}){
     const d = this.db(); email = email.trim().toLowerCase();
     if(d.users.some(u => u.email === email)) throw new Error('exists');
-    const u = {id:newId(), email, passHash: await sha(email + '|' + password), name: name.trim(), role: ROLES.includes(role) ? role : 'owner',
+    const u = {id:newId(), email, passHash: await sha(email + '|' + password), name: name.trim(), role: 'owner',   // everyone signs up as a pet owner
       phone: phone || '', avatar:'', about:'', districts:[], verified:false, is_listed:false, created_at: nowISO()};
     d.users.push(u); d.session = u.id;
     if(u.role === 'company'){ this.sdb(); d.shops.push({id:newId(), owner_id:u.id, name:u.name.slice(0,60), about:'', logo:'', phone:u.phone, districts:[], kinds:['shop'], address:'', hours:'',
@@ -69,7 +69,24 @@ const LocalAPI = {
     ['name','about','avatar','districts','is_listed','phone'].forEach(k => { if(k in f) u[k] = f[k]; });   // the account type never changes
     this.save(); return this.session();
   },
-  async listSpecialists(){ return this.db().users.filter(u => u.role === 'specialist' && u.is_listed).map(u => this.card(u)); },
+  async listSpecialists(){ return this.db().users.filter(u => u.role === 'specialist' && u.is_listed && u.verified).map(u => this.card(u)); },   // only masters checked by the admin
+  async submitApplication(a){
+    const d = this.db(), me = this.me(); if(!me) throw new Error('auth');
+    d.applications ||= [];
+    if(d.applications.some(x => x.user_id === me.id && x.status === 'pending')) throw new Error('pendingExists');
+    d.applications.push({id:newId(), user_id:me.id, services:a.services, districts:a.districts, experience:a.experience, phone:a.phone, status:'pending', admin_note:'', created_at:nowISO()});
+    this.save();
+  },
+  async lastApplication(){ const d = this.db(), me = this.me(); if(!me) return null; return (d.applications || []).filter(x => x.user_id === me.id).sort((a,b) => b.created_at.localeCompare(a.created_at))[0] || null; },
+  async deleteAccount(){
+    const d = this.db(), me = this.me(); if(!me) throw new Error('auth');
+    const id = me.id;
+    d.users = d.users.filter(u => u.id !== id);
+    ['bookings','orders'].forEach(k => { if(d[k]) d[k] = d[k].filter(x => x.client_id !== id && x.specialist_id !== id); });
+    ['reviews','shop_reviews'].forEach(k => { if(d[k]) d[k] = d[k].filter(x => x.client_id !== id); });
+    if(d.applications) d.applications = d.applications.filter(x => x.user_id !== id);
+    d.session = null; this.save();
+  },
   async getSpecialist(id){
     const d = this.db(), u = d.users.find(x => x.id === id && x.role === 'specialist'); if(!u) return null;
     const reviews = d.reviews.filter(r => r.specialist_id === id).sort((a,b) => b.created_at.localeCompare(a.created_at))
@@ -191,7 +208,7 @@ const SupaAPI = {
   },
   async signUp({email, password, name, role, phone}){
     await this.init();
-    const {data, error} = await this.sb.auth.signUp({email: email.trim(), password, options:{emailRedirectTo: APP_URL, data:{name: name.trim(), role, phone: phone || ''}}});
+    const {data, error} = await this.sb.auth.signUp({email: email.trim(), password, options:{emailRedirectTo: APP_URL, data:{name: name.trim(), role: 'owner', phone: phone || ''}}});
     if(error) throw new Error(/registered|exists/i.test(error.message) ? 'exists' : error.message);
     if(!data.session) return {confirm:true};
     return this.session();
@@ -225,7 +242,17 @@ const SupaAPI = {
     const svcs = ids.length ? this.ok(await this.sb.from('services').select('*').in('specialist_id', ids)) : [];
     return cards.map(c => ({...c, services: svcs.filter(s => s.specialist_id === c.id)}));
   },
-  async listSpecialists(){ await this.init(); return this.withServices(this.ok(await this.sb.from('specialist_cards').select('*').eq('is_listed', true))); },
+  async listSpecialists(){ await this.init(); return this.withServices(this.ok(await this.sb.from('specialist_cards').select('*').eq('is_listed', true).eq('verified', true))); },
+  async submitApplication(a){
+    const id = await this.uid(); if(!id) throw new Error('auth');
+    const {error} = await this.sb.from('master_applications').insert({user_id:id, services:a.services, districts:a.districts, experience:a.experience, phone:a.phone});
+    if(error) throw new Error(/duplicate|unique|one_pending/i.test(error.message) ? 'pendingExists' : error.message);
+  },
+  async lastApplication(){
+    const id = await this.uid(); if(!id) return null;
+    return this.ok(await this.sb.from('master_applications').select('*').eq('user_id', id).order('created_at', {ascending:false}).limit(1).maybeSingle());
+  },
+  async deleteAccount(){ await this.init(); this.ok(await this.sb.rpc('delete_my_account')); await this.sb.auth.signOut(); },
   async names(ids){
     ids = [...new Set(ids.filter(Boolean))]; if(!ids.length) return {};
     return Object.fromEntries(this.ok(await this.sb.from('profiles').select('id,name,avatar,role').in('id', ids)).map(p => [p.id, p]));
@@ -292,7 +319,7 @@ async function mkInit(){
   else if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: displayName(M.me)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
 }
-const errText = e => t({samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
+const errText = e => t({pendingExists:'ap.errPending', samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
 async function mkRun(fn, okMsg){
   try { await fn(); mkReset(); if(okMsg) toast(okMsg); render(); return true; }
   catch(e){ console.error(e); toast(errText(e)); return false; }
@@ -354,7 +381,7 @@ function vMasters(){
     <button class="chip ${MK.min4?'on':''}" onclick="MK.min4=!MK.min4;render()">${t('mk.min4')}</button></div>` : ''}
   <div class="row wrap" style="gap:8px;margin-bottom:12px">${sortChip('best',t('mk.sortBest'))}${sortChip('popular',t('mk.sortPopular'))}${sortChip('cheap',t('mk.sortCheap'))}<span class="grow"></span><span class="muted sm" id="mkCount"></span></div>
   <div class="grid g2" id="mkList"></div>
-  ${!isPro() ? `<div class="card cta tone-cream" style="margin-top:18px"><div class="grow"><b>${t('mk.becomeCta')}</b></div><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>` : ''}`;
+`;
 }
 function renderMasterList(){
   const el = document.getElementById('mkList'), all = M.specs; if(!el || !Array.isArray(all)) return;
@@ -363,6 +390,7 @@ function renderMasterList(){
   el.innerHTML = list.map(s => { const mp = minSvc(s);
     return `<div class="card mcard" role="button" tabindex="0" onclick="go('master','${s.id}')" onkeydown="if(event.key==='Enter')go('master','${s.id}')">
       <div class="row" style="align-items:flex-start;gap:14px">${specAvatar(s,'lg')}<div class="grow">
+        ${favBtn('master', s.id, 'corner')}
         <div class="t">${esc(shortName(s.name))} ${s.verified ? verifiedBadge() : ''}</div>
         <div class="sm">${ratingLine(s)}</div>
         <div class="muted sm">${(s.districts || []).slice(0,2).map(esc).join(', ')}</div></div></div>
@@ -370,7 +398,7 @@ function renderMasterList(){
       ${s.about ? `<p class="sm clamp2" style="margin:0 0 12px">${esc(s.about)}</p>` : ''}
       <div class="row"><b class="grow">${mp != null ? t('services.from',{p:mkPrice(mp)}) : ''}</b><button class="btn primary sm" onclick="event.stopPropagation();openBooking('${s.id}')">${t('mk.book')}</button></div></div>`; }).join('')
     || (all.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('mk.noMatch')}</p><button class="btn sm" onclick="Object.assign(MK,{q:'',cat:'all',district:'all',verified:false,min4:false});render()">${t('services.clear')}</button></div>`
-        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🐾</div><p>${t('mk.emptyCatalog')}</p><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>`);
+        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🐾</div><p>${t('mk.emptyCatalog')}</p></div>`);
 }
 
 /* ---------------- master page ---------------- */
@@ -382,10 +410,10 @@ function vMaster(){
   const mine = M.me?.id === s.id, dist = [5,4,3,2,1].map(n => [n, s.reviews.filter(r => r.rating === n).length]), mx = Math.max(1, ...dist.map(x => x[1]));
   return `${back}${demoNote()}
   <div class="card mhero tone-lav">${specAvatar(s,'xl')}
-    <div class="grow"><h1 style="margin:0">${esc(shortName(s.name))}</h1>${s.verified ? verifiedBadge() : ''}
+    <div class="grow">${favBtn('master', s.id, 'corner')}<h1 style="margin:0">${esc(shortName(s.name))}</h1>${s.verified ? verifiedBadge() : ''}
       <div class="row wrap" style="gap:8px;margin-top:8px">${s.review_count ? `${stars(s.rating,'lg')}<b>${rate1(s.rating)}</b><span class="muted">${t('mk.reviews',{n:s.review_count})}</span>` : `<span class="muted">${t('mk.noReviews')}</span>`}</div>
       <div class="row wrap" style="gap:6px;margin-top:10px">${specCats(s).map(c => `<span class="pill white">${catLabel(c)}</span>`).join('')}</div></div></div>
-  ${mine ? `<div class="actions"><button class="btn" onclick="go('cabinet')">${t('mk.cabinet')}</button></div>` : `<div class="actions"><button class="btn primary big" onclick="openBooking('${s.id}')">📅 ${t('mk.book')}</button></div>`}
+  ${mine ? '' : `<div class="actions"><button class="btn primary big" onclick="openBooking('${s.id}')">📅 ${t('mk.book')}</button></div>`}
   <div class="grid g2">
     <div class="grid">
       <div class="card"><h2>${t('mk.about')}</h2>${s.about ? `<p style="margin:0 0 12px;white-space:pre-line">${esc(s.about)}</p>` : ''}
@@ -412,16 +440,10 @@ function openAuth(mode = 'signin', after, role = 'owner'){
   const up = mode === 'signup';
   openForm({ title: t(up ? 'mk.signupTitle' : 'mk.signinTitle'), data:{role}, submitLabel: t(up ? 'mk.signupBtn' : 'mk.signinBtn'),
     intro: `<p class="muted" style="margin:-8px 0 16px">${t(up ? 'mk.signupIntro' : 'mk.signinIntro')}</p>${LIVE ? '' : `<div class="demo-note sm">🧪 ${t('mk.demoAuth')}</div>`}`,
-    fields: up ? [{k:'role',l:t('mk.accountType'),type:'select',opts:{owner:t('mk.roleOwner'), specialist:t('mk.roleSpecialist'), company:t('mk.roleCompany')}},
-                  {k:'name',l:t('mk.yourName'),req:1,ac:'name',id:'fName'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
+    fields: up ? [{k:'name',l:t('mk.yourName'),req:1,ac:'name'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
                   {k:'phone',l:t('mk.phone'),type:'tel',ph:'+374 …',ac:'tel'}]
               : [{k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,ac:'current-password'}],
     footer: `${up ? '' : `<button type="button" class="linkbtn" onclick="openForgot(document.querySelector('#frm [name=email]').value)">${t('mk.forgot')}</button><br>`}<button type="button" class="linkbtn" onclick="openAuth('${up ? 'signin' : 'signup'}')">${t(up ? 'mk.haveAccount' : 'mk.noAccount')}</button>`,
-    after: f => { if(!up) return;
-      // a company signs up with its company name; the hint explains each account type
-      const sync = () => { const r = f.role.value; document.querySelector('#fName span').textContent = t(r === 'company' ? 'mk.companyName' : 'mk.yourName');
-        f.name.autocomplete = r === 'company' ? 'organization' : 'name'; document.getElementById('roleHint').textContent = t('mk.roleHint.' + r); };
-      f.role.insertAdjacentHTML('afterend', '<span class="muted sm" id="roleHint" style="display:block;margin-top:6px"></span>'); f.role.onchange = sync; sync(); },
     onSubmit: async d => {
       try {
         const r = up ? await API.signUp(d) : await API.signIn(d);
@@ -430,7 +452,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
         if(!S.settings.ownerName && r.name && r.role !== 'company'){ S.settings.ownerName = r.name.split(' ')[0]; save(); }
         toast(t(up ? 'mk.welcome' : 'mk.signedIn', {name: displayName(r)}));
         const cb = mkAfterAuth; mkAfterAuth = null;
-        setTimeout(() => { if(r.role === 'specialist') go('cabinet'); else if(r.role === 'company') go('seller'); else if(cb) cb(); }, 0);
+        setTimeout(() => { if(cb) cb(); }, 0);
         return true;
       } catch(e){
         if(e?.message === 'notConfirmed' && API.resendConfirm && confirm(t('mk.resendAsk', {email: d.email}))){
@@ -480,7 +502,7 @@ function accountCard(){
   if(M.me === undefined) return `<div class="card" style="margin-bottom:16px">${t('mk.loading')}</div>`;
   if(!M.me) return `<div class="card tone-lav" style="margin-bottom:16px"><h2>${t('mk.accountTitle')}</h2><p style="margin:0 0 14px">${t('mk.loginPrompt')}</p>
     <div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>`;
-  const me = M.me, role = me.role, main = {owner:['schedule','profile.bookings'], specialist:['cabinet','mk.cabinet'], company:['seller','co.cabinet']}[role] || ['schedule','profile.bookings'];
+  const me = M.me, role = me.role, main = ['schedule','profile.bookings'];   // master/company dashboards are hidden for now
   return `<div class="card" style="margin-bottom:16px"><div class="row" style="gap:14px">${specAvatar(me,'lg')}<div class="grow"><b style="font-size:18px">${esc(me.name)}</b>
       <div class="muted sm">${esc(me.email || '')}</div><span class="pill role-${role}" style="margin-top:6px">${t('mk.roleShort.' + role)}</span></div></div>
     <div class="row wrap" style="margin-top:14px"><button class="btn primary" onclick="go('${main[0]}')">${t(main[1])}</button><button class="btn ghost" onclick="signOut()">${t('mk.signout')}</button></div></div>`;
@@ -547,7 +569,7 @@ function bookingRow(b, asMaster){
 function bookingsBlock(){
   if(!M.me) return `<div class="card tone-cream cta" style="margin-bottom:16px"><div class="grow">${t('mk.bookingsLogin')}</div><button class="btn primary" onclick="go('services')">${t('mk.findMaster')}</button></div>`;
   const my = mkNeed('my', () => API.myBookings());
-  if(isPro()) return `<button class="card cta tone-lav" style="width:100%;margin-bottom:16px;border:0;cursor:pointer;text-align:left" onclick="go('${M.me.role === 'company' ? 'seller' : 'cabinet'}')"><div class="grow"><b>${t('mk.proBookingsHint')}</b></div>${icon('chevR')}</button>`;
+  // (master/company dashboards are hidden for now)
   const inc = [];
   const newReq = Array.isArray(inc) ? inc.filter(b => b.status === 'requested').length : 0;
   const hint = newReq ? `<button class="card cta tone-red" style="width:100%;margin-bottom:16px;border:0;cursor:pointer;text-align:left" onclick="go('cabinet')"><div class="grow"><b>${t('mk.incomingHint',{n:newReq})}</b></div>${icon('chevR')}</button>` : '';

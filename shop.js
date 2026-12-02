@@ -336,12 +336,12 @@ function vShop(){
   <div class="row wrap" style="gap:8px;margin-bottom:12px">${[['popular','sh.sortPopular'],['cheap','sh.sortCheap'],['dear','sh.sortDear'],['new','sh.sortNew']].map(([k,l]) => chip2(SF.sort===k, `SF.sort='${k}'`, t(l))).join('')}
     ${chip2(SF.sale, 'SF.sale=!SF.sale', t('sh.sale'))}<span class="grow"></span><span class="muted sm" id="shopCount"></span></div>
   <div class="prodgrid" id="shopList"></div>
-  ${M.me?.role === 'company' ? '' : `<div class="card cta tone-cream" style="margin-top:18px"><div class="grow"><b>${t('sh.sellCta')}</b></div><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`}`;
+`;
 }
 function productCard(p){
   const s = shopById(p.shop_id), inCart = CART.filter(l => l.id === p.id).reduce((a,l) => a + l.qty, 0), out = p.stock === 0;
   return `<div class="prod" role="button" tabindex="0" onclick="go('product','${p.id}')" onkeydown="if(event.key==='Enter')go('product','${p.id}')">
-    <div class="pimg tone-${CAT_TONE[p.category] || 'cream'}">${productImg(p)}${pct(p) ? `<span class="sale">−${pct(p)}%</span>` : ''}${out ? `<span class="soldout">${t('sh.outOfStock')}</span>` : ''}</div>
+    <div class="pimg tone-${CAT_TONE[p.category] || 'cream'}">${productImg(p)}${pct(p) ? `<span class="sale">−${pct(p)}%</span>` : ''}${out ? `<span class="soldout">${t('sh.outOfStock')}</span>` : ''}${favBtn('product', p.id, 'on-img')}</div>
     <div class="pname">${esc(p.name)}</div>
     <div class="muted sm">${esc(p.unit || '')}${p.sizes?.length ? `${p.unit ? ' · ' : ''}${t('sh.sizes')}: ${p.sizes.map(esc).join(', ')}` : ''}</div>
     <div class="pprices">${priceBlock(p)}</div>
@@ -356,7 +356,7 @@ function renderShopList(){
   document.getElementById('shopCount').textContent = t('sh.count', {n:list.length});
   el.innerHTML = list.map(productCard).join('')
     || (M.products.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('sh.noMatch')}</p><button class="btn sm" onclick="Object.assign(SF,{q:'',pet:'all',cat:'all',sale:false});render()">${t('services.clear')}</button></div>`
-        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🛍️</div><p>${t('sh.emptyCatalog')}</p><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`);
+        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🛍️</div><p>${t('sh.emptyCatalog')}</p></div>`);
 }
 
 /* ---------------- product page ---------------- */
@@ -371,7 +371,7 @@ function vProduct(){
   const similar = all.filter(x => x.id !== p.id && x.category === p.category && (x.pet === p.pet || x.pet === 'all' || p.pet === 'all')).slice(0, 4);
   return `${back}
   <div class="grid g2">
-    <div class="pbig tone-${CAT_TONE[p.category] || 'cream'}">${productImg(p, 'big')}${pct(p) ? `<span class="sale">−${pct(p)}%</span>` : ''}</div>
+    <div class="pbig tone-${CAT_TONE[p.category] || 'cream'}">${productImg(p, 'big')}${pct(p) ? `<span class="sale">−${pct(p)}%</span>` : ''}${favBtn('product', p.id, 'on-img')}</div>
     <div>
       <div class="row wrap" style="gap:6px;margin-bottom:8px"><span class="pill white">${SHOP_CATS[p.category]} ${t('sc.'+p.category)}</span><span class="pill white">${SHOP_PETS[p.pet]} ${t('sp.'+p.pet)}</span></div>
       <h1 style="font-size:28px">${esc(p.name)}</h1>
@@ -409,7 +409,7 @@ function vStore(){
   if(s.error || s.missing) return back + errorCard();
   const items = (Array.isArray(all) ? all : []).filter(p => p.shop_id === s.id), svcs = s.services || [];
   return `${back}${demoNote()}
-  <div class="card mhero tone-lav">${shopLogo(s, 'xl')}<div class="grow"><h1 style="margin:0">${esc(s.name)}</h1>${s.verified ? verifiedBadge() : ''}
+  <div class="card mhero tone-lav">${shopLogo(s, 'xl')}<div class="grow">${favBtn('company', s.id, 'corner')}<h1 style="margin:0">${esc(s.name)}</h1>${s.verified ? verifiedBadge() : ''}
     <div class="row wrap" style="gap:6px;margin-top:8px">${kindPills(s)}</div>
     <div class="row wrap" style="gap:8px;margin-top:8px">${s.review_count ? `${stars(s.rating,'lg')}<b>${rate1(s.rating)}</b><span class="muted">${t('mk.reviews',{n:s.review_count})}</span>` : `<span class="muted">${t('mk.noReviews')}</span>`}</div>
     ${s.address ? `<p style="margin:10px 0 0">📍 ${esc(s.address)}</p>` : ''}${s.hours ? `<p style="margin:4px 0 0">🕘 ${esc(s.hours)}</p>` : ''}
@@ -460,7 +460,7 @@ function checkout(){
   if(clientOnly()) return;
   const gs = cartGroups().filter(g => g.ok.length && !g.below);
   if(!gs.length) return;
-  openForm({ title: t('sh.checkoutTitle'), submitLabel: t('sh.placeOrder'), data: {phone: M.me.phone || '', payment: 'cash', address: S.settings.address || ''},
+  openForm({ title: t('sh.checkoutTitle'), submitLabel: t('sh.placeOrder'), data: {phone: M.me.phone || '', payment: 'cash', address: mainAddress()},
     intro: `<div class="card tone-cream" style="margin:-6px 0 16px;box-shadow:none">${gs.map(g => `<div class="sumrow"><span>${esc(g.shop?.name || '')}</span><b>${mkPrice(g.total)}</b></div>`).join('')}
       <div class="sumrow" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${t('sh.total')}</span><b>${mkPrice(gs.reduce((a,g) => a + g.total, 0))}</b></div>
       ${gs.length > 1 ? `<p class="muted sm" style="margin:6px 0 0">${t('sh.splitNote', {n: gs.length})}</p>` : ''}</div>`,
@@ -473,7 +473,7 @@ function checkout(){
           CART = CART.filter(l => l.shop_id !== g.shop.id || !g.ok.some(o => o.id === l.id && o.size === l.size)); okCount++; }
         catch(e){ console.error(e); toast(`${g.shop?.name}: ${shErrText(e)}`); }
       }
-      saveCart(); S.settings.address = d.address; save();
+      saveCart(); rememberAddress(d.address); save();
       if(!okCount) return false;
       shReset(); toast(t('sh.ordered', {n: okCount})); setTimeout(() => go('orders'), 0);
       if(!LIVE) [4600, 8600, 14600].forEach(ms => setTimeout(() => { M.orders = null; if(view === 'orders') render(); }, ms));

@@ -417,3 +417,28 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .menu-item{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:14px 8px;border-top:1px solid var(--line);cursor:pointer;font-weight:650;text-align:left;border-radius:12px;color:var(--text)}
 .menu-item:hover{background:var(--surface2)}
 .menu-item.danger{color:var(--danger)}
+
+/* ---------- favourites ♥, owner profile, help ---------- */
+.card,.mhero{position:relative}
+.favbtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:var(--surface2);color:var(--muted);transition:transform .15s,color .15s,background .15s}
+.favbtn:hover{transform:scale(1.08)}
+.favbtn:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+.favbtn svg{fill:none}
+.favbtn.on{color:var(--red);background:var(--p-red)}
+.favbtn.on svg{fill:currentColor}
+.favbtn.corner{position:absolute;top:12px;right:12px;z-index:2}
+.favbtn.on-img{position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.88);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.favbtn.on-img.on{background:#fff}
+.iconbtn.me.photo{padding:0}
+.iconbtn.me img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.owner-head{margin-bottom:16px}
+.menu-item.warn{color:var(--text)}
+.menu-item .muted{margin-left:auto}
+.faq{border-top:1px solid var(--line);padding:12px 0}
+.faq:first-of-type{border-top:0}
+.faq summary{cursor:pointer;font-weight:700;list-style-position:outside}
+.faq p{margin:8px 0 0;color:var(--muted)}
+.ap-status{text-align:center}
+.ap-status .e{font-size:48px;line-height:1}
+.ap-status h3{margin:10px 0 6px;font-size:20px}
+.ap-status p{margin:0 0 8px}
