@@ -456,3 +456,25 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 /* new version available */
 .update-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:70;display:flex;gap:12px;align-items:center;background:var(--toast);color:var(--toast-ink);padding:10px 10px 10px 18px;border-radius:99px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:calc(100% - 24px)}
 .update-bar button{border:0;border-radius:99px;padding:8px 14px;font:inherit;background:var(--surface);color:var(--text);cursor:pointer}
+
+/* ---------- profile header ---------- */
+.owner-head{margin-bottom:16px;padding:20px 18px 14px;background:linear-gradient(160deg,var(--accent-soft) 0%,var(--surface) 62%)}
+.oh-top{display:flex;gap:16px;align-items:center}
+.oh-ava{position:relative;border:0;background:none;padding:0;cursor:pointer;flex:none;border-radius:50%}
+.oh-ava .avatar.xl{width:76px;height:76px;font-size:34px;box-shadow:0 0 0 3px var(--surface)}
+.oh-cam{position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;border:2.5px solid var(--surface)}
+.oh-id{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.oh-name{font:800 23px/1.2 var(--font);letter-spacing:-.4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oh-mail{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oh-dist{display:inline-flex;align-items:center;gap:5px;margin-top:6px;border:0;border-radius:99px;padding:6px 12px 6px 9px;min-height:32px;background:var(--surface2);color:var(--text);font:600 13px/1 var(--font);cursor:pointer;max-width:100%}
+.oh-dist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oh-dist.empty{background:none;border:1.5px dashed var(--accent);color:var(--accent)}
+.oh-acts{display:flex;flex-direction:column;gap:6px;align-self:flex-start}
+.oh-acts .iconbtn.sm{background:var(--surface);border:var(--card-border);box-shadow:none}
+.oh-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.oh-stat{border:0;background:none;color:var(--text);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:14px;font:inherit;min-height:52px}
+.oh-stat:hover{background:var(--surface2)}
+.oh-stat+.oh-stat{position:relative}.oh-stat+.oh-stat::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--line)}
+.oh-stat b{font:800 20px/1.1 var(--font)}
+.oh-stat span{font-size:12.5px;color:var(--muted);font-weight:600}
+@media (max-width:380px){.oh-top{gap:12px}.oh-ava .avatar.xl{width:60px;height:60px;font-size:28px}.oh-cam{width:24px;height:24px}.oh-name{font-size:21px}.oh-dist{padding:6px 10px 6px 7px;font-size:12.5px}.oh-acts .iconbtn.sm{width:34px;height:34px}}
