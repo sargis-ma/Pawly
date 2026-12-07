@@ -85,7 +85,7 @@ function backfillClosed(){
   dates.forEach(d => S.pets.forEach(p => { if(allClosed(p.id, d)) S.closed[d+'|'+p.id] = true; }));
   save();
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); if(pushSub) pushSyncSoon(); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
 /* ---------- light / dark theme: 'system' follows the device, 'light'/'dark' are forced ---------- */
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => S.settings.theme === 'dark' || (S.settings.theme !== 'light' && darkMQ.matches);
@@ -832,6 +832,7 @@ function maybeNotify(){
 let soonTimer = 0;
 async function checkSoon(){
   clearTimeout(soonTimer);
+  if(S.settings.pushOn) return;   // the server sends these (push), even when Pawly is closed
   const now = Date.now(), sent = S.settings.notified ||= {}, items = timedItems();
   for(const k in sent) if(now - sent[k] > 3 * 864e5) delete sent[k];   // forget alerts older than 3 days
   for(const i of items.filter(i => !sent[i.key] && i.at > now && i.at - now <= LEAD_MIN * 60000)){
@@ -841,8 +842,43 @@ async function checkSoon(){
   const next = items.map(i => i.at - LEAD_MIN * 60000).filter(x => x > now).sort((a,b) => a - b)[0];
   if(next && next - now < 864e5) soonTimer = setTimeout(checkSoon, next - now + 500);
 }
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ checkSoon(); maybeNotify(); } });
-function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => render()); }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ checkSoon(); maybeNotify(); } else pushSync(); });
+
+/* ---------- push from the server: arrives even when Pawly is closed ---------- */
+// Needs supabase/push.sql, the send-reminders function and vapidPublicKey in config.js.
+// The device registers itself; timed reminders are sent to the server, bookings the server knows itself.
+const VAPID = (window.PAWLY_CONFIG || {}).vapidPublicKey || '';
+const pushSupported = () => !!(LIVE && VAPID && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+var pushSub = null, pushSynced = '', pushSyncTimer = 0;   // var: save() may run before this line
+function b64uBytes(s){ const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function pushSetup(){
+  if(!pushSupported() || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64uBytes(VAPID)});
+    const j = sub.toJSON();
+    await API.rpc('push_subscribe', {p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth, p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone || '', p_lang:LANG === 'en' ? 'en' : 'ru'});
+    pushSub = j; pushSynced = '';
+    if(!S.settings.pushOn){ S.settings.pushOn = true; save(); }
+    pushSync();
+  } catch(e){ console.warn('push setup failed', e); if(S.settings.pushOn){ S.settings.pushOn = false; save(); } }
+}
+// send the timed reminders (1 hour before each) to the server, only when they changed
+async function pushSync(){
+  clearTimeout(pushSyncTimer);
+  if(!pushSub) return;
+  const now = Date.now(), items = notifySettings().bookings ? S.reminders.filter(r => !r.done && r.date && r.time).map(r => ({at:atLocal(r.date, r.time), r}))
+    .filter(x => x.at > now && x.at - now < 60 * 864e5)
+    .map(({at, r}) => ({key:`r|${r.id}|${r.date}|${r.time}`, fire_at:new Date(at - LEAD_MIN * 60000).toISOString(), title:`📅 ${r.title}`, body:t('nt.soon', {n:LEAD_MIN, time:fmtTime(r.time)})})) : [];
+  const sig = JSON.stringify(items);
+  if(sig === pushSynced) return;
+  try { await API.rpc('push_sync', {p_endpoint:pushSub.endpoint, p_items:items}); pushSynced = sig; } catch(e){ console.warn('push sync failed', e); }
+}
+function pushSyncSoon(){ clearTimeout(pushSyncTimer); pushSyncTimer = setTimeout(pushSync, 1500); }
+async function pushTest(){
+  try { await API.rpc('push_test', {p_endpoint:pushSub.endpoint}); toast(t('nt.pushTestSent')); } catch(e){ toast(t('nt.pushFail')); }
+}
+function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => { pushSetup().then(render); render(); }); }
 function vNotify(){
   const nt = notifySettings(), supported = 'Notification' in window, perm = supported ? Notification.permission : 'unsupported';
   const sw = (k, sub) => `<label class="switch"><input type="checkbox" ${nt[k] ? 'checked' : ''} onchange="setNotify('${k}', this.checked)"><span class="knob"></span><span class="grow"><b>${t('nt.' + k)}</b><span class="muted sm" style="display:block">${t(sub)}</span></span></label>`;
@@ -851,8 +887,8 @@ function vNotify(){
   <div class="card ${perm === 'granted' ? '' : 'tone-cream'}"><h2>${t('nt.browser')}</h2>
     <p style="margin:0 0 12px">${t(perm === 'granted' ? 'nt.granted' : perm === 'denied' ? 'nt.denied' : perm === 'unsupported' ? 'nt.unsupported' : 'nt.ask')}</p>
     ${perm === 'default' ? `<button class="btn primary" onclick="askNotifyPermission()">${t('nt.allow')}</button>` : ''}
-    ${perm === 'granted' ? `<button class="btn" onclick="showNotification(notifyLines()).then(ok => toast(t(ok ? 'nt.sent' : 'nt.nothing')))">${t('nt.test')}</button>` : ''}
-    <p class="muted sm" style="margin:12px 0 0">${t('nt.limits')}</p></div>`;
+    ${perm === 'granted' ? `<div class="row wrap"><button class="btn" onclick="showNotification(notifyLines()).then(ok => toast(t(ok ? 'nt.sent' : 'nt.nothing')))">${t('nt.test')}</button>${pushSub ? `<button class="btn" onclick="pushTest()">${t('nt.pushTest')}</button>` : ''}</div>` : ''}
+    <p class="muted sm" style="margin:12px 0 0">${t(S.settings.pushOn && pushSub ? 'nt.pushOn' : 'nt.limits')}</p></div>`;
 }
 
 /* ---------- help & partnership ---------- */

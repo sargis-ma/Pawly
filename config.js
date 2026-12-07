@@ -8,5 +8,7 @@ window.PAWLY_CONFIG = {
   supabaseAnonKey: 'sb_publishable_4yZEAUG0vhhZ4g9veuf0cg_XJphxP_r',
   // Phone for clinics/salons/shops who want to join (Профиль → «⋯» → «Помощь и сотрудничество»).
   // International format, e.g. '+374 91 123456'. Used for the «Позвонить» and «WhatsApp» buttons.
+  // Public key for push notifications (supabase/push.sql). The private key is a secret in Supabase → Edge Functions → Secrets.
+  vapidPublicKey: 'BBPGaicQZCPIe66FARtJO5Pu4hq63DfmpAvlVfao2ULY68rbzVi7M-hbUs_JX9yDS-B5Y-lwub1a2gEoGaqBwAs',
   partnerPhone: '+374 99 275834'
 };

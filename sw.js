@@ -1,7 +1,7 @@
 // Pawly service worker: makes the app open instantly and work offline.
 // Strategy: serve from cache right away, then refresh the cache from the
 // network in the background so the next launch gets the latest version.
-const CACHE = 'pawly-v23';
+const CACHE = 'pawly-v24';
 const SHELL = [
   './',
   './index.html',
@@ -42,5 +42,20 @@ self.addEventListener('fetch', e => {
     }).catch(() => cached);
     if (cached) { e.waitUntil(fresh); return cached; }
     return fresh;
+  }));
+});
+
+// push from the server (supabase/functions/send-reminders): show it even when Pawly is closed
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Pawly', { body: d.body || '', tag: d.tag || 'pawly', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }));
+});
+// tapping a notification opens Pawly (or brings the open window forward)
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    return w ? w.focus() : self.clients.openWindow('./');
   }));
 });

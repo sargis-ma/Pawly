@@ -290,7 +290,8 @@ const SupaAPI = {
   async incomingBookings(){ return ['specialist','company'].includes(M.me?.role) ? this.bookingsFor('specialist_id', 'client_id') : []; },
   async setBookingStatus(id, status){ await this.init(); this.ok(await this.sb.rpc('set_booking_status', {p_booking:id, p_status:status})); },
   async addReview({booking_id, rating, text}){ await this.init(); this.ok(await this.sb.rpc('add_review', {p_booking:booking_id, p_rating:rating, p_text:text})); },
-  async replyReview(id, text){ await this.init(); this.ok(await this.sb.rpc('reply_review', {p_review:id, p_text:text})); }
+  async replyReview(id, text){ await this.init(); this.ok(await this.sb.rpc('reply_review', {p_review:id, p_text:text})); },
+  async rpc(name, args){ await this.init(); return this.ok(await this.sb.rpc(name, args)); }
 };
 const API = LIVE ? SupaAPI : LocalAPI;
 const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');   // e.g. https://sargis-ma.github.io/Pawly/
@@ -315,6 +316,7 @@ function mkReset(){ M.specs = null; M.spec = {}; M.my = null; M.inc = null; }
 async function mkInit(){
   const h = new URLSearchParams(location.hash.slice(1)), linkError = h.get('error_code') || h.get('error'), fromLink = h.has('access_token'), recovery = h.get('type') === 'recovery';
   try { M.me = await API.session() || null; } catch(e){ console.error(e); M.me = null; }
+  pushSetup();
   if(linkError || fromLink) history.replaceState(null, '', location.pathname + location.search);   // tidy the address bar
   render();
   if(recovery && M.me) setTimeout(() => openNewPassword(), 300);
@@ -450,7 +452,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
       try {
         const r = up ? await API.signUp(d) : await API.signIn(d);
         if(r?.confirm){ toast(t('mk.checkEmail')); return true; }
-        M.me = r; mkReset();
+        M.me = r; mkReset(); pushSetup();
         if(!S.settings.ownerName && r.name && r.role !== 'company'){ S.settings.ownerName = r.name.split(' ')[0]; save(); }
         toast(t(up ? 'mk.welcome' : 'mk.signedIn', {name: displayName(r)}));
         const cb = mkAfterAuth; mkAfterAuth = null;
@@ -490,7 +492,7 @@ function openNewPassword(demoEmail){
       } catch(e){ toast(errText(e)); return false; }
     }});
 }
-async function signOut(){ await API.signOut(); M.me = null; mkReset(); toast(t('mk.signedOut')); go('profile'); }
+async function signOut(){ await API.signOut(); M.me = null; mkReset(); pushSetup(); toast(t('mk.signedOut')); go('profile'); }
 function accountCard(){
   if(M.me === undefined) return `<div class="card" style="margin-bottom:16px">${t('mk.loading')}</div>`;
   if(!M.me) return `<div class="card tone-lav" style="margin-bottom:16px"><h2>${t('mk.accountTitle')}</h2><p style="margin:0 0 14px">${t('mk.loginPrompt')}</p>
