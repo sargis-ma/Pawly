@@ -10,5 +10,7 @@ window.PAWLY_CONFIG = {
   // International format, e.g. '+374 91 123456'. Used for the «Позвонить» and «WhatsApp» buttons.
   // Public key for push notifications (supabase/push.sql). The private key is a secret in Supabase → Edge Functions → Secrets.
   vapidPublicKey: 'BBPGaicQZCPIe66FARtJO5Pu4hq63DfmpAvlVfao2ULY68rbzVi7M-hbUs_JX9yDS-B5Y-lwub1a2gEoGaqBwAs',
-  partnerPhone: '+374 99 275834'
+  partnerPhone: '+374 99 275834',
+  // Accounts that see test tools (e.g. «Проверить push»). Your profile id from Supabase → Table Editor → profiles.
+  adminIds: ['f313fa60-7b51-49c6-8cb3-8cce36dc4b18']
 };
