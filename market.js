@@ -448,7 +448,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
     fields: up ? [{k:'name',l:t('mk.yourName'),req:1,ac:'name'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
                   {k:'phone',l:t('mk.phone'),type:'tel',ph:'+374 …',ac:'tel'}]
               : [{k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,ac:'current-password'}],
-    footer: `${up ? '' : `<button type="button" class="linkbtn" onclick="openForgot(document.querySelector('#frm [name=email]').value)">${t('mk.forgot')}</button><br>`}<button type="button" class="linkbtn" onclick="openAuth('${up ? 'signin' : 'signup'}')">${t(up ? 'mk.haveAccount' : 'mk.noAccount')}</button>`,
+    footer: `${up ? `<p class="muted sm" style="margin:0 0 10px">${t('legal.agree')}</p>` : `<button type="button" class="linkbtn" onclick="openForgot(document.querySelector('#frm [name=email]').value)">${t('mk.forgot')}</button><br>`}<button type="button" class="linkbtn" onclick="openAuth('${up ? 'signin' : 'signup'}')">${t(up ? 'mk.haveAccount' : 'mk.noAccount')}</button>`,
     onSubmit: async d => {
       try {
         const r = up ? await API.signUp(d) : await API.signIn(d);

@@ -956,7 +956,8 @@ function vHelp(){
     : `<p class="muted" style="margin:0">${t('help.noPhone')}</p>`;
   return `${backBtn(t('profile.back'), 'profile')}<h1>${t('help.title')}</h1><p class="sub">${t('help.sub')}</p>
   <div class="card" style="margin-bottom:16px"><h2>${t('help.faq')}</h2>${faq}</div>
-  <div class="card tone-lav"><h2>${t('help.partnerTitle')}</h2><p style="margin:0 0 14px">${t('help.partnerText')}</p>${contact}</div>`;
+  <div class="card tone-lav" style="margin-bottom:16px"><h2>${t('help.partnerTitle')}</h2><p style="margin:0 0 14px">${t('help.partnerText')}</p>${contact}</div>
+  <a class="btn" href="privacy.html#${LANG === 'en' ? 'en' : 'ru'}" target="_blank" rel="noopener">🔒 ${t('legal.link')}</a>`;
 }
 
 /* ---------- become a master: application checked by the admin ---------- */

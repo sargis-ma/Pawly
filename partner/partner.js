@@ -452,7 +452,7 @@ function renderLogin(){
       <button class="btn primary big wide">Войти</button>
       <button type="button" class="link" onclick="doReset(this.form)">Забыли пароль?</button>
     </form>
-    <p class="login-foot">Доступ выдаёт команда Pawly. Хотите подключить клинику?${CFG.partnerPhone ? ` <a href="${telHref(CFG.partnerPhone)}">${esc(CFG.partnerPhone)}</a>` : ''}<br><a href="?demo">Посмотреть демо</a></p></div>`;
+    <p class="login-foot">Доступ выдаёт команда Pawly. Хотите подключить клинику?${CFG.partnerPhone ? ` <a href="${telHref(CFG.partnerPhone)}">${esc(CFG.partnerPhone)}</a>` : ''}<br><a href="?demo">Посмотреть демо</a> · <a href="../privacy.html#ru" target="_blank" rel="noopener">Конфиденциальность</a></p></div>`;
 }
 function renderNoAccess(){
   $('#app').innerHTML = `<div class="login"><div class="login-card"><div class="brand big"><img class="logo-mark" src="icon-192.png" alt=""><span>Pawly <b>Partner</b></span></div>
