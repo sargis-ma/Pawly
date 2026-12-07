@@ -234,3 +234,13 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
   .r-owner{grid-column:2}.r-st{grid-column:2}
   .daynav h1{font-size:17px}
 }
+
+/* working hours */
+.hours-card{display:flex;gap:16px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:0 0 16px}
+.hours-card p{margin:4px 0 0}
+.days{display:flex;flex-wrap:wrap;gap:8px}
+.day{display:inline-flex;position:relative}
+.day input{position:absolute;opacity:0;pointer-events:none}
+.day span{display:inline-grid;place-items:center;min-width:46px;height:40px;border-radius:10px;border:1px solid var(--line, #d9d9e0);font-weight:600;cursor:pointer}
+.day input:checked + span{background:var(--accent, #3F55A0);border-color:transparent;color:#fff}
+.day input:focus-visible + span{outline:2px solid var(--accent, #3F55A0);outline-offset:2px}

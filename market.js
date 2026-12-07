@@ -106,6 +106,12 @@ const LocalAPI = {
     const s = d.services.find(x => x.id === b.service_id); if(!s) throw new Error('state');
     if(s.specialist_id === me.id) throw new Error('self');
     if(b.date < todayISO()) throw new Error('state');
+    const wh = (d.hours || {})[s.specialist_id];
+    if(wh){
+      if(!wh.days.includes(isoDow(b.date))) throw new Error('closed');
+      if(b.time < wh.open_from || b.time >= wh.open_to) throw new Error('closed');
+      if(d.bookings.filter(x => x.specialist_id === s.specialist_id && x.date === b.date && x.time === b.time && ACTIVE.includes(x.status)).length >= wh.capacity) throw new Error('slotTaken');
+    }
     d.bookings.push({id:newId(), client_id:me.id, specialist_id:s.specialist_id, service_id:s.id, service_name:s.name, price:s.price ?? null,
       pet_name:b.pet_name || '', pet_species:b.pet_species || '', date:b.date, time:b.time || '', comment:b.comment || '', status:'requested', created_at:nowISO(), updated_at:nowISO()});
     this.save();
@@ -126,6 +132,11 @@ const LocalAPI = {
     }).sort((a,b) => (b.date + b.time).localeCompare(a.date + a.time));
   },
   async myBookings(){ return this.bookingsFor('client_id', 'specialist_id'); },
+  async workHours(id){ return (this.db().hours || {})[id] || null; },
+  async busySlots(id, date){
+    const n = {}; this.db().bookings.filter(b => b.specialist_id === id && b.date === date && ACTIVE.includes(b.status)).forEach(b => { n[b.time] = (n[b.time] || 0) + 1; });
+    return n;
+  },
   async incomingBookings(){ return ['specialist','company'].includes(this.me()?.role) ? this.bookingsFor('specialist_id', 'client_id') : []; },
   async setBookingStatus(id, status){
     const d = this.db(), me = this.me(), b = d.bookings.find(x => x.id === id);
@@ -305,7 +316,8 @@ const SupaAPI = {
     await this.init();
     const {data:bid, error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment});
     if(error) throw new Error(/clients only/i.test(error.message) ? 'clientsOnly' : /yourself/i.test(error.message) ? 'self'
-      : /too many/i.test(error.message) ? 'tooMany' : /not available/i.test(error.message) ? 'unavailable' : /too far/i.test(error.message) ? 'tooFar' : error.message);
+      : /too many/i.test(error.message) ? 'tooMany' : /not available/i.test(error.message) ? 'unavailable' : /too far/i.test(error.message) ? 'tooFar'
+      : /slot taken/i.test(error.message) ? 'slotTaken' : /closed/i.test(error.message) ? 'closed' : /time passed/i.test(error.message) ? 'timePassed' : error.message);
     // pet details for the clinic (Pawly Partner); optional, so a missing database function never blocks the booking
     if(bid && b.pet_info && Object.keys(b.pet_info).length) await this.sb.rpc('attach_pet_info', {p_booking:bid, p_info:b.pet_info}).then(() => {}, () => {});
   },
@@ -319,6 +331,11 @@ const SupaAPI = {
       other_phone: contacts.find(c => c.id === b[otherField])?.phone || '', review: rv.find(r => r.booking_id === b.id) || null}));
   },
   async myBookings(){ return this.bookingsFor('client_id', 'specialist_id'); },
+  async workHours(id){ await this.init(); return this.ok(await this.sb.from('work_hours').select('*').eq('provider_id', id).maybeSingle()); },
+  async busySlots(id, date){
+    await this.init(); const rows = this.ok(await this.sb.rpc('busy_slots', {p_provider: id, p_date: date}));
+    return Object.fromEntries((rows || []).map(r => [r.slot, r.n]));
+  },
   async incomingBookings(){ return ['specialist','company'].includes(M.me?.role) ? this.bookingsFor('specialist_id', 'client_id') : []; },
   async setBookingStatus(id, status){ await this.init(); this.ok(await this.sb.rpc('set_booking_status', {p_booking:id, p_status:status})); },
   async addReview({booking_id, rating, text}){ await this.init(); this.ok(await this.sb.rpc('add_review', {p_booking:booking_id, p_rating:rating, p_text:text})); },
@@ -356,7 +373,7 @@ async function mkInit(){
   else if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: displayName(M.me)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
 }
-const errText = e => t({pendingExists:'ap.errPending', samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf', tooMany:'mk.errTooMany', unavailable:'mk.errUnavailable', tooFar:'mk.errTooFar'}[e?.message] || 'mk.error');
+const errText = e => t({pendingExists:'ap.errPending', samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf', tooMany:'mk.errTooMany', unavailable:'mk.errUnavailable', tooFar:'mk.errTooFar', slotTaken:'mk.errSlotTaken', closed:'mk.errClosed', timePassed:'mk.errTimePassed'}[e?.message] || 'mk.error');
 async function mkRun(fn, okMsg){
   try { await fn(); mkReset(); if(okMsg) toast(okMsg); render(); return true; }
   catch(e){ console.error(e); toast(errText(e)); return false; }
@@ -537,6 +554,33 @@ function accountCard(){
 }
 
 /* ---------------- booking ---------------- */
+/* ---------- working hours ---------- */
+const isoDow = d => ((new Date(d + 'T12:00').getDay() + 6) % 7) + 1;   // 1 = Monday … 7 = Sunday
+const hm = m => `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const mins = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+function freeSlots(h, date, busy){
+  if(!h.days.includes(isoDow(date))) return [];
+  const out = [], now = new Date(), nowHM = hm(now.getHours() * 60 + now.getMinutes());
+  for(let m = mins(h.open_from); m < mins(h.open_to); m += h.slot_minutes){
+    const v = hm(m);
+    if(date === todayISO() && v <= nowHM) continue;
+    if((busy[v] || 0) >= h.capacity) continue;
+    out.push(v);
+  }
+  return out;
+}
+// options for the time select: free slots, or one empty option saying why there are none
+function timeOpts(h, date, busy){
+  if(!h) return Object.fromEntries(Array.from({length:29}, (_,i) => { const v = hm(7*60 + i*30); return [v, fmtTime(v)]; }));
+  const free = freeSlots(h, date, busy);
+  if(free.length) return Object.fromEntries(free.map(v => [v, fmtTime(v)]));
+  return {'': t(h.days.includes(isoDow(date)) ? 'mk.noFreeTime' : 'mk.closedDay')};
+}
+function hoursText(h){
+  const names = [1,2,3,4,5,6,7].map(d => new Date(2024, 0, d).toLocaleDateString(locale(), {weekday:'short'}));   // 1 Jan 2024 = Monday
+  const days = h.days.length === 7 ? t('mk.everyDay') : h.days.slice().sort().map(d => names[d - 1]).join(', ');
+  return `${days} · ${fmtTime(h.open_from)}–${fmtTime(h.open_to)}`;
+}
 async function openBooking(specId, svcId, prov){
   if(!M.me) return openAuth('signup', () => openBooking(specId, svcId, prov));
   if(clientOnly()) return;
@@ -545,15 +589,25 @@ async function openBooking(specId, svcId, prov){
   if(!s || s.error || s.missing) s = (Array.isArray(M.specs) && M.specs.find(x => x.id === specId)) || await API.getSpecialist(specId).catch(() => null);
   if(!s?.services?.length) return toast(t('mk.noServices'));
   const pets = S.pets.length ? Object.fromEntries(S.pets.map(p => [p.id, `${SPECIES[p.species]} ${p.name}`])) : null;
-  const times = Object.fromEntries(Array.from({length:29}, (_,i) => { const m = 7*60 + i*30, v = `${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; return [v, fmtTime(v)]; }));
+  // free times: inside the provider's working hours (if set) and not already taken
+  const hours = await API.workHours(s.id).catch(() => null);
+  let day = addDays(todayISO(), 1);
+  if(hours) for(let i = 0; i < 21; i++){ const d = addDays(todayISO(), i), free = freeSlots(hours, d, await API.busySlots(s.id, d).catch(() => ({}))); if(free.length){ day = d; break; } }
+  const times = timeOpts(hours, day, hours ? await API.busySlots(s.id, day).catch(() => ({})) : {});
   openForm({ title: t('mk.bookTitle', {name: esc(prov ? s.name : shortName(s.name))}), submitLabel: t('mk.sendRequest'),
-    data: {service: svcId || s.services[0].id, date: addDays(todayISO(), 1), time: '10:00', pet: S.pets[0]?.id || ''},
+    data: {service: svcId || s.services[0].id, date: day, time: hours ? Object.keys(times)[0] : '10:00', pet: S.pets[0]?.id || ''},
     fields: [{k:'service', l:t('mk.service'), type:'select', opts: Object.fromEntries(s.services.map(x => [x.id, `${SPEC_CATS[x.category] || ''} ${x.name} — ${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}`]))},
       pets ? {k:'pet', l:t('form.pet'), type:'select', opts:pets} : {k:'petName', l:t('mk.petName'), req:1},
-      [{k:'date', l:t('form.date'), type:'date', req:1}, {k:'time', l:t('mk.time'), type:'select', opts:times}],
+      [{k:'date', l:t('form.date'), type:'date', req:1}, {k:'time', l:t('mk.time'), type:'select', opts:times, req:1}],
       {k:'comment', l:t('mk.comment'), type:'textarea', ph:t('mk.commentPh')}],
-    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>`,
-    after: f => { f.date.min = todayISO(); f.date.max = addDays(todayISO(), 90); },
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>${hours ? `<p class="sm" style="margin:-8px 0 16px">🕘 ${esc(hoursText(hours))}</p>` : ''}`,
+    after: f => {
+      f.date.min = todayISO(); f.date.max = addDays(todayISO(), 90);
+      if(hours) f.date.onchange = async () => {
+        const opts = timeOpts(hours, f.date.value, await API.busySlots(s.id, f.date.value).catch(() => ({})));
+        f.time.innerHTML = Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+      };
+    },
     onSubmit: async d => {
       const p = pet(d.pet);
       const ok = await mkRun(() => API.createBooking({specialist_id: s.id, service_id: d.service, pet_name: p ? p.name : d.petName, pet_species: p ? p.species : '', pet_info: petInfo(p), date: d.date, time: d.time, comment: d.comment}), t('mk.requestSent'));

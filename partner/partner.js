@@ -80,6 +80,8 @@ const Live = {
     this.ok(s.id ? await this.sb.from('services').update(row).eq('id', s.id) : await this.sb.from('services').insert(row));
   },
   async deleteService(id){ this.ok(await this.sb.from('services').delete().eq('id', id)); },
+  async hours(){ return this.ok(await this.sb.from('work_hours').select('*').eq('provider_id', P.me.id).maybeSingle()); },
+  async saveHours(h){ this.ok(await this.sb.from('work_hours').upsert({...h, provider_id: P.me.id})); },
   async answer(id, status, note){ this.ok(await this.sb.rpc('partner_answer', {p_booking: id, p_status: status, p_note: note || ''})); },
   async reschedule(id, date, time, note){ this.ok(await this.sb.rpc('partner_reschedule', {p_booking: id, p_date: date, p_time: time, p_note: note || ''})); },
   async markSeen(id){ await this.sb.rpc('partner_mark_seen', {p_booking: id}); },
@@ -146,6 +148,8 @@ const Demo = {
   async services(){ return this.db().svc; },
   async saveService(s){ const d = this.db(); if(s.id) Object.assign(d.svc.find(x => x.id === s.id), s); else d.svc.push({...s, id: 's' + Date.now()}); this.save(d); },
   async deleteService(id){ const d = this.db(); d.svc = d.svc.filter(x => x.id !== id); this.save(d); },
+  async hours(){ return this.db().hours || null; },
+  async saveHours(h){ const d = this.db(); d.hours = h; this.save(d); },
   upd(id, f){ const d = this.db(), b = d.bookings.find(x => x.id === id); Object.assign(b, f(b)); this.save(d); },
   async answer(id, status, note){ this.upd(id, b => ({status, partner_note: note || '', seen_at: b.seen_at || new Date().toISOString()})); },
   async reschedule(id, date, time, note){ this.upd(id, b => ({prev_date: b.prev_date || b.date, prev_time: b.prev_time || b.time, date, time, status: 'accepted', partner_note: note || '', seen_at: b.seen_at || new Date().toISOString()})); },
@@ -180,7 +184,11 @@ async function refresh(){
   } catch(e){ console.error(e); P.error = 'Нет связи с сервером. Пробуем снова…'; }
   render();
 }
-async function loadServices(){ try { P.services = await API.services(); } catch(e){ console.error(e); P.services = []; } render(); }
+async function loadServices(){
+  try { P.services = await API.services(); } catch(e){ console.error(e); P.services = []; }
+  try { P.hours = await API.hours(); } catch(e){ console.warn('no work hours', e); P.hours = null; }   // null: not set or work_hours.sql not run yet
+  render();
+}
 
 /* ---------- new booking alert: sound, banner, title, system notification ---------- */
 let audioCtx = null;
@@ -273,9 +281,16 @@ function openReschedule(id){
       <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" autofocus>Перенести</button></div>
     </form>`);
 }
+// times for the reschedule picker: the clinic's own hours if set, otherwise 08:00–21:00
+function daySlots(){
+  const h = P.hours; if(!h) return SLOTS;
+  const [a, b] = [h.open_from, h.open_to].map(v => { const [x, y] = v.split(':').map(Number); return x * 60 + y; }), out = [];
+  for(let m = a; m < b; m += h.slot_minutes) out.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  return out;
+}
 function slotButtons(day, cur, id){
   const busy = new Set(onDay(day).filter(x => x.id !== id && ['requested','accepted'].includes(x.status)).map(x => x.time));
-  return SLOTS.map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? 'Уже есть запись' : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
+  return daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? 'Уже есть запись' : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
 }
 function pickSlot(el, s){ el.form.time.value = s; el.parentNode.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === el)); }
 function markBusy(form){ const id = form.getAttribute('onsubmit').match(/'([^']+)'/)[1]; $('#slots').innerHTML = slotButtons(form.date.value, form.time.value, id); }
@@ -313,6 +328,31 @@ function openService(id){
       <label class="fld"><span>Цена, ֏ <i>(пусто — «цена по запросу»)</i></span><input name="price" type="number" min="0" step="500" inputmode="numeric" value="${s.price ?? ''}"></label>
       <div class="dlg-actions">${id ? `<button type="button" class="btn danger ghost" style="margin-right:auto" onclick="removeService('${id}')">Удалить</button>` : ''}<button type="button" class="btn" onclick="closeModal()">Отмена</button><button class="btn primary">Сохранить</button></div>
     </form>`);
+}
+const DOW = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const HOURS_DEFAULT = {days: [1,2,3,4,5,6], open_from: '09:00', open_to: '19:00', slot_minutes: 30, capacity: 1};
+const hoursLine = h => h ? `${h.days.length === 7 ? 'Ежедневно' : h.days.slice().sort().map(d => DOW[d - 1]).join(', ')} · ${h.open_from}–${h.open_to} · запись каждые ${h.slot_minutes} мин · одновременно: ${h.capacity}` : 'Не указаны: клиенты видят любое время с 07:00 до 21:00';
+function openHours(){
+  const h = P.hours || HOURS_DEFAULT, times = Array.from({length: 49}, (_, i) => `${String(i / 2 | 0).padStart(2, '0')}:${i % 2 ? '30' : '00'}`).slice(0, 48).concat('24:00');
+  const sel = (name, val, list) => `<select name="${name}">${list.map(v => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+  openModal(`<h2>Часы работы</h2>
+    <p class="muted">Клиенты в Pawly смогут записаться только на свободное время в эти часы.</p>
+    <form onsubmit="event.preventDefault();submitHours(this)">
+      <div class="fld"><span>Рабочие дни</span><div class="days">${DOW.map((d, i) => `<label class="day"><input type="checkbox" name="d${i + 1}" ${h.days.includes(i + 1) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></div>
+      <div class="two"><label class="fld"><span>С</span>${sel('open_from', h.open_from, times.slice(0, -1))}</label><label class="fld"><span>До</span>${sel('open_to', h.open_to, times.slice(1))}</label></div>
+      <div class="two"><label class="fld"><span>Запись каждые, мин</span>${sel('slot_minutes', h.slot_minutes, [10,15,20,30,45,60,90,120])}</label>
+        <label class="fld"><span>Клиентов одновременно</span>${sel('capacity', h.capacity, [1,2,3,4,5,6,8,10])}</label></div>
+      <p class="hint">«Клиентов одновременно» — сколько врачей или мастеров принимают в одно время.</p>
+      <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">Отмена</button><button class="btn primary">Сохранить</button></div>
+    </form>`);
+}
+async function submitHours(f){
+  const days = [1,2,3,4,5,6,7].filter(d => f['d' + d].checked);
+  if(!days.length) return toast('Отметьте хотя бы один рабочий день', 'err');
+  if(f.open_from.value >= f.open_to.value) return toast('Время «до» должно быть позже, чем «с»', 'err');
+  const h = {days, open_from: f.open_from.value, open_to: f.open_to.value, slot_minutes: +f.slot_minutes.value, capacity: +f.capacity.value};
+  try { await API.saveHours(h); P.hours = h; toast('Часы работы сохранены', 'ok'); closeModal(); render(); }
+  catch(e){ console.error(e); toast('Не получилось сохранить часы', 'err'); }
 }
 async function submitService(id, f){
   try { await API.saveService({id, name: f.name.value.trim(), category: f.category.value, duration: +f.duration.value, price: f.price.value === '' ? null : +f.price.value}); toast('Сохранено', 'ok'); closeModal(); loadServices(); }
@@ -366,6 +406,7 @@ function vWeek(){
 function vServices(){
   const list = P.services;
   return `<div class="pane-head"><div><h1>Услуги</h1><p class="muted">На эти услуги хозяева записываются в Pawly. Цены и длительность видны клиентам.</p></div><button class="btn primary" onclick="openService()">+ Добавить услугу</button></div>
+    <div class="hours-card"><div><b>🕘 Часы работы</b><p class="muted">${esc(hoursLine(P.hours))}</p></div><button class="btn" onclick="openHours()">${P.hours ? 'Изменить' : 'Указать'}</button></div>
     ${!list ? `<div class="loading">Загрузка…</div>` : list.length ? `<div class="table svc"><div class="thead"><span>Услуга</span><span>Раздел</span><span>Длительность</span><span>Цена</span></div>${list.map(s => `<button class="row" onclick="openService('${s.id}')"><span class="r-main"><b>${esc(s.name)}</b></span><span>${esc(CATS[s.category] || s.category)}</span><span>${esc(minutes(s.duration) || '—')}</span><span class="num">${s.price == null ? '<span class="muted">по запросу</span>' : money(s.price)}</span></button>`).join('')}</div>`
       : empty('🩺', 'Пока нет услуг', 'Добавьте услуги, и клиника появится в Pawly с кнопкой «Записаться».')}`;
 }
