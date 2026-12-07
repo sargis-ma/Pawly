@@ -232,7 +232,6 @@ function vToday(){
   ${multi ? `<div class="dots" id="carDots">${S.pets.map((p,i) => `<button class="${i===todayIdx?'on':''}" onclick="showPet(${i})" aria-label="${esc(t('today.showPet',{name:p.name}))}"></button>`).join('')}</div>` : ''}
   <div class="daycard" id="dayCard">${dayCard(S.pets[todayIdx])}</div>
   ${nudgeBlock()}
-  ${upcomingBlock()}
   </div>`;
 }
 function petSlide(p){
@@ -251,16 +250,40 @@ function nextPlan(pid){
   return S.reminders.filter(r => !r.done && (r.petId===pid || !r.petId) && r.date >= addDays(td,-7)).sort((a,b) => (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')))[0];
 }
 function weightAgo(d){ const n = diffDays(d, todayISO()); return n <= 0 ? t('rel.today') : t('nudge.daysAgo',{n}); }
+function homeSection(title, more, body){
+  return `<section class="hsec"><div class="row hsec-h"><h2 class="grow">${title}</h2>${more || ''}</div>${body}</section>`;
+}
+// Home for the pet in the carousel: profile (анкета), service bookings, reminders. All as rounded tiles.
 function dayCard(p){
-  const h = nextHealth(p.id), ws = S.health.filter(x => x.petId===p.id && x.kind==='weight' && x.value!=null).sort(byDateDesc), w = ws[0], r = nextPlan(p.id);
-  const tile = (tone, ic, label, val, sub, act, aria) => `<button class="gl tone-${tone}" onclick="${act}" aria-label="${esc(aria)}"><span class="gl-ic">${ic}</span><span class="gl-label">${label}</span><span class="gl-val">${val}</span><span class="gl-sub">${sub}</span></button>`;
-  const health = h ? tile('lav', HEALTH[h.kind], t('glance.health'), esc(h.title), (h.nextDue < todayISO() ? t('glance.timeToBook') : rel(h.nextDue)), `go('pets','${p.id}','health')`, h.title)
-    : tile('lav', '💉', t('glance.health'), t('glance.noVaccines'), t('glance.add'), `editHealth(null,{petId:'${p.id}',kind:'vaccine'})`, t('glance.noVaccines'));
-  const weight = w ? tile('green', '⚖️', t('glance.weight'), `${num(w.value)} ${unit()}`, weightAgo(w.date), `go('pets','${p.id}','health')`, t('glance.weight'))
-    : tile('green', '⚖️', t('glance.weight'), t('glance.noWeight'), t('glance.add'), `editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`, t('glance.noWeight'));
-  const plan = r ? tile('cream', '📅', t('glance.next'), esc(r.title), rel(r.date) + (r.time ? ', ' + fmtTime(r.time) : ''), `go('schedule')`, r.title)
-    : tile('cream', '📅', t('glance.next'), t('glance.noPlans'), t('glance.add'), `editReminder()`, t('glance.noPlans'));
-  return `<div class="glance">${health}${weight}${plan}</div>`;
+  const h = nextHealth(p.id), w = latestWeight(p.id), td = todayISO();
+  const tile = (tone, ic, label, val, sub, act, extra='') => `<button class="gl tone-${tone}" onclick="${act}"><span class="gl-ic">${ic}</span><span class="gl-label">${label}</span><span class="gl-val">${val}</span>${sub ? `<span class="gl-sub">${sub}</span>` : ''}${extra}</button>`;
+  const add = t('glance.add'), editP = `editPet('${p.id}')`;
+  // 1. Анкета
+  const breed = p.breed || t('species.'+p.species);
+  const profile = [
+    tile('lav', SPECIES[p.species]||'🐾', t('pet.breed'), esc(breed), [p.sex && esc(t('sex.'+p.sex)), p.birthday && esc(age(p.birthday))].filter(Boolean).join(' · '), editP),
+    w ? tile('green', '⚖️', t('glance.weight'), `${num(w.value)} ${unit()}`, weightAgo(w.date), `go('pets','${p.id}','health')`)
+      : tile('green', '⚖️', t('glance.weight'), t('glance.noWeight'), add, `editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`),
+    h ? tile(h.nextDue < td ? 'red' : 'cream', HEALTH[h.kind], t('glance.health'), esc(h.title), h.nextDue < td ? t('glance.timeToBook') : rel(h.nextDue), `go('pets','${p.id}','health')`)
+      : tile('cream', '💉', t('glance.health'), t('glance.noVaccines'), add, `editHealth(null,{petId:'${p.id}',kind:'vaccine'})`),
+    p.food ? tile('mustard', '🥣', t('pet.diet'), esc(p.food), '', editP) : tile('mustard', '🥣', t('pet.diet'), t('glance.noFood'), add, editP)
+  ].join('');
+  // 2. Записи к услугам (only this pet's, or bookings without a pet)
+  let bookings = [];
+  if(M.me){ const my = mkNeed('my', () => API.myBookings());
+    if(Array.isArray(my)) bookings = my.filter(b => ACTIVE.includes(b.status) && b.date >= td && (!b.pet_name || b.pet_name === p.name)).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||''))); }
+  const bTiles = bookings.slice(0, 3).map(b => tile(b.status==='accepted' ? 'green' : 'lav', SPEC_CATS[b.category] || '🐾', `${rel(b.date)}${b.time ? ', ' + fmtTime(b.time) : ''}`, esc(b.service_name), esc(b.other_name), `go('schedule')`, `<span class="gl-pill">${statusPill(b.status)}</span>`)).join('');
+  const bookAdd = `<button class="gl gl-add" onclick="go('services')"><span class="gl-ic">＋</span><span class="gl-val">${t('home.book')}</span><span class="gl-sub">${t('home.bookSub')}</span></button>`;
+  // 3. Напоминания (this pet's and shared ones, overdue first, then upcoming)
+  const rems = S.reminders.filter(r => !r.done && (r.petId===p.id || !r.petId)).sort((a,b) => (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
+  const rTiles = rems.slice(0, 3).map(r => { const late = r.date < td;
+    return `<div class="gl tone-${late ? 'red' : 'cream'}" role="button" tabindex="0" onclick="editReminder('${r.id}')"><span class="gl-ic">📅</span><span class="gl-label">${rel(r.date)}${r.time ? ', ' + fmtTime(r.time) : ''}</span><span class="gl-val">${esc(r.title)}</span><span class="gl-sub">${r.petId ? esc(p.name) : t('common.allPets')}</span>
+      <button class="gl-done" onclick="event.stopPropagation();completeReminder('${r.id}')" aria-label="${t('today.markDone')}">✓</button></div>`; }).join('');
+  const remAdd = `<button class="gl gl-add" onclick="editReminder(null,'${p.id}')"><span class="gl-ic">＋</span><span class="gl-val">${t('home.addReminder')}</span><span class="gl-sub">${t('home.addReminderSub')}</span></button>`;
+  const allLink = (to, n) => `<button class="btn ghost sm" onclick="go('${to}')">${t('home.all')}${n > 3 ? ' · ' + n : ''} ›</button>`;
+  return homeSection(t('home.profile'), `<button class="btn ghost sm" onclick="go('pets','${p.id}')">${t('home.open')} ›</button>`, `<div class="htiles">${profile}</div>`)
+    + homeSection(t('home.bookings'), bookings.length ? allLink('schedule', bookings.length) : '', `<div class="htiles">${bTiles}${bookAdd}</div>`)
+    + homeSection(t('home.reminders'), rems.length ? allLink('schedule', rems.length) : '', `<div class="htiles">${rTiles}${remAdd}</div>`);
 }
 function showPet(i){
   const car = document.getElementById('petCar'); if(!car) return;
@@ -312,7 +335,7 @@ function nudges(){
 }
 let nudgeAll = false;
 function nudgeBlock(){
-  const ns = nudges(), shown = nudgeAll ? ns : ns.slice(0, 2), more = ns.length - 2;
+  const ns = nudges(), shown = nudgeAll ? ns : ns.slice(0, 1), more = ns.length - 1;
   return `<section class="block"><h2>${t('nudge.title')}</h2>${ns.length ? `<div class="nudges">${shown.map(n => `<div class="nudge ${n.urgent?'urgent':''}"><div class="ic">${n.icon}</div><div class="grow"><div class="t">${n.title}</div><div class="muted sm">${n.sub}</div>
     <div class="row wrap" style="gap:6px;margin-top:10px"><button class="btn sm primary" onclick="findPlaces('${n.go[0]}')">${n.go[1]}</button><button class="btn sm ghost" onclick="${n.alt[0]}">${n.alt[1]}</button></div></div></div>`).join('')}</div>
     ${more > 0 ? `<button class="btn ghost sm full" style="margin-top:8px" onclick="nudgeAll=!nudgeAll;render()" aria-expanded="${nudgeAll}">${nudgeAll ? t('nudge.less') : t('nudge.more',{n:more})}</button>` : ''}`
@@ -337,12 +360,6 @@ function upRow(i){
   const pill = i.kind === 'rem' ? `<span class="pill ${i.date < todayISO() ? 'bad' : ''}">${when}</span>` : i.kind === 'book' ? statusPill(i.status) : orderPill(i.status);
   return `<div class="li click" role="button" tabindex="0" onclick="go('${i.kind === 'order' ? 'orders' : 'schedule'}')"><div class="ic">${i.icon}</div><div class="grow"><div class="t">${esc(i.title)}</div>
     <div class="muted sm">${esc(i.sub)}${i.kind === 'book' ? ' · ' + when : ''}</div></div>${pill}</div>`;
-}
-function upcomingBlock(){
-  const items = upcomingItems(), top = items.slice(0, 3), more = items.length - top.length;
-  return `<section class="block"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">${t('today.upcomingTitle')}</h2><button class="btn sm" onclick="editReminder()">${t('today.addReminder')}</button></div>
-    <div class="card"><div class="list">${top.map(upRow).join('') || `<p class="muted sm" style="margin:0">${t('today.upcomingEmpty')}</p>`}</div>
-    <button class="btn ghost sm full" style="margin-top:8px" onclick="go('schedule')">${t('today.allBookings')}${more ? ` · ${t('nudge.more',{n:more})}` : ''} ›</button></div></section>`;
 }
 function ordersMini(){
   if(!M.me) return '';
@@ -1000,9 +1017,9 @@ function logAgain(id){
   const gap = h.nextDue && h.date ? diffDays(h.date, h.nextDue) : 0;
   editHealth(null, {petId:h.petId, kind:h.kind, title:h.title, date:todayISO(), nextDue: gap>0 ? addDays(todayISO(), gap) : '', notes:''});
 }
-function editReminder(id){
+function editReminder(id, pid){
   const r = id ? S.reminders.find(x => x.id===id) : null;
-  openForm({ title: t(r ? 'form.remEdit' : 'form.remNew'), data: r || {date:todayISO(), repeat:'none', petId: petSel||''},
+  openForm({ title: t(r ? 'form.remEdit' : 'form.remNew'), data: r || {date:todayISO(), repeat:'none', petId: pid || petSel || ''},
     fields:[{k:'title',l:t('form.what'),req:1,ph:t('form.whatPh')}, {k:'petId',l:t('form.for'),type:'select',opts:petOpts(true)}, [{k:'date',l:t('form.date'),type:'date',req:1},{k:'time',l:t('form.time'),type:'time'}], {k:'repeat',l:t('form.repeat'),type:'select',opts:optsOf(REPEAT,'repeat.')}, {k:'notes',l:t('pet.notes'),ph:t('form.remNotesPh')}],
     onSave: d => { if(r) Object.assign(r,d); else S.reminders.push({id:uid(),done:false,...d}); },
     onDelete: r ? () => { S.reminders = S.reminders.filter(x => x.id!==id); } : null });
