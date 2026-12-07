@@ -489,15 +489,6 @@ function openNewPassword(demoEmail){
     }});
 }
 async function signOut(){ await API.signOut(); M.me = null; mkReset(); toast(t('mk.signedOut')); go('profile'); }
-// Masters and companies are separate accounts: from another account we offer to sign up anew.
-async function proSignup(role){
-  const home = role === 'company' ? 'seller' : 'cabinet';
-  if(M.me?.role === role) return go(home);
-  if(M.me){ if(!confirm(t('mk.proSeparate'))) return; await API.signOut(); M.me = null; mkReset(); render(); }
-  openAuth('signup', null, role);
-}
-const becomeSpecialist = () => proSignup('specialist');
-const becomeCompany = () => proSignup('company');
 function accountCard(){
   if(M.me === undefined) return `<div class="card" style="margin-bottom:16px">${t('mk.loading')}</div>`;
   if(!M.me) return `<div class="card tone-lav" style="margin-bottom:16px"><h2>${t('mk.accountTitle')}</h2><p style="margin:0 0 14px">${t('mk.loginPrompt')}</p>
@@ -587,7 +578,7 @@ function vCabinet(home = false){
   if(M.me === undefined) return back + loadingCard();
   if(!M.me) return back + accountCard();
   if(M.me.role === 'company') return back + `<div class="card cta tone-lav"><div class="grow">${t('mk.companyNotMaster')}</div><button class="btn primary" onclick="go('seller')">${t('co.cabinet')}</button></div>`;
-  if(M.me.role !== 'specialist') return back + `<div class="card cta tone-cream"><div class="grow">${t('mk.becomeCta')}</div><button class="btn primary" onclick="becomeSpecialist()">${t('mk.becomeBtn')}</button></div>`;
+  if(M.me.role !== 'specialist') return back + `<div class="card cta tone-cream"><div class="grow">${t('mk.becomeCta')}</div><button class="btn primary" onclick="openMasterApplication()">${t('mk.becomeBtn')}</button></div>`;
   const me = M.me, s = mkNeed('spec', () => API.getSpecialist(me.id), me.id), inc = mkNeed('inc', () => API.incomingBookings());
   if(!s || !inc) return back + loadingCard();
   if(s.error || s.missing || inc.error) return back + errorCard();

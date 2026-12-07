@@ -545,7 +545,7 @@ function vSeller(home = false){
   const back = home ? '' : backBtn(t('profile.back'), 'profile');
   if(M.me === undefined) return back + loadingCard();
   if(!M.me) return `${back}<h1>${t('co.cabinet')}</h1>${accountCard()}`;
-  if(M.me.role !== 'company') return `${back}<h1>${t('co.cabinet')}</h1><div class="card cta tone-cream"><div class="grow">${t('co.onlyCompanies')}</div><button class="btn primary" onclick="becomeCompany()">${t('sh.sellBtn')}</button></div>`;
+  if(M.me.role !== 'company') return `${back}<h1>${t('co.cabinet')}</h1><div class="card cta tone-cream"><div class="grow">${t('co.onlyCompanies')}</div><button class="btn primary" onclick="go('help')">${t('help.title')}</button></div>`;
   const s = mkNeed('myShop', () => API.myShop());
   if(!s) return back + loadingCard();
   if(s.error) return back + errorCard();

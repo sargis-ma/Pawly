@@ -14,7 +14,7 @@ const I18N = {
     'app.title': 'Pawly — уход за питомцами',
 
     /* navigation */
-    'nav.today': 'Сегодня', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
+    'nav.today': 'Главная', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
 
     /* common */
     'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.delete': 'Удалить', 'common.deleteConfirm': 'Удалить эту запись?',
@@ -307,7 +307,7 @@ const I18N = {
     'mk.pwMismatch': 'Пароли не совпадают', 'mk.pwChanged': 'Пароль изменён ✓', 'mk.changePw': 'Сменить пароль',
     'mk.errSamePw': 'Новый пароль должен отличаться от старого', 'mk.errWeakPw': 'Пароль слишком простой — придумайте длиннее',
     'co.cabinet': 'Кабинет компании', 'co.cabinetSub': 'Записи, заказы, услуги, товары и отзывы',
-    'co.onlyCompanies': 'Кабинет компании доступен только аккаунтам компаний. Создайте отдельный аккаунт компании на другую почту.',
+    'co.onlyCompanies': 'Кабинет компании открывает команда Pawly. Свяжитесь с нами в разделе «Помощь и сотрудничество».',
     'co.services': 'Услуги и запись', 'co.noServicesYet': 'Добавьте услуги, на которые клиенты смогут записаться (приём, груминг, проживание…).',
     'co.noProductsYet': 'Добавьте товары, если продаёте их. Можно только услуги — без товаров.',
     'co.reviews': 'Отзывы клиентов', 'co.noReviews': 'Отзывов пока нет. Оставить отзыв можно после выполненной записи или доставленного заказа.',
@@ -376,7 +376,7 @@ const I18N = {
 
     'app.title': 'Pawly — Pet Care',
 
-    'nav.today': 'Today', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
+    'nav.today': 'Home', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
 
     'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.deleteConfirm': 'Delete this item?',
     'common.saved': 'Saved', 'common.tryAgain': 'Try again', 'common.edit': 'Edit', 'common.optional': 'optional',
@@ -650,7 +650,7 @@ const I18N = {
     'mk.pwMismatch': "Passwords don't match", 'mk.pwChanged': 'Password changed ✓', 'mk.changePw': 'Change password',
     'mk.errSamePw': 'The new password must differ from the old one', 'mk.errWeakPw': 'Password is too weak — make it longer',
     'co.cabinet': 'Company dashboard', 'co.cabinetSub': 'Bookings, orders, services, products and reviews',
-    'co.onlyCompanies': 'The company dashboard is only for company accounts. Create a separate company account with another email.',
+    'co.onlyCompanies': 'Company dashboards are set up by the Pawly team. Contact us in Help & partnership.',
     'co.services': 'Services & booking', 'co.noServicesYet': 'Add services clients can book (check-ups, grooming, boarding…).',
     'co.noProductsYet': 'Add products if you sell them. Services only is fine too.',
     'co.reviews': 'Client reviews', 'co.noReviews': 'No reviews yet. Clients can review after a completed booking or delivered order.',
