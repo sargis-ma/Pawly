@@ -25,6 +25,7 @@ const ICONS = {
   dollar:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M14.5 9.3c-.5-.8-1.4-1.3-2.5-1.3-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5v11"/>',
   scissors:'<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 19 16.5M8.6 15.6 19 7.5"/>',
   list:'<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>', map:'<path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7z"/><path d="M9 4.5V17M15 7v12.5"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   dots:'<circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>',
   key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8.5-8.5M16 7l2.5 2.5M13.5 9.5l2 2"/>',
   heart:'<path d="M12 19.5s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z"/>',
@@ -724,17 +725,44 @@ function editOwnerProfile(){
       if(M.me) API.updateMe({name: d.name, avatar: d.photo || null, districts: d.district ? [d.district] : []}).then(u => { M.me = u; }).catch(() => {});   // keep the account in sync (best effort)
     }});
 }
+function pickDistrict(){   // quick district choice right from the profile header
+  const cur = S.settings.district || '', m = document.getElementById('modal');
+  const b = (d, label) => `<button class="chip ${cur===d?'on':''}" onclick="setDistrict('${esc(d)}')">${esc(label)}</button>`;
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${t('op.district')}">
+    <div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">${t('op.district')}</h2><button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
+    <p class="muted sm" style="margin:0 0 14px">${t('op.districtHint')}</p>
+    <div class="row wrap" style="gap:8px">${DISTRICTS.map(d => b(d, d)).join('')}${cur ? b('', t('op.noDistrictPick')) : ''}</div></div>`;
+  m.classList.add('open');
+}
+function setDistrict(d){
+  S.settings.district = d; save(); closeModal(); render();
+  if(M.me) API.updateMe({districts: d ? [d] : []}).then(u => { M.me = u; }).catch(() => {});
+}
 function vProfile(){
   const name = ownerName(), favN = FAV_KINDS.reduce((a,k) => a + favs()[k].length, 0), addr = mainAddress(), nt = notifySettings();
   const item = (to, ic, title, sub, extra='') => `<div class="li click" onclick="go('${to}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('${to}')"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${extra}<span class="muted">›</span></div>`;
   const badge = n => n ? `<span class="badge">${n}</span>` : '';
   const ntOn = ['vaccines','bookings','meds'].filter(k => nt[k]).map(k => t('nt.' + k)).join(', ');
-  return `<div class="card owner-head"><div class="row" style="gap:14px">${ownerAvatar('xl')}<div class="grow">
-      <h1 style="margin:0">${esc(name || t('op.noName'))}</h1>
-      <div class="muted">📍 ${esc(S.settings.district || t('op.noDistrict'))}</div>
-      ${M.me ? `<div class="muted sm">${esc(M.me.email || '')}</div>` : ''}
-      <button class="btn sm" style="margin-top:10px" onclick="editOwnerProfile()">${icon('pencil',16)} ${t('op.edit')}</button></div>
-    <button class="iconbtn" style="align-self:flex-start" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots')}</button></div></div>
+  const stat = (to, n, label) => `<button class="oh-stat" onclick="go('${to}')"><b>${n}</b><span>${label}</span></button>`;
+  const dist = S.settings.district;
+  return `<div class="card owner-head">
+    <div class="oh-top">
+      <button class="oh-ava" onclick="editOwnerProfile()" aria-label="${t('op.photo')}">${ownerAvatar('xl')}<span class="oh-cam">${icon('camera',15)}</span></button>
+      <div class="grow oh-id">
+        <div class="oh-name">${esc(name || t('op.noName'))}</div>
+        <div class="muted sm oh-mail">${esc(M.me?.email || t('op.notSignedIn'))}</div>
+        <button class="oh-dist ${dist ? '' : 'empty'}" onclick="pickDistrict()">${icon(dist ? 'pin' : 'plus',15)}<span>${esc(dist || t('op.addDistrict'))}</span></button>
+      </div>
+      <div class="oh-acts">
+        <button class="iconbtn sm" onclick="editOwnerProfile()" aria-label="${t('op.edit')}">${icon('pencil',18)}</button>
+        <button class="iconbtn sm" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots',18)}</button>
+      </div>
+    </div>
+    <div class="oh-stats">
+      ${stat('pets', S.pets.length, t('op.statPets'))}
+      ${stat('schedule', upcomingItems().length, t('op.statBookings'))}
+      ${stat('favorites', favN, t('fav.title'))}
+    </div></div>
   ${M.me === null ? `<div class="card tone-lav" style="margin-bottom:16px"><p style="margin:0 0 12px">${t('mk.loginPrompt')}</p><div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>` : ''}
   <div class="card"><div class="list">
     ${item('pets', icon('paw'), t('op.pets'), S.pets.length ? S.pets.map(p => esc(p.name)).join(', ') : t('op.noPets'), badge(0))}
