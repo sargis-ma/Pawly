@@ -780,30 +780,68 @@ function editAddress(id){
 }
 
 /* ---------- notifications (vaccines, bookings, medicines) ---------- */
-// Without a push server, reminders are shown when Pawly is opened (once a day), if the browser allows notifications.
+// Without a push server Pawly can only notify while it is open or in the background:
+// a summary once a day (vaccines, medicines, untimed reminders) and, for anything with a time
+// (bookings, reminders), one alert 1 hour before. Opening the app catches up on what starts within the hour.
+const LEAD_MIN = 60;
 function notifySettings(){ S.settings.notify ||= {vaccines:true, bookings:true, meds:true}; return S.settings.notify; }
 function setNotify(k, on){ notifySettings()[k] = on; save(); toast(t('common.saved')); }
+function atLocal(date, time){ const [y,m,d] = date.split('-').map(Number), [h,mi] = (time || '00:00').split(':').map(Number); return new Date(y, m-1, d, h, mi).getTime(); }
+// accepted bookings with a time; remembered so the alert works before the list is loaded again
+function upcomingBookings(){
+  if(Array.isArray(M.my)){
+    const list = M.my.filter(b => b.status === 'accepted' && b.date && b.time).map(b => ({id:b.id, date:b.date, time:String(b.time).slice(0,5), name:b.service_name}));
+    if(JSON.stringify(list) !== JSON.stringify(S.settings.bookCache || [])){ S.settings.bookCache = list; save(); }
+  }
+  return M.me ? (S.settings.bookCache || []) : [];
+}
+// everything that happens at a known time: [{key, at, title}]
+function timedItems(){
+  if(!notifySettings().bookings) return [];
+  return [
+    ...S.reminders.filter(r => !r.done && r.date && r.time).map(r => ({key:`r|${r.id}|${r.date}|${r.time}`, at:atLocal(r.date, r.time), title:`📅 ${r.title}`})),
+    ...upcomingBookings().map(b => ({key:`b|${b.id}|${b.date}|${b.time}`, at:atLocal(b.date, b.time), title:`🐾 ${b.name}`}))
+  ];
+}
 function notifyLines(){
-  const nt = notifySettings(), td = todayISO(), out = [];
+  const nt = notifySettings(), td = todayISO(), now = Date.now(), out = [];
   if(nt.vaccines) S.health.filter(h => (h.kind === 'vaccine' || h.kind === 'medication') && h.nextDue && !superseded(h) && pet(h.petId) && diffDays(td, h.nextDue) <= 3)
     .forEach(h => out.push(`${HEALTH[h.kind]} ${petName(h.petId)}: ${h.title} — ${rel(h.nextDue).toLowerCase()}`));
   if(nt.bookings){
-    S.reminders.filter(r => !r.done && r.date <= addDays(td, 1)).forEach(r => out.push(`📅 ${r.title} — ${rel(r.date).toLowerCase()}${r.time ? ', ' + fmtTime(r.time) : ''}`));
-    (Array.isArray(M.my) ? M.my : []).filter(b => b.status === 'accepted' && b.date >= td && b.date <= addDays(td, 1)).forEach(b => out.push(`🐾 ${b.service_name} — ${rel(b.date).toLowerCase()}, ${fmtTime(b.time)}`));
+    // a booking or reminder whose time has already passed is not worth a notification
+    S.reminders.filter(r => !r.done && r.date <= addDays(td, 1) && !(r.time && atLocal(r.date, r.time) < now)).forEach(r => out.push(`📅 ${r.title} — ${rel(r.date).toLowerCase()}${r.time ? ', ' + fmtTime(r.time) : ''}`));
+    upcomingBookings().filter(b => b.date <= addDays(td, 1) && atLocal(b.date, b.time) >= now).forEach(b => out.push(`🐾 ${b.name} — ${rel(b.date).toLowerCase()}, ${fmtTime(b.time)}`));
   }
   if(nt.meds) S.tasks.filter(x => x.type === 'meds' && !S.done[td + '|' + x.id]).forEach(x => out.push(`💊 ${petName(x.petId)}: ${x.title}${x.time ? ' — ' + fmtTime(x.time) : ''}`));
   return out;
 }
-async function showNotification(lines){
-  if(!lines.length || !('Notification' in window) || Notification.permission !== 'granted') return false;
-  const body = lines.slice(0, 5).join('\n') + (lines.length > 5 ? `\n${t('nudge.more', {n: lines.length - 5})}` : '');
-  try { const reg = await navigator.serviceWorker?.getRegistration(); if(reg) await reg.showNotification('Pawly', {body, icon:'icons/icon-192.png', tag:'pawly-daily'}); else new Notification('Pawly', {body, icon:'icons/icon-192.png'}); return true; }
+async function notify(title, body, tag){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return false;
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if(reg) await reg.showNotification(title, {body, icon:'icons/icon-192.png', tag}); else new Notification(title, {body, icon:'icons/icon-192.png', tag}); return true; }
   catch(e){ return false; }
+}
+function showNotification(lines){
+  if(!lines.length) return Promise.resolve(false);
+  return notify('Pawly', lines.slice(0, 5).join('\n') + (lines.length > 5 ? `\n${t('nudge.more', {n: lines.length - 5})}` : ''), 'pawly-daily');
 }
 function maybeNotify(){
   if(S.settings.notifyLast === todayISO()) return;
   showNotification(notifyLines()).then(ok => { if(ok){ S.settings.notifyLast = todayISO(); save(); } });
 }
+// "in 1 hour" alerts: checked every minute, when Pawly comes back to the screen, and by a timer set for the next one
+let soonTimer = 0;
+async function checkSoon(){
+  clearTimeout(soonTimer);
+  const now = Date.now(), sent = S.settings.notified ||= {}, items = timedItems();
+  for(const k in sent) if(now - sent[k] > 3 * 864e5) delete sent[k];   // forget alerts older than 3 days
+  for(const i of items.filter(i => !sent[i.key] && i.at > now && i.at - now <= LEAD_MIN * 60000)){
+    const min = Math.max(1, Math.round((i.at - now) / 60000)), hm = new Date(i.at).toTimeString().slice(0,5);
+    if(await notify(i.title, t('nt.soon', {n:min, time:fmtTime(hm)}), 'pawly-' + i.key)){ sent[i.key] = now; save(); }
+  }
+  const next = items.map(i => i.at - LEAD_MIN * 60000).filter(x => x > now).sort((a,b) => a - b)[0];
+  if(next && next - now < 864e5) soonTimer = setTimeout(checkSoon, next - now + 500);
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ checkSoon(); maybeNotify(); } });
 function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => render()); }
 function vNotify(){
   const nt = notifySettings(), supported = 'Notification' in window, perm = supported ? Notification.permission : 'unsupported';
@@ -1042,9 +1080,10 @@ function editExpense(id, preset={}){
 
 /* ---------- boot ---------- */
 load(); applyTheme(); render(); loadPlaces(); mkInit();
-setTimeout(maybeNotify, 4000);   // daily reminders when Pawly opens
+setTimeout(() => { maybeNotify(); checkSoon(); }, 4000);   // daily summary + "in 1 hour" alerts when Pawly opens
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
+  checkSoon();
   if(document.getElementById('modal').classList.contains('open')) return;
   if(view==='services' && !placeSel){ renderPlaceList(); renderMasterList(); }   // refresh open/closed badges without rebuilding the map or losing search focus
   else render();
