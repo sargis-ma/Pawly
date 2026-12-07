@@ -77,7 +77,7 @@ let S, view = 'today', petSel = null, petTab = 'overview', hf = {kind:'all'}, ex
 function load(){
   try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); backfillClosed(); return; } } catch(e){}
   // first launch: an empty app (sample pets only on request: Profile → Data → «Демо-данные»)
-  setLang(DEFAULT_LANG); S = {settings:{unit:'kg',currency:'֏',lang:LANG}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save();
+  setLang((navigator.languages || [navigator.language || '']).some(l => /^hy\b/i.test(l)) ? 'hy' : DEFAULT_LANG); S = {settings:{unit:'kg',currency:'֏',lang:LANG}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save();
 }
 // First run after the rings update: rebuild past "all rings closed" days from the existing checkmarks.
 function backfillClosed(){
