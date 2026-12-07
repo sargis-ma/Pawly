@@ -81,8 +81,8 @@ const main = page => page.evaluate(() => document.getElementById('main').innerTe
   /* 4. Data survives a reload; export exists */
   await page.reload(); await page.waitForTimeout(600);
   check('Данные сохраняются после перезагрузки', 'critical', await page.evaluate(() => S.pets.length === 1 && S.tasks.length === 1));
-  check('Данные питомцев синхронизируются с аккаунтом (не только в браузере)', 'critical', false,
-    'питомцы, вакцины, вес, расходы лежат только в localStorage: новый телефон / очистка Safari = всё потеряно');
+  check('Данные питомцев синхронизируются с аккаунтом (подробно: tests/e2e/sync.js)', 'critical',
+    await page.evaluate(() => typeof syncPull === 'function' && typeof syncDirty === 'function'));
 
   /* 5. Storage limit with photos */
   const fill = await page.evaluate(() => {

@@ -188,12 +188,43 @@ ok, r = try_sql(None, "select public.push_unsubscribe('https://push.example/a', 
 left_ = q("select count(*) from push_subscriptions where endpoint='https://push.example/a'")[0][0]
 test('Аноним не может отписать чужой телефон', 'low', left_ == 1, 'удалено' if left_ == 0 else '')
 
+# 9b. cloud copy of pet data (cloud_data.sql)
+carl = signup('carl@test.am', {'name': 'Carl'})
+ok, r = try_sql(owner_a, "insert into public.user_data(user_id, data) values (%s, '{\"pets\":[{\"name\":\"Рекс\"}]}') returning rev", (owner_a,))
+test('Хозяин сохраняет копию своих данных', 'critical', ok and r[0][0] == 1, str(r))
+ok, r = try_sql(carl, "select data from public.user_data where user_id=%s", (owner_a,))
+test('Чужой НЕ видит данные о питомцах', 'critical', ok and len(r) == 0, str(r))
+ok, r = try_sql(None, "select data from public.user_data")
+test('Аноним НЕ видит данные о питомцах', 'critical', not ok or len(r) == 0, str(r))
+ok, r = try_sql(carl, "update public.user_data set data='{}', rev=rev+1 where user_id=%s", (owner_a,))
+test('Чужой НЕ может перезаписать данные о питомцах', 'critical', not ok or r == 0, f'обновлено: {r}')
+ok, r = try_sql(carl, "insert into public.user_data(user_id, data) values (%s, '{}')", (owner_a,))
+test('Чужой НЕ может создать данные от чужого имени', 'critical', not ok)
+ok, r = try_sql(owner_a, "update public.user_data set data='{}', rev=1 where user_id=%s", (owner_a,))
+test('Старая версия не затирает новую (номер версии)', 'high', not ok)
+ok, r = try_sql(owner_a, "update public.user_data set data='{\"pets\":[]}', rev=2 where user_id=%s returning rev", (owner_a,))
+test('Новая версия сохраняется', 'high', ok and r and r[0][0] == 2, str(r))
+ok, r = try_sql(owner_a, "insert into public.pet_photos(user_id, pet_id, photo) values (%s, 'rex', 'data:image/jpeg;base64,AAA')", (owner_a,))
+test('Фото питомца сохраняется', 'high', ok, '' if ok else r)
+ok, r = try_sql(carl, "select photo from public.pet_photos where user_id=%s", (owner_a,))
+test('Чужой НЕ видит фото питомцев', 'critical', ok and len(r) == 0, str(r))
+ok, r = try_sql(owner_a, "insert into public.pet_photos(user_id, pet_id, photo) values (%s, 'x', '<script>')", (owner_a,))
+test('В «фото» можно положить только картинку', 'medium', not ok)
+cnt = 0
+for i in range(45):
+    ok, r = try_sql(carl, "insert into public.pet_photos(user_id, pet_id, photo) values (%s, %s, 'data:image/jpeg;base64,A')", (carl, f'p{i}'))
+    cnt += ok
+test('Не больше 40 фото на аккаунт', 'medium', cnt == 40, f'сохранено {cnt}')
+
 # 10. account deletion
 bk2 = q("insert into bookings(client_id,specialist_id,service_id,service_name,date,time,status) values (%s,%s,%s,'Осмотр',%s,'10:00','completed') returning id", (owner_b, clinic, svc, yesterday))[0][0]
+q("insert into user_data(user_id, data) values (%s, '{}')", (owner_b,))
 ok, r = try_sql(owner_b, "select public.delete_my_account()")
 test('Пользователь может удалить свой аккаунт', 'high', ok, '' if ok else r)
 left_ = q("select count(*) from bookings where id=%s", (bk2,))[0][0]
+gone = q("select count(*) from user_data where user_id=%s", (owner_b,))[0][0]
 test('После удаления клиента у клиники остаётся история визитов', 'low', left_ == 1, 'визит пропал у клиники' if left_ == 0 else '')
+test('Удаление аккаунта стирает копию данных о питомцах', 'high', gone == 0, f'осталось {gone}')
 ok, r = try_sql(None, "select public.delete_my_account()")
 test('Аноним не может вызвать удаление аккаунта', 'critical', not ok)
 
