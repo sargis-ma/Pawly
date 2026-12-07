@@ -230,6 +230,37 @@ const SupaAPI = {
     if(error) throw new Error(/rate|seconds/i.test(error.message) ? 'rate' : error.message);
   },
   async signOut(){ await this.init(); await this.sb.auth.signOut(); },
+  // cloud copy of the pet data (supabase/cloud_data.sql); see sync.js
+  async loadData(){
+    const id = await this.uid(); if(!id) return null;
+    return this.ok(await this.sb.from('user_data').select('data,rev,updated_at').eq('user_id', id).maybeSingle());
+  },
+  async saveData(data, base){
+    const id = await this.uid(); if(!id) throw new Error('auth');
+    if(!base){
+      const {data:r, error} = await this.sb.from('user_data').insert({user_id:id, data}).select('rev,updated_at').single();
+      if(!error) return r;
+      if(error.code !== '23505') throw error;
+      return {conflict:true, remote: await this.loadData()};
+    }
+    const {data:r, error} = await this.sb.from('user_data').update({data, rev: base + 1}).eq('user_id', id).eq('rev', base).select('rev,updated_at');
+    if(error && !/stale revision/.test(error.message)) throw error;
+    return r?.length ? r[0] : {conflict:true, remote: await this.loadData()};
+  },
+  async loadPhotos(){
+    const id = await this.uid(); if(!id) return [];
+    return this.ok(await this.sb.from('pet_photos').select('pet_id,photo').eq('user_id', id));
+  },
+  async savePhoto(key, photo){
+    const id = await this.uid(); if(!id) throw new Error('auth');
+    this.ok(await this.sb.from('pet_photos').upsert({user_id:id, pet_id:key, photo}));
+  },
+  async deletePhotosExcept(keys){
+    const id = await this.uid(); if(!id) return;
+    let q = this.sb.from('pet_photos').delete().eq('user_id', id);
+    if(keys.length) q = q.not('pet_id', 'in', `(${keys.map(k => `"${String(k).replace(/"/g, '')}"`).join(',')})`);
+    this.ok(await q);
+  },
   async updateMe(f){
     const id = await this.uid(); if(!id) throw new Error('auth');
     const cols = ['name','about','avatar','districts','is_listed'], upd = Object.fromEntries(Object.entries(f).filter(([k]) => cols.includes(k)));
@@ -318,6 +349,7 @@ async function mkInit(){
   const h = new URLSearchParams(location.hash.slice(1)), linkError = h.get('error_code') || h.get('error'), fromLink = h.has('access_token'), recovery = h.get('type') === 'recovery';
   try { M.me = await API.session() || null; } catch(e){ console.error(e); M.me = null; }
   pushSetup();
+  syncPull();
   if(linkError || fromLink) history.replaceState(null, '', location.pathname + location.search);   // tidy the address bar
   render();
   if(recovery && M.me) setTimeout(() => openNewPassword(), 300);
@@ -453,7 +485,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
       try {
         const r = up ? await API.signUp(d) : await API.signIn(d);
         if(r?.confirm){ toast(t('mk.checkEmail')); return true; }
-        M.me = r; mkReset(); pushSetup();
+        M.me = r; mkReset(); pushSetup(); syncPull();
         if(!S.settings.ownerName && r.name && r.role !== 'company'){ S.settings.ownerName = r.name.split(' ')[0]; save(); }
         toast(t(up ? 'mk.welcome' : 'mk.signedIn', {name: displayName(r)}));
         const cb = mkAfterAuth; mkAfterAuth = null;

@@ -86,7 +86,7 @@ function backfillClosed(){
   dates.forEach(d => S.pets.forEach(p => { if(allClosed(p.id, d)) S.closed[d+'|'+p.id] = true; }));
   save();
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); if(pushSub) pushSyncSoon(); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); if(pushSub) pushSyncSoon(); if(typeof syncDirty === 'function') syncDirty(); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
 /* ---------- light / dark theme: 'system' follows the device, 'light'/'dark' are forced ---------- */
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => S.settings.theme === 'dark' || (S.settings.theme !== 'light' && darkMQ.matches);
@@ -745,7 +745,7 @@ function vProfile(){
     ${item('expenses', icon('dollar'), t('profile.expenses'), t('profile.expensesSub'))}
     ${item('data', icon('sliders'), t('profile.settings'), t('profile.settingsSub'))}
   </div></div>
-  <p class="muted sm" style="text-align:center;margin-top:24px">${t('profile.footer')}</p>`;
+  <p class="muted sm" style="text-align:center;margin-top:24px">${t(LIVE && M.me ? 'profile.footerCloud' : 'profile.footer')}</p>`;
 }
 
 /* ---------- favourites (♥ on masters, places, companies and products) ---------- */

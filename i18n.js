@@ -113,7 +113,7 @@ const I18N = {
 
     /* profile */
     'profile.title': 'Профиль', 'profile.back': '← Профиль', 'profile.expenses': 'Расходы', 'profile.expensesSub': 'Сколько стоят питомцы: по месяцам, категориям и питомцам',
-    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · все данные хранятся на этом устройстве',
+    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · ☁️ данные сохраняются в вашем аккаунте', 'sync.choose': 'В аккаунте уже есть питомцы: {names}.\n\nОК — загрузить данные из аккаунта.\nОтмена — оставить данные этого телефона (они заменят данные в аккаунте).',
 
     /* expenses */
     'exp.title': 'Расходы', 'exp.sub': 'Сколько на самом деле стоят питомцы', 'exp.add': '+ Добавить расход',
@@ -218,7 +218,7 @@ const I18N = {
     'mk.checkEmail': 'Мы отправили письмо — подтвердите почту и войдите', 'mk.welcome': 'Добро пожаловать, {name}!', 'mk.signedIn': 'Вы вошли как {name}', 'mk.signedOut': 'Вы вышли из аккаунта',
     'mk.errExists': 'Аккаунт с такой почтой уже есть — войдите', 'mk.errLogin': 'Неверная почта или пароль', 'mk.errAuth': 'Сначала войдите в аккаунт',
     'mk.errState': 'Это действие сейчас недоступно', 'mk.errTooMany': 'У вас уже много заявок без ответа. Дождитесь ответа или отмените лишние', 'mk.errUnavailable': 'Этот мастер или клиника сейчас не принимает записи', 'mk.errTooFar': 'Записаться можно не дальше чем на 90 дней вперёд', 'mk.errDup': 'Вы уже оставили отзыв', 'mk.errSelf': 'Нельзя записаться к самому себе',
-    'mk.accountTitle': 'Аккаунт', 'mk.loginPrompt': 'Войдите, чтобы записываться к мастерам, заказывать товары и оставлять отзывы.',
+    'mk.accountTitle': 'Аккаунт', 'mk.loginPrompt': 'Войдите, чтобы данные питомцев сохранялись в аккаунте, а также чтобы записываться к мастерам, заказывать товары и оставлять отзывы.',
     'mk.signup': 'Зарегистрироваться', 'mk.signin': 'Войти', 'mk.signout': 'Выйти', 'mk.roleOwnerShort': 'Владелец питомца', 'mk.roleSpecShort': 'Мастер',
     'mk.cabinet': 'Кабинет мастера', 'mk.becomeConfirm': 'Создать анкету мастера? Вы сможете добавить услуги и получать заявки.',
     'mk.cabSub': 'Заявки, услуги и отзывы', 'mk.listed': 'Показывать меня в каталоге', 'mk.listedHint': 'Сейчас анкета скрыта от клиентов',
@@ -360,7 +360,7 @@ const I18N = {
     'help.q1': 'Как записаться к мастеру?', 'help.a1': 'Откройте «Услуги», выберите мастера, нажмите «Записаться» и укажите дату и время. Мастер подтвердит запись — статус виден в «Мои записи и заказы».',
     'help.q2': 'Как проверяются мастера?', 'help.a2': 'Мастером можно стать только по заявке. Мы связываемся с каждым кандидатом и проверяем его, прежде чем он появится в каталоге.',
     'help.q3': 'Как стать мастером?', 'help.a3': 'Профиль → «⋯» → «Стать мастером». Заполните анкету — мы позвоним вам после проверки.',
-    'help.q4': 'Где хранятся данные о питомцах?', 'help.a4': 'Питомцы, задачи, здоровье и расходы хранятся на вашем устройстве. Сделайте резервную копию в «Настройки».',
+    'help.q4': 'Где хранятся данные о питомцах?', 'help.a4': 'На телефоне, а если вы вошли в аккаунт — ещё и в аккаунте. Тогда на новом телефоне достаточно войти, и всё вернётся. Без входа данные есть только на этом устройстве: сделайте копию в «Настройки» → «Экспорт».',
     'help.q5': 'Как удалить аккаунт?', 'help.a5': 'Профиль → «⋯» → «Удалить аккаунт». Записи, заказы и отзывы будут удалены. Данные о питомцах останутся на устройстве.',
     'help.partnerTitle': 'Вы клиника, салон или магазин?', 'help.partnerText': 'Свяжитесь с нами — мы добавим вас в Pawly.', 'help.noPhone': 'Контакты скоро появятся.',
     'ap.become': 'Стать мастером', 'ap.formTitle': 'Анкета мастера', 'ap.intro': 'Расскажите о себе. Мы проверим анкету и свяжемся с вами по телефону.',
@@ -469,7 +469,7 @@ const I18N = {
     'place.updated': 'Prices updated {date} · may change, check with the place.',
 
     'profile.title': 'Profile', 'profile.back': '← Profile', 'profile.expenses': 'Expenses', 'profile.expensesSub': 'What your pets cost: by month, category and pet',
-    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · all data is stored on this device',
+    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · ☁️ your data is saved to your account', 'sync.choose': 'Your account already has pets: {names}.\n\nOK: load the data from your account.\nCancel: keep this phone\'s data (it will replace the account copy).',
 
     'exp.title': 'Expenses', 'exp.sub': 'Know what your pets really cost', 'exp.add': '+ Add expense',
     'exp.total': 'Total this month', 'exp.purchases': 'Purchases', 'exp.vsPrev': 'vs. previous month',
@@ -566,7 +566,7 @@ const I18N = {
     'mk.checkEmail': 'We sent you an email — confirm it, then sign in', 'mk.welcome': 'Welcome, {name}!', 'mk.signedIn': 'Signed in as {name}', 'mk.signedOut': 'Signed out',
     'mk.errExists': 'An account with this email already exists — sign in', 'mk.errLogin': 'Wrong email or password', 'mk.errAuth': 'Please sign in first',
     'mk.errState': 'This action is not available right now', 'mk.errTooMany': 'You already have many requests waiting for an answer. Wait or cancel some', 'mk.errUnavailable': 'This master or clinic is not taking bookings right now', 'mk.errTooFar': 'You can book at most 90 days ahead', 'mk.errDup': 'You already left a review', 'mk.errSelf': "You can't book yourself",
-    'mk.accountTitle': 'Account', 'mk.loginPrompt': 'Sign in to book masters, order products and leave reviews.',
+    'mk.accountTitle': 'Account', 'mk.loginPrompt': 'Sign in to keep your pet data in your account, book masters, order products and leave reviews.',
     'mk.signup': 'Create account', 'mk.signin': 'Sign in', 'mk.signout': 'Sign out', 'mk.roleOwnerShort': 'Pet owner', 'mk.roleSpecShort': 'Master',
     'mk.cabinet': 'Master dashboard', 'mk.becomeConfirm': 'Create a master profile? You can add services and receive requests.',
     'mk.cabSub': 'Requests, services and reviews', 'mk.listed': 'Show me in the catalog', 'mk.listedHint': 'Your profile is hidden from clients now',
@@ -706,7 +706,7 @@ const I18N = {
     'help.q1': 'How do I book a master?', 'help.a1': 'Open Services, pick a master, tap Book and choose a date and time. The master confirms it — see the status in My bookings & orders.',
     'help.q2': 'How are masters checked?', 'help.a2': 'You can only become a master by applying. We contact and check every candidate before they appear in the catalog.',
     'help.q3': 'How do I become a master?', 'help.a3': 'Profile → “⋯” → Become a master. Fill in the form and we will call you after reviewing it.',
-    'help.q4': 'Where is my pet data stored?', 'help.a4': 'Pets, tasks, health and expenses are stored on your device. Make a backup in Settings.',
+    'help.q4': 'Where is my pet data stored?', 'help.a4': 'On your phone, and, if you are signed in, in your account too. On a new phone just sign in and everything comes back. Without an account the data is only on this device: make a copy in Settings → Export backup.',
     'help.q5': 'How do I delete my account?', 'help.a5': 'Profile → “⋯” → Delete account. Bookings, orders and reviews are deleted. Pet data stays on the device.',
     'help.partnerTitle': 'Are you a clinic, salon or shop?', 'help.partnerText': 'Contact us and we will add you to Pawly.', 'help.noPhone': 'Contacts coming soon.',
     'ap.become': 'Become a master', 'ap.formTitle': 'Master application', 'ap.intro': 'Tell us about yourself. We will review it and call you.',
