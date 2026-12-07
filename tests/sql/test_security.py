@@ -170,9 +170,11 @@ ok, r = try_sql(owner_a, "select public.add_review(%s,5,'')", (bk,))
 test('Нельзя оставить отзыв до визита', 'high', not ok)
 q("update bookings set date=%s where id=%s", (today, bk))
 ok, r = try_sql(owner_a, "select public.set_booking_status(%s,'completed')", (bk,))
-test('Хозяин сам отмечает визит «состоялся» (клиника не подтверждает)', 'low', not ok,
+test('Хозяин не закрывает визит сам раньше чем через сутки', 'low', not ok,
      'хозяин может сам закрыть визит и сразу поставить отзыв' if ok else '')
-q("update bookings set status='completed' where id=%s", (bk,))
+q("update bookings set date=current_date - 2 where id=%s", (bk,))
+ok, r = try_sql(owner_a, "select public.set_booking_status(%s,'completed')", (bk,))
+test('Через сутки хозяин может закрыть визит сам (клиника забыла)', 'medium', ok, '' if ok else r)
 ok, r = try_sql(owner_a, "select public.add_review(%s,1,'плохо')", (bk,))
 test('Отзыв после визита работает', 'high', ok, '' if ok else r)
 ok, r = try_sql(owner_a, "select public.add_review(%s,5,'ещё')", (bk,))
@@ -250,7 +252,8 @@ test('Занятое время видно без личных данных', 'm
 q("update work_hours set capacity=2 where provider_id=%s", (clinic3,))
 ok, r = try_sql(owner_a, "select public.create_booking(%s,'Мурка','cat',%s,'10:00','')", (svc3, monday))
 test('Если мест 2, второй клиент на то же время проходит', 'medium', ok, '' if ok else r)
-ok, r = try_sql(carl, "select public.create_booking(%s,'Рекс','dog',%s,'00:01','')", (svc, today))
+yerevan_today = q("select (now() at time zone 'Asia/Yerevan')::date")[0][0]
+ok, r = try_sql(carl, "select public.create_booking(%s,'Рекс','dog',%s,'00:01','')", (svc, yerevan_today))
 test('Нельзя записаться на уже прошедшее время сегодня', 'medium', not ok and 'time passed' in str(r), str(r))
 
 # 10. account deletion
