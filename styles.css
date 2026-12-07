@@ -441,3 +441,11 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .news-i .t{font-weight:700}
 .news-ic{width:36px;height:36px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:18px;flex:none}
 .news-x{border:0;background:none;color:inherit;opacity:.6;font-size:16px;padding:4px 6px;cursor:pointer;flex:none}
+
+/* install on the home screen */
+.install{position:relative;margin:0 0 16px}
+.install h2{margin:0 0 6px;padding-right:36px}
+.install ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.94em}
+.install .nowrap{white-space:nowrap}
+.install-x{position:absolute;top:10px;right:10px}
+.install .nowrap .icon{display:inline-block;margin:0 2px}
