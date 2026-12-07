@@ -216,6 +216,37 @@ for i in range(45):
     cnt += ok
 test('Не больше 40 фото на аккаунт', 'medium', cnt == 40, f'сохранено {cnt}')
 
+# 9c. work hours and busy slots (work_hours.sql)
+clinic3 = signup('clinic3@test.am', {'name': 'Vet3'})
+q("select public.admin_make_partner('clinic3@test.am', 'Клиника 3', array['vet'])")
+svc3 = q("insert into services(specialist_id, category, name) values (%s,'vet','Приём') returning id", (clinic3,))[0][0]
+ok, r = try_sql(clinic3, "insert into public.work_hours(provider_id, days, open_from, open_to, slot_minutes, capacity) values (%s, '{1,2,3,4,5}', '09:00', '18:00', 30, 1)", (clinic3,))
+test('Клиника задаёт свои часы работы', 'high', ok, '' if ok else r)
+ok, r = try_sql(clinic2, "update public.work_hours set open_to='10:00' where provider_id=%s", (clinic3,))
+test('Чужая клиника не меняет чужие часы', 'high', not ok or r == 0, f'обновлено: {r}')
+ok, r = try_sql(carl, "insert into public.work_hours(provider_id) values (%s)", (carl,))
+test('Обычный хозяин не может завести часы работы', 'medium', not ok)
+ok, r = try_sql(None, "select open_from, open_to from public.work_hours where provider_id=%s", (clinic3,))
+test('Часы работы видны всем', 'medium', ok and len(r) == 1, str(r))
+d0 = today + datetime.timedelta(days=7)
+monday = d0 + datetime.timedelta(days=(7 - d0.weekday()) % 7)
+sunday = monday + datetime.timedelta(days=6)
+ok, r = try_sql(carl, "select public.create_booking(%s,'Рекс','dog',%s,'10:00','')", (svc3, sunday))
+test('Нельзя записаться в выходной клиники', 'high', not ok and 'closed day' in str(r), str(r))
+ok, r = try_sql(carl, "select public.create_booking(%s,'Рекс','dog',%s,'20:00','')", (svc3, monday))
+test('Нельзя записаться вне часов работы', 'high', not ok and 'closed time' in str(r), str(r))
+ok, r = try_sql(carl, "select public.create_booking(%s,'Рекс','dog',%s,'10:00','')", (svc3, monday))
+test('Запись в часы работы проходит', 'critical', ok, '' if ok else r)
+ok, r = try_sql(owner_a, "select public.create_booking(%s,'Мурка','cat',%s,'10:00','')", (svc3, monday))
+test('Занятое время второй раз не занять (1 место)', 'high', not ok and 'slot taken' in str(r), str(r))
+ok, r = try_sql(None, "select slot, n from public.busy_slots(%s, %s)", (clinic3, monday))
+test('Занятое время видно без личных данных', 'medium', ok and r == [('10:00', 1)], str(r))
+q("update work_hours set capacity=2 where provider_id=%s", (clinic3,))
+ok, r = try_sql(owner_a, "select public.create_booking(%s,'Мурка','cat',%s,'10:00','')", (svc3, monday))
+test('Если мест 2, второй клиент на то же время проходит', 'medium', ok, '' if ok else r)
+ok, r = try_sql(carl, "select public.create_booking(%s,'Рекс','dog',%s,'00:01','')", (svc, today))
+test('Нельзя записаться на уже прошедшее время сегодня', 'medium', not ok and 'time passed' in str(r), str(r))
+
 # 10. account deletion
 bk2 = q("insert into bookings(client_id,specialist_id,service_id,service_name,date,time,status) values (%s,%s,%s,'Осмотр',%s,'10:00','completed') returning id", (owner_b, clinic, svc, yesterday))[0][0]
 q("insert into user_data(user_id, data) values (%s, '{}')", (owner_b,))
