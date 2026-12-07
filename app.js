@@ -193,9 +193,8 @@ const backBtn = (label, to) => `<button class="backlink" onclick="go('${to}')"><
 const seg = (items, cur, fn) => `<div class="seg" role="tablist">${items.map(([k,l]) => `<button role="tab" aria-selected="${cur===k}" class="${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
 
 /* ---------- views: today ---------- */
-// Daily rings: every routine task belongs to one ring by its type.
+// Daily rings were removed from Home (Dec 2026). These helpers stay only so old checkmark data (S.done / S.closed) keeps loading; nothing is deleted.
 const RINGS = {food:['feed'], walk:['walk'], care:['meds','groom','play','other']};
-const RING_R = {food:62, walk:45, care:28};
 let todayIdx = 0;
 const ringOf = type => Object.keys(RINGS).find(r => RINGS[r].includes(type)) || 'care';
 function dayRings(pid, date = todayISO()){
@@ -203,9 +202,6 @@ function dayRings(pid, date = todayISO()){
   return Object.fromEntries(Object.keys(RINGS).map(r => { const xs = ts.filter(x => ringOf(x.type)===r); return [r, {n:xs.length, d:xs.filter(x => S.done[date+'|'+x.id]).length}]; }));
 }
 const allClosed = (pid, date = todayISO()) => { const R = Object.values(dayRings(pid, date)); return R.some(r => r.n) && R.every(r => r.d >= r.n); };
-function syncClosed(pid, date = todayISO()){ const k = date+'|'+pid; if(allClosed(pid, date)) S.closed[k] = true; else delete S.closed[k]; }
-// Streak = consecutive days with all rings closed. Today counts once closed; until then yesterday's streak is still alive.
-function streak(pid){ const td = todayISO(); let n = 0, d = S.closed[td+'|'+pid] ? td : addDays(td,-1); while(S.closed[d+'|'+pid]){ n++; d = addDays(d,-1); } return {n, today: !!S.closed[td+'|'+pid]}; }
 
 function exactAge(b){
   const s = new Date(b+'T00:00'), n = new Date(); n.setHours(0,0,0,0); if(s > n) return '';
@@ -221,7 +217,6 @@ const petAvatar = (p, cls='') => photoSrc(p) ? `<div class="avatar ${cls} photo"
 
 function vToday(){
   if(!S.pets.length) return `<h1>${t('today.welcome')}</h1><p class="sub">${t('today.welcomeSub')}</p><div class="card empty"><div class="e">🐶🐱</div><p>${t('today.welcomeCta')}</p><button class="btn primary" onclick="editPet()">${t('today.addPet')}</button></div>`;
-  S.pets.forEach(p => syncClosed(p.id));
   todayIdx = Math.min(todayIdx, S.pets.length-1);
   const h = new Date().getHours(), greet = t(h<12 ? 'today.morning' : h<18 ? 'today.afternoon' : 'today.evening'), name = S.settings.ownerName;
   const multi = S.pets.length > 1;
@@ -235,7 +230,7 @@ function vToday(){
     ${multi ? `<button class="carnav prev" onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">${icon('chevL')}</button><button class="carnav next" onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">${icon('chevR')}</button>` : ''}
   </div>
   ${multi ? `<div class="dots" id="carDots">${S.pets.map((p,i) => `<button class="${i===todayIdx?'on':''}" onclick="showPet(${i})" aria-label="${esc(t('today.showPet',{name:p.name}))}"></button>`).join('')}</div>` : ''}
-  <div class="card daycard" id="dayCard">${dayCard(S.pets[todayIdx])}</div>
+  <div class="daycard" id="dayCard">${dayCard(S.pets[todayIdx])}</div>
   ${nudgeBlock()}
   ${upcomingBlock()}
   </div>`;
@@ -247,43 +242,26 @@ function petSlide(p){
     <div class="slide-info">${isBirthday(p.birthday) ? `<span class="bday">${t('today.birthday')}</span>` : ''}<div class="slide-name">${esc(p.name)}</div><div class="slide-age">${esc(age || speciesLabel(p))}</div></div>
   </div>`;
 }
-function ringSvg(R){
-  return `<svg viewBox="0 0 150 150" class="rings" id="dayRings" role="img" aria-label="${t('today.rings')}">${Object.keys(RINGS).map(r => {
-    const rad = RING_R[r], c = (2*Math.PI*rad).toFixed(1);
-    return `<circle class="track r-${r}" cx="75" cy="75" r="${rad}"/><circle class="prog r-${r}" data-ring="${r}" cx="75" cy="75" r="${rad}" stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 75 75)"/>`; }).join('')}</svg>`;
+// Pet at a glance: three calm facts for the pet in the carousel. Nothing here needs daily logging.
+function nextHealth(pid){
+  return S.health.filter(h => h.petId===pid && (h.kind==='vaccine' || h.kind==='medication') && h.nextDue && !superseded(h)).sort((a,b) => a.nextDue.localeCompare(b.nextDue))[0];
 }
+function nextPlan(pid){
+  const td = todayISO();
+  return S.reminders.filter(r => !r.done && (r.petId===pid || !r.petId) && r.date >= addDays(td,-7)).sort((a,b) => (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')))[0];
+}
+function weightAgo(d){ const n = diffDays(d, todayISO()); return n <= 0 ? t('rel.today') : t('nudge.daysAgo',{n}); }
 function dayCard(p){
-  const ts = S.tasks.filter(x => x.petId===p.id).sort(byTime), R = dayRings(p.id), td = todayISO();
-  if(!ts.length) return `<div class="row" style="gap:16px">${ringSvg(R)}<div class="grow"><p style="margin:0 0 12px">${t('today.noTasks')}</p><button class="btn primary sm" onclick="editTask(null,'${p.id}')">${t('routine.addTask')}</button></div></div>`;
-  const order = Object.keys(RINGS);
-  return `<div class="ringrow">${ringSvg(R)}
-      <div class="legend-rings">${order.map(r => `<div class="lr"><i class="r-${r}"></i><div><div class="lr-name">${t('ring.'+r)}</div><div class="lr-count" data-count="${r}"></div></div></div>`).join('')}</div></div>
-    <p class="streak" id="streakLine"></p>
-    <div class="tasks">${[...ts].sort((a,b) => order.indexOf(ringOf(a.type)) - order.indexOf(ringOf(b.type)) || byTime(a,b)).map(x => {
-      const on = !!S.done[td+'|'+x.id];
-      return `<button class="task ${on?'on':''}" data-task="${x.id}" onclick="tapTask('${x.id}')" aria-pressed="${on}"><span class="tick r-${ringOf(x.type)}"></span><span class="grow tt">${TASK[x.type]||'✅'} ${esc(x.title)}</span><span class="muted sm">${fmtTime(x.time)}</span></button>`; }).join('')}</div>
-    <div class="row" style="margin-top:10px"><span class="muted sm grow">${t('today.tapHint')}</span><button class="btn ghost sm" onclick="editTask(null,'${p.id}')">${t('routine.addTask')}</button></div>`;
+  const h = nextHealth(p.id), ws = S.health.filter(x => x.petId===p.id && x.kind==='weight' && x.value!=null).sort(byDateDesc), w = ws[0], r = nextPlan(p.id);
+  const tile = (tone, ic, label, val, sub, act, aria) => `<button class="gl tone-${tone}" onclick="${act}" aria-label="${esc(aria)}"><span class="gl-ic">${ic}</span><span class="gl-label">${label}</span><span class="gl-val">${val}</span><span class="gl-sub">${sub}</span></button>`;
+  const health = h ? tile('lav', HEALTH[h.kind], t('glance.health'), esc(h.title), (h.nextDue < todayISO() ? t('glance.timeToBook') : rel(h.nextDue)), `go('pets','${p.id}','health')`, h.title)
+    : tile('lav', '💉', t('glance.health'), t('glance.noVaccines'), t('glance.add'), `editHealth(null,{petId:'${p.id}',kind:'vaccine'})`, t('glance.noVaccines'));
+  const weight = w ? tile('green', '⚖️', t('glance.weight'), `${num(w.value)} ${unit()}`, weightAgo(w.date), `go('pets','${p.id}','health')`, t('glance.weight'))
+    : tile('green', '⚖️', t('glance.weight'), t('glance.noWeight'), t('glance.add'), `editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`, t('glance.noWeight'));
+  const plan = r ? tile('cream', '📅', t('glance.next'), esc(r.title), rel(r.date) + (r.time ? ', ' + fmtTime(r.time) : ''), `go('schedule')`, r.title)
+    : tile('cream', '📅', t('glance.next'), t('glance.noPlans'), t('glance.add'), `editReminder()`, t('glance.noPlans'));
+  return `<div class="glance">${health}${weight}${plan}</div>`;
 }
-// Update rings, counters, checkmarks and streak in place so the rings animate smoothly.
-function refreshDay(){
-  const p = S.pets[todayIdx], card = document.getElementById('dayCard'); if(!p || !card) return;
-  const R = dayRings(p.id), td = todayISO();
-  card.querySelectorAll('circle.prog').forEach(c => { const r = R[c.dataset.ring], len = 2*Math.PI*RING_R[c.dataset.ring], pct = r.n ? Math.min(1, r.d/r.n) : 0; c.style.strokeDashoffset = (len*(1-pct)).toFixed(1); c.classList.toggle('empty', !r.n); });
-  card.querySelectorAll('[data-count]').forEach(el => { const r = R[el.dataset.count]; el.textContent = r.n ? t('ring.count',{d:r.d, n:r.n}) : t('ring.none'); });
-  card.querySelectorAll('[data-task]').forEach(el => { const on = !!S.done[td+'|'+el.dataset.task]; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); });
-  const s = streak(p.id), line = document.getElementById('streakLine');
-  if(line) line.textContent = s.n ? t('streak.days',{n:s.n}) + (s.today ? '' : ' · ' + t('streak.continue')) : t('streak.start');
-}
-function tapTask(id){
-  const x = S.tasks.find(y => y.id===id); if(!x) return;
-  const k = todayISO()+'|'+id, before = allClosed(x.petId);
-  if(S.done[k]) delete S.done[k]; else S.done[k] = true;
-  syncClosed(x.petId); pruneDone(); save();
-  navigator.vibrate?.(8);
-  if(view==='today') refreshDay(); else render();
-  if(!before && allClosed(x.petId)) celebrate();
-}
-const toggleTask = tapTask;
 function showPet(i){
   const car = document.getElementById('petCar'); if(!car) return;
   i = (i + S.pets.length) % S.pets.length;
@@ -297,36 +275,10 @@ function setTodayPet(i){
   todayIdx = i;
   document.querySelectorAll('#carDots button').forEach((b,j) => b.classList.toggle('on', j===i));
   document.getElementById('dayCard').innerHTML = dayCard(S.pets[i]);
-  requestAnimationFrame(() => requestAnimationFrame(refreshDay));
 }
 function afterTodayRender(){
   const car = document.getElementById('petCar'); if(!car) return;
   car.scrollLeft = todayIdx * car.clientWidth;
-  requestAnimationFrame(() => requestAnimationFrame(refreshDay));
-}
-function celebrate(){
-  const card = document.getElementById('dayCard');
-  if(card){ card.classList.remove('party'); void card.offsetWidth; card.classList.add('party'); }
-  toast(t('today.allClosed'));
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
-}
-function confetti(){
-  const cv = document.createElement('canvas'); cv.className = 'confetti'; document.body.appendChild(cv);
-  const ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1, W = cv.width = innerWidth*dpr, H = cv.height = innerHeight*dpr;
-  const box = document.getElementById('dayRings')?.getBoundingClientRect();
-  const ox = (box ? box.left + box.width/2 : innerWidth/2)*dpr, oy = (box ? box.top + box.height/2 : innerHeight/3)*dpr;
-  const colors = ['#ff5a5f','#3ccf7e','#4aa8ff','#ffc145','#b57bff'];
-  const P = Array.from({length:140}, () => { const a = Math.random()*Math.PI*2, v = (4 + Math.random()*9)*dpr;
-    return {x:ox, y:oy, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 6*dpr, r:(3 + Math.random()*4)*dpr, c:colors[Math.random()*colors.length|0], rot:Math.random()*6, vr:(Math.random()-.5)*.3, sq:Math.random() < .5}; });
-  const start = performance.now();
-  (function frame(now){
-    const el = now - start; ctx.clearRect(0,0,W,H); ctx.globalAlpha = Math.max(0, 1 - el/1800);
-    P.forEach(p => { p.vy += .25*dpr; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
-      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
-      if(p.sq) ctx.fillRect(-p.r, -p.r/2, p.r*2, p.r); else { ctx.beginPath(); ctx.arc(0,0,p.r/1.4,0,7); ctx.fill(); }
-      ctx.restore(); });
-    if(el < 1800) requestAnimationFrame(frame); else cv.remove();
-  })(start);
 }
 
 /* "It's time" nudges: vaccines/meds due ≤14 days or overdue, no grooming > 6 weeks, no weigh-in > 30 days */

@@ -165,29 +165,14 @@ dl.kv dt{color:var(--muted);font-size:13px}dl.kv dd{margin:0;overflow-wrap:anywh
 .dots button{width:8px;height:8px;border-radius:99px;border:0;padding:0;background:var(--line);cursor:pointer;transition:width .25s,background .25s}
 .dots button.on{width:24px;background:var(--red)}
 .daycard{margin-top:18px}
-.ringrow{display:flex;align-items:center;gap:24px}
-.rings{width:150px;height:150px;flex:none}
-.rings circle{fill:none;stroke-width:14;stroke-linecap:round}
-.rings .track{opacity:.16}
-.rings .prog{transition:stroke-dashoffset .9s cubic-bezier(.3,.7,.2,1)}
-.rings .prog.empty{stroke-dasharray:2 7 !important;stroke-dashoffset:0 !important;opacity:.35;stroke-width:3}
-.r-food{stroke:var(--ring-food);background:var(--ring-food);border-color:var(--ring-food)}
-.r-walk{stroke:var(--ring-walk);background:var(--ring-walk);border-color:var(--ring-walk)}
-.r-care{stroke:var(--ring-care);background:var(--ring-care);border-color:var(--ring-care)}
-.legend-rings{display:grid;gap:12px}
-.lr{display:flex;gap:10px;align-items:center}.lr i{width:12px;height:12px;border-radius:50%;flex:none}
-.lr-name{font-weight:700}.lr-count{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
-.streak{margin:18px 0 10px;font-weight:700}
-.tasks{display:grid;gap:8px}
-.task{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:var(--surface2);border-radius:18px;padding:12px 14px;cursor:pointer;transition:background .2s,transform .1s;font-weight:600}
-.task:active{transform:scale(.98)}
-.task .tick{width:26px;height:26px;border-radius:50%;border:2.5px solid;background:transparent !important;flex:none;display:grid;place-items:center;transition:background .25s}
-.task.on .tick.r-food{background:var(--ring-food) !important}.task.on .tick.r-walk{background:var(--ring-walk) !important}.task.on .tick.r-care{background:var(--ring-care) !important}
-.task.on .tick::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
-.task.on .tt{color:var(--muted);text-decoration:line-through}
-.daycard.party .rings{animation:ringpop .7s ease}
-@keyframes ringpop{0%{transform:scale(1)}35%{transform:scale(1.12) rotate(-6deg)}70%{transform:scale(.97)}100%{transform:scale(1)}}
-.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70}
+.glance{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:var(--card-border);border-radius:20px;padding:14px 12px;cursor:pointer;color:var(--text);font:inherit;min-width:0;transition:transform .1s}
+.gl:active{transform:scale(.97)}
+.gl.tone-lav{background:var(--p-lav)}.gl.tone-green{background:var(--p-green)}.gl.tone-cream{background:var(--p-cream)}
+.gl-ic{font-size:22px;line-height:1;margin-bottom:8px}
+.gl-label{font-size:12px;color:var(--muted);font-weight:600}
+.gl-val{font-weight:800;font-size:14.5px;line-height:1.25;hyphens:auto;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gl-sub{font-size:12.5px;color:var(--muted);line-height:1.3}
 .block{margin-top:26px}
 .nudges{display:grid;gap:12px}
 .nudge{display:flex;gap:14px;align-items:flex-start;background:var(--p-cream);border-radius:var(--r);padding:16px}
@@ -265,7 +250,7 @@ dl.hours dt.today,dl.hours dd.today{font-weight:800;color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--toast);color:var(--toast-ink);padding:12px 20px;border-radius:99px;font-size:14px;font-weight:600;z-index:60;opacity:0;transition:.25s;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
 .toast.show{opacity:1}
 
-@media (prefers-reduced-motion:reduce){.rings .prog,.dots button,.task,.pcard,.placecard{transition:none}.daycard.party .rings{animation:none}}
+@media (prefers-reduced-motion:reduce){.dots button,.gl,.pcard,.placecard{transition:none}}
 
 /* ---------- phone: floating dark tab bar ---------- */
 @media (max-width:760px){
@@ -284,7 +269,7 @@ dl.hours dt.today,dl.hours dd.today{font-weight:800;color:var(--accent)}
   .actions .btn{flex:1}
   #placeMap{height:60vh}
   .slide{aspect-ratio:1/1}.slide-name{font-size:30px}
-  .rings{width:122px;height:122px}.ringrow{gap:18px}
+
   .petgrid{grid-template-columns:1fr 1fr;gap:12px}
   .pc-media{font-size:64px}
   .pethero{aspect-ratio:1/1}
