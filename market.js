@@ -273,7 +273,8 @@ const SupaAPI = {
   async createBooking(b){
     await this.init();
     const {data:bid, error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment});
-    if(error) throw new Error(/clients only/i.test(error.message) ? 'clientsOnly' : /yourself/i.test(error.message) ? 'self' : error.message);
+    if(error) throw new Error(/clients only/i.test(error.message) ? 'clientsOnly' : /yourself/i.test(error.message) ? 'self'
+      : /too many/i.test(error.message) ? 'tooMany' : /not available/i.test(error.message) ? 'unavailable' : /too far/i.test(error.message) ? 'tooFar' : error.message);
     // pet details for the clinic (Pawly Partner); optional, so a missing database function never blocks the booking
     if(bid && b.pet_info && Object.keys(b.pet_info).length) await this.sb.rpc('attach_pet_info', {p_booking:bid, p_info:b.pet_info}).then(() => {}, () => {});
   },
@@ -323,7 +324,7 @@ async function mkInit(){
   else if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: displayName(M.me)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
 }
-const errText = e => t({pendingExists:'ap.errPending', samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf'}[e?.message] || 'mk.error');
+const errText = e => t({pendingExists:'ap.errPending', samePw:'mk.errSamePw', weakPw:'mk.errWeakPw', clientsOnly:'mk.errClientsOnly', exists:'mk.errExists', badLogin:'mk.errLogin', notConfirmed:'mk.errNotConfirmed', rate:'mk.errRate', auth:'mk.errAuth', state:'mk.errState', dup:'mk.errDup', self:'mk.errSelf', tooMany:'mk.errTooMany', unavailable:'mk.errUnavailable', tooFar:'mk.errTooFar'}[e?.message] || 'mk.error');
 async function mkRun(fn, okMsg){
   try { await fn(); mkReset(); if(okMsg) toast(okMsg); render(); return true; }
   catch(e){ console.error(e); toast(errText(e)); return false; }
@@ -520,7 +521,7 @@ async function openBooking(specId, svcId, prov){
       [{k:'date', l:t('form.date'), type:'date', req:1}, {k:'time', l:t('mk.time'), type:'select', opts:times}],
       {k:'comment', l:t('mk.comment'), type:'textarea', ph:t('mk.commentPh')}],
     intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>`,
-    after: f => { f.date.min = todayISO(); },
+    after: f => { f.date.min = todayISO(); f.date.max = addDays(todayISO(), 90); },
     onSubmit: async d => {
       const p = pet(d.pet);
       const ok = await mkRun(() => API.createBooking({specialist_id: s.id, service_id: d.service, pet_name: p ? p.name : d.petName, pet_species: p ? p.species : '', pet_info: petInfo(p), date: d.date, time: d.time, comment: d.comment}), t('mk.requestSent'));
@@ -625,7 +626,7 @@ function editMasterProfile(){
   openForm({ title: t('mk.profileTitle'), submitLabel: t('common.save'), data: {photo: isImg(me.avatar) ? me.avatar : '', name: me.name, about: me.about, phone: me.phone, districts: me.districts || []},
     fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:'🙂'}, {k:'name', l:t('mk.yourName'), req:1}, {k:'about', l:t('mk.about'), type:'textarea', ph:t('mk.aboutPh')},
       {k:'phone', l:t('mk.phoneHidden'), type:'tel', ph:'+374 …'}, {k:'districts', l:t('mk.districtsPick'), type:'checks', opts:DISTRICTS}],
-    after: f => wirePhoto(f, '🙂'),
+    after: f => wirePhoto(f, '🙂', 320),
     onSubmit: async d => { try { M.me = await API.updateMe({avatar: d.photo || null, name: d.name, about: d.about, phone: d.phone, districts: d.districts}); mkReset(); toast(t('common.saved')); return true; } catch(e){ toast(errText(e)); return false; } } });
 }
 function editService(id){

@@ -76,7 +76,8 @@ function toast(msg){ const el = document.getElementById('toast'); el.textContent
 let S, view = 'today', petSel = null, petTab = 'overview', hf = {kind:'all'}, expMonth = todayISO().slice(0,7);
 function load(){
   try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); backfillClosed(); return; } } catch(e){}
-  setLang(DEFAULT_LANG); S = seed(); save();
+  // first launch: an empty app (sample pets only on request: Profile → Data → «Демо-данные»)
+  setLang(DEFAULT_LANG); S = {settings:{unit:'kg',currency:'֏',lang:LANG}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save();
 }
 // First run after the rings update: rebuild past "all rings closed" days from the existing checkmarks.
 function backfillClosed(){
@@ -905,11 +906,11 @@ async function pushSync(){
     .map(({at, r}) => ({key:`r|${r.id}|${r.date}|${r.time}`, fire_at:new Date(at - LEAD_MIN * 60000).toISOString(), title:`📅 ${r.title}`, body:t('nt.soon', {n:LEAD_MIN, time:fmtTime(r.time)})})) : [];
   const sig = JSON.stringify(items);
   if(sig === pushSynced) return;
-  try { await API.rpc('push_sync', {p_endpoint:pushSub.endpoint, p_items:items}); pushSynced = sig; } catch(e){ console.warn('push sync failed', e); }
+  try { await API.rpc('push_sync', {p_endpoint:pushSub.endpoint, p_items:items, p_auth:pushSub.keys.auth}); pushSynced = sig; } catch(e){ console.warn('push sync failed', e); }
 }
 function pushSyncSoon(){ clearTimeout(pushSyncTimer); pushSyncTimer = setTimeout(pushSync, 1500); }
 async function pushTest(){
-  try { await API.rpc('push_test', {p_endpoint:pushSub.endpoint}); toast(t('nt.pushTestSent')); } catch(e){ toast(t('nt.pushFail')); }
+  try { await API.rpc('push_test', {p_endpoint:pushSub.endpoint, p_auth:pushSub.keys.auth}); toast(t('nt.pushTestSent')); } catch(e){ toast(t('nt.pushFail')); }
 }
 function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => { pushSetup().then(render); render(); }); }
 function vNotify(){
@@ -1051,10 +1052,10 @@ function openForm({title, fields, data={}, onSave, onSubmit, onDelete, after, su
   setTimeout(() => form.querySelector('input,select,textarea')?.focus(), 30);
 }
 // Photo picker inside a form: preview, resize before saving, remove.
-function wirePhoto(form, placeholder){
+function wirePhoto(form, placeholder, max = 720){   // max: longest side in px (profile photos in the database: 320)
   const inp = form.querySelector('#photoIn'), hid = form.photo, prev = form.querySelector('#photoPrev'), del = form.querySelector('#photoDel'), btn = form.querySelector('#photoBtn');
   const show = url => { hid.value = url; prev.innerHTML = url ? `<img src="${url}" alt="">` : (typeof placeholder === 'function' ? placeholder() : placeholder); del.hidden = !url; btn.textContent = t(url ? 'form.photoChange' : 'form.photoAdd'); };
-  inp.onchange = () => { const f = inp.files[0]; if(f) resizeImage(f).then(show).catch(() => toast(t('form.photoError'))); inp.value = ''; };
+  inp.onchange = () => { const f = inp.files[0]; if(f) resizeImage(f, max).then(show).catch(() => toast(t('form.photoError'))); inp.value = ''; };
   del.onclick = () => show('');
 }
 function closeModal(){ document.getElementById('modal').classList.remove('open'); }

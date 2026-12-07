@@ -116,6 +116,12 @@ test('Другая клиника НЕ видит телефон хозяина'
 ok, r = try_sql(owner_b, "select phone from public.contacts where id=%s", (owner_a,))
 test('Другой хозяин НЕ видит телефон', 'critical', ok and len(r) == 0, str(r))
 
+ok, r = try_sql(clinic, "select name from public.profiles where id=%s", (owner_a,))
+test('Клиника видит имя своего клиента', 'high', ok and len(r) == 1, str(r))
+ok, r = try_sql(owner_b, "select name from public.profiles where id=%s", (owner_a,))
+test('Другой хозяин НЕ видит имя хозяина', 'high', ok and len(r) == 0, str(r))
+ok, r = try_sql(None, "select name from public.profiles where id=%s", (clinic,))
+test('Клиника видна в каталоге всем', 'high', ok and len(r) == 1, str(r))
 ok, r = try_sql(owner_a, "select public.partner_answer(%s,'accepted','')", (bk,))
 test('Хозяин не может сам подтвердить свою запись', 'critical', not ok)
 ok, r = try_sql(clinic2, "select public.partner_answer(%s,'declined','ха')", (bk,))
@@ -168,14 +174,17 @@ test('Второй отзыв на тот же визит запрещён', 'hi
 
 # 9. push endpoints (anyone who knows a phone's push address)
 q("insert into push_subscriptions(endpoint,p256dh,auth,user_id) values ('https://push.example/a','k','a',%s)", (owner_a,))
-ok, r = try_sql(None, "select public.push_sync('https://push.example/a', '[{\"key\":\"r|x\",\"fire_at\":\"2030-01-01T00:00:00Z\",\"title\":\"Банк\",\"body\":\"перейдите по ссылке\"}]'::jsonb)")
+ITEMS = '[{"key":"r|x","fire_at":"2030-01-01T00:00:00Z","title":"Банк","body":"перейдите по ссылке"}]'
+ok, r = try_sql(None, "select public.push_sync('https://push.example/a', %s::jsonb, 'guess')", (ITEMS,))
 test('Аноним не может слать свои push на чужой телефон (push_sync)', 'medium', not ok,
      'принято — нужен только адрес подписки' if ok else '')
 ok, r = try_sql(owner_b, "select public.push_subscribe('https://push.example/a','k2','a2','Asia/Yerevan','ru')")
 owner_of_ep = q("select user_id from push_subscriptions where endpoint='https://push.example/a'")
 test('Чужой пользователь не может «перехватить» подписку телефона', 'medium',
      owner_of_ep and owner_of_ep[0][0] == owner_a, 'подписка переписана на другого пользователя' if owner_of_ep and owner_of_ep[0][0] != owner_a else '')
-ok, r = try_sql(None, "select public.push_unsubscribe('https://push.example/a')")
+ok, r = try_sql(None, "select public.push_sync('https://push.example/a', %s::jsonb, 'a')", (ITEMS,))
+test('Свой телефон (с верным ключом) синхронизирует напоминания', 'high', ok, '' if ok else r)
+ok, r = try_sql(None, "select public.push_unsubscribe('https://push.example/a', 'guess')")
 left_ = q("select count(*) from push_subscriptions where endpoint='https://push.example/a'")[0][0]
 test('Аноним не может отписать чужой телефон', 'low', left_ == 1, 'удалено' if left_ == 0 else '')
 
