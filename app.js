@@ -225,6 +225,7 @@ function vToday(){
     ${themeBtn()}
     <button class="iconbtn" onclick="go('schedule')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me ${isImg(S.settings.ownerPhoto) ? 'photo' : ''}" onclick="go('profile')" aria-label="${t('nav.profile')}">${isImg(S.settings.ownerPhoto) ? `<img src="${S.settings.ownerPhoto}" alt="">` : name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
+  ${newsBlock()}
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
     ${multi ? `<button class="carnav prev" onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">${icon('chevL')}</button><button class="carnav next" onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">${icon('chevR')}</button>` : ''}
@@ -334,6 +335,37 @@ function nudges(){
   return out.sort((a,b) => a.sort - b.sort);
 }
 let nudgeAll = false;
+// Answers from clinics and masters: confirmed, declined, moved. Shown on Home until the owner closes them.
+function bookingNews(){
+  if(!M.me) return [];
+  const my = mkNeed('my', () => API.myBookings()); if(!Array.isArray(my)) return [];
+  const seen = S.settings.bookSeen || {}, weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  return my.map(b => ({b, kind: b.status === 'declined' ? 'declined' : b.status === 'accepted' ? (b.prev_date ? 'moved' : 'accepted') : ''}))
+    .filter(({b, kind}) => kind && b.updated_at && b.updated_at > weekAgo && b.updated_at > (seen[b.id] || '') && (kind === 'declined' || b.date >= todayISO()))
+    .sort((x, y) => y.b.updated_at.localeCompare(x.b.updated_at));
+}
+function newsText({b, kind}){
+  const when = `${rel(b.date).toLowerCase()}${b.time ? ", " + fmtTime(b.time) : ""}`;
+  const sub = [esc(b.service_name), b.other_name && esc(b.other_name)].filter(Boolean).join(' · ');
+  return {icon: {accepted:'✅', declined:'❌', moved:'🔁'}[kind], title: t('news.' + kind), sub: `${sub} — ${kind === 'moved' ? t('news.newTime', {when}) : when}`, note: b.partner_note || ''};
+}
+function seenNews(id){
+  const b = (Array.isArray(M.my) ? M.my : []).find(x => x.id === id); if(!b) return;
+  (S.settings.bookSeen ||= {})[id] = b.updated_at; save(); render();
+}
+function newsBlock(){
+  const ns = bookingNews(); if(!ns.length) return '';
+  return `<div class="news">${ns.slice(0, 3).map(n => { const x = newsText(n);
+    return `<div class="news-i ${n.kind}" role="button" tabindex="0" onclick="seenNews('${n.b.id}');go('schedule')"><span class="news-ic">${x.icon}</span><div class="grow"><div class="t">${x.title}</div><div class="sm">${x.sub}</div>${x.note ? `<div class="sm muted">«${esc(x.note)}»</div>` : ''}</div>
+      <button class="news-x" onclick="event.stopPropagation();seenNews('${n.b.id}')" aria-label="${t('news.close')}">✕</button></div>`; }).join('')}</div>`;
+}
+// without push from the server: a notification while Pawly is open, once per answer
+function newsNotify(){
+  if(S.settings.pushOn) return;
+  const sent = S.settings.notified ||= {};
+  bookingNews().forEach(n => { const key = `s|${n.b.id}|${n.b.updated_at}`; if(sent[key]) return; const x = newsText(n);
+    notify(`${x.icon} ${x.title}`, new DOMParser().parseFromString(x.sub, 'text/html').body.textContent + (x.note ? '\n' + x.note : ''), 'pawly-' + key).then(ok => { if(ok){ sent[key] = Date.now(); save(); } }); });
+}
 function nudgeBlock(){
   const ns = nudges(), shown = nudgeAll ? ns : ns.slice(0, 1), more = ns.length - 1;
   return `<section class="block"><h2>${t('nudge.title')}</h2>${ns.length ? `<div class="nudges">${shown.map(n => `<div class="nudge ${n.urgent?'urgent':''}"><div class="ic">${n.icon}</div><div class="grow"><div class="t">${n.title}</div><div class="muted sm">${n.sub}</div>
@@ -832,6 +864,7 @@ function maybeNotify(){
 let soonTimer = 0;
 async function checkSoon(){
   clearTimeout(soonTimer);
+  newsNotify();
   if(S.settings.pushOn) return;   // the server sends these (push), even when Pawly is closed
   const now = Date.now(), sent = S.settings.notified ||= {}, items = timedItems();
   for(const k in sent) if(now - sent[k] > 3 * 864e5) delete sent[k];   // forget alerts older than 3 days
