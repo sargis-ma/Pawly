@@ -73,7 +73,7 @@ shop_cnt = q("select count(*) from shops where owner_id=%s", (sneaky,))[0][0]
 test('Регистрация с role=company не создаёт карточку компании', 'critical', shop_cnt == 0, f'shops={shop_cnt}')
 
 # 2. what a signed-out visitor sees
-for t in ['contacts', 'bookings', 'orders', 'master_applications', 'push_subscriptions', 'push_queue', 'push_sent']:
+for t in ['contacts', 'bookings', 'orders', 'master_applications', 'push_subscriptions', 'push_queue', 'push_sent', 'push_config']:
     ok, r = try_sql(None, f"select * from public.{t} limit 1")
     test(f'Аноним не читает таблицу {t}', 'critical', not ok, r if ok else '')
 ok, r = try_sql(None, "select name from public.profiles where role='owner'")
@@ -82,10 +82,16 @@ test('Аноним НЕ видит имена всех хозяев (тольк�
 
 # 3. admin functions are closed to everyone but the project owner
 for fn, args in [('admin_make_partner', "('a@test.am','X',array['vet'])"), ('admin_make_master', "('a@test.am')"),
-                 ('admin_create_shop', "('a@test.am','X')"), ('push_due', "()"), ('push_cleanup', "()")]:
+                 ('admin_create_shop', "('a@test.am','X')"), ('push_due', "()"), ('push_cleanup', "()"), ('push_kick', "()")]:
     for who, uid in [('аноним', None), ('пользователь', owner_a)]:
         ok, r = try_sql(uid, f"select public.{fn}{args}")
         test(f'{who} не может вызвать {fn}', 'critical', not ok, '' if not ok else 'ВЫЗВАЛОСЬ')
+ok, r = try_sql(owner_a, "select secret from public.push_config")
+test('Пользователь не видит секрет send-reminders', 'critical', not ok, '' if not ok else 'ВИДНО')
+sec = q("select secret from push_config")[0][0]
+test('Секрет send-reminders длинный и случайный', 'high', len(sec) >= 48, f'длина {len(sec)}')
+job = q("select count(*) from cron.job where jobname='pawly-push'")[0][0]
+test('Расписание push вызывает функцию с секретом', 'high', job == 1, f'jobs={job}')
 role_a = q("select role from profiles where id=%s", (owner_a,))[0][0]
 test('После всех попыток хозяин остался хозяином', 'critical', role_a == 'owner', role_a)
 

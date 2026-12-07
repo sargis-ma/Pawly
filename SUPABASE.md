@@ -108,4 +108,5 @@
 1. Supabase → Edge Functions → Secrets: добавить `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_KEY` (публичный ключ тот же, что `vapidPublicKey` в config.js; приватный хранится только в Supabase).
 2. Edge Functions → Deploy a new function → Via Editor, имя `send-reminders`, код из `supabase/functions/send-reminders/index.ts`.
 3. SQL Editor: выполнить `supabase/push.sql` (создаёт таблицы и расписание «каждые 5 минут»).
-4. В приложении: Профиль → Уведомления → «Проверить push».
+4. SQL Editor: выполнить `supabase/push_status.sql`, затем `supabase/push_secret.sql` (закрывает функцию секретом: без него она отвечает 401).
+5. В приложении: Профиль → Уведомления → «Проверить push».
