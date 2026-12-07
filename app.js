@@ -914,6 +914,9 @@ async function pushTest(){
   try { await API.rpc('push_test', {p_endpoint:pushSub.endpoint, p_auth:pushSub.keys.auth}); toast(t('nt.pushTestSent')); } catch(e){ toast(t('nt.pushFail')); }
 }
 function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => { pushSetup().then(render); render(); }); }
+// the project owner's accounts (config.js adminIds): test buttons only for them
+const isAdmin = () => !!M.me && ((window.PAWLY_CONFIG || {}).adminIds || []).includes(M.me.id);
+
 /* ---------- install on the home screen ---------- */
 // iPhone: push works only for an installed web app (iOS 16.4+), and Safari may erase data of sites not opened for 7 days.
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -944,7 +947,7 @@ function vNotify(){
   ${isIOS() && !isInstalled() ? '' : `<div class="card ${perm === 'granted' ? '' : 'tone-cream'}"><h2>${t('nt.browser')}</h2>
     <p style="margin:0 0 12px">${t(perm === 'granted' ? 'nt.granted' : perm === 'denied' ? 'nt.denied' : perm === 'unsupported' ? 'nt.unsupported' : 'nt.ask')}</p>
     ${perm === 'default' ? `<button class="btn primary" onclick="askNotifyPermission()">${t('nt.allow')}</button>` : ''}
-    ${perm === 'granted' ? `<div class="row wrap"><button class="btn" onclick="showNotification(notifyLines()).then(ok => toast(t(ok ? 'nt.sent' : 'nt.nothing')))">${t('nt.test')}</button>${pushSub ? `<button class="btn" onclick="pushTest()">${t('nt.pushTest')}</button>` : ''}</div>` : ''}
+    ${perm === 'granted' ? `<div class="row wrap"><button class="btn" onclick="showNotification(notifyLines()).then(ok => toast(t(ok ? 'nt.sent' : 'nt.nothing')))">${t('nt.test')}</button>${pushSub && isAdmin() ? `<button class="btn" onclick="pushTest()">${t('nt.pushTest')}</button>` : ''}</div>` : ''}
     <p class="muted sm" style="margin:12px 0 0">${t(S.settings.pushOn && pushSub ? 'nt.pushOn' : 'nt.limits')}</p></div>`}`;
 }
 
@@ -1186,4 +1189,12 @@ setInterval(() => {
 // offline support + "Add to Home Screen" (only works when served over http/https)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // a new version took over (sw.js skipWaiting + clients.claim): offer a reload instead of running old code until the next launch
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if(!hadController || document.querySelector('.update-bar')) return;
+    const bar = document.createElement('div'); bar.className = 'update-bar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = `<span>${t('app.updated')}</span><button onclick="location.reload()">${t('app.reload')}</button>`;
+    document.body.appendChild(bar);
+  });
 }

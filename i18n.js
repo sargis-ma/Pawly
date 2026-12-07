@@ -11,7 +11,7 @@ const I18N = {
   ru: {
     _name: 'Русский', _locale: 'ru-RU',
 
-    'app.title': 'Pawly — уход за питомцами',
+    'app.title': 'Pawly — уход за питомцами', 'app.updated': 'Pawly обновился', 'app.reload': 'Обновить',
 
     /* navigation */
     'nav.today': 'Главная', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
@@ -378,7 +378,7 @@ const I18N = {
   en: {
     _name: 'English', _locale: 'en-US',
 
-    'app.title': 'Pawly — Pet Care',
+    'app.title': 'Pawly — Pet Care', 'app.updated': 'Pawly was updated', 'app.reload': 'Reload',
 
     'nav.today': 'Home', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
 
