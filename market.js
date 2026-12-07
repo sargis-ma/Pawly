@@ -23,7 +23,12 @@ function canTransition(b, to, me){
   return (sp && from === 'requested' && (to === 'accepted' || to === 'declined'))
       || (sp && from === 'accepted' && (to === 'completed' || to === 'cancelled'))
       || (cl && ACTIVE.includes(from) && to === 'cancelled')
-      || (cl && from === 'accepted' && to === 'completed' && b.date <= todayISO());
+      || (cl && from === 'accepted' && to === 'completed' && selfCloseOk(b));
+}
+// the client may close a visit only 24 h after its time (the clinic usually closes it)
+function selfCloseOk(b){
+  const t = /^\d{1,2}:\d{2}$/.test(b.time || '') ? b.time.padStart(5, '0') : '00:00';
+  return new Date(b.date + 'T' + t + ':00+04:00').getTime() + 864e5 <= Date.now();
 }
 
 /* ---------------- demo backend (this device only) ---------------- */
@@ -642,7 +647,7 @@ function bookingRow(b, asMaster){
     if(b.status === 'requested') acts.push(`<button class="btn sm primary" onclick="setStatus('${b.id}','accepted')">${t('mk.accept')}</button>`, `<button class="btn sm danger" onclick="setStatus('${b.id}','declined')">${t('mk.decline')}</button>`);
     if(b.status === 'accepted') acts.push(`<button class="btn sm primary" onclick="setStatus('${b.id}','completed')">${t('mk.complete')}</button>`, tel, `<button class="btn sm ghost" onclick="setStatus('${b.id}','cancelled')">${t('mk.cancel')}</button>`);
   } else {
-    if(b.status === 'accepted'){ if(b.date <= todayISO()) acts.push(`<button class="btn sm primary" onclick="setStatus('${b.id}','completed')">${t('mk.complete')}</button>`); acts.push(tel); }
+    if(b.status === 'accepted'){ if(selfCloseOk(b)) acts.push(`<button class="btn sm primary" onclick="setStatus('${b.id}','completed')">${t('mk.complete')}</button>`); acts.push(tel); }
     if(ACTIVE.includes(b.status)) acts.push(`<button class="btn sm ghost" onclick="setStatus('${b.id}','cancelled')">${t('mk.cancel')}</button>`);
     if(b.status === 'completed' && !b.review) acts.push(`<button class="btn sm primary" onclick="openReview('${b.id}')">${t('mk.leaveReview')}</button>`);
   }

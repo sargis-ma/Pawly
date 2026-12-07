@@ -61,8 +61,8 @@ begin
   if not found then raise exception 'service not found'; end if;
   if s.specialist_id = me then raise exception 'cannot book yourself'; end if;
   if not public.is_active_provider(s.specialist_id) then raise exception 'provider not available'; end if;
-  if p_date < current_date then raise exception 'date is in the past'; end if;
-  if p_date > current_date + 90 then raise exception 'date too far'; end if;
+  if p_date < local_now::date then raise exception 'date is in the past'; end if;
+  if p_date > local_now::date + 90 then raise exception 'date too far'; end if;
   if coalesce(p_time, '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'bad time'; end if;
   if p_date = local_now::date and p_time <= to_char(local_now, 'HH24:MI') then raise exception 'time passed'; end if;
   -- часы работы и занятое время (если клиника их указала)
