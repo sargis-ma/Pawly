@@ -91,3 +91,15 @@
 - **«Что-то пошло не так»** при открытии «Мастеров» или «Магазина»: проверьте, что `schema.sql`, `shop.sql` и `grants.sql` выполнились без ошибок, а в `config.js` нет лишних пробелов.
 - **Не приходит письмо при регистрации:** выключите **Confirm email** (шаг 3) или проверьте папку «Спам».
 - **Нужно начать заново:** Project Settings → General → **Delete project**, затем повторите шаги 1–4.
+
+## Pawly Partner (клиники и салоны)
+
+Рабочее приложение для клиник: https://sargis-ma.github.io/Pawly/partner/ (демо без входа: `…/partner/?demo`).
+
+1. **Один раз:** SQL Editor → New query → весь текст [`supabase/partner.sql`](supabase/partner.sql) → **Run**.
+2. **Для каждой клиники:** клиника регистрируется в Pawly обычным аккаунтом (почта + пароль), затем вы запускаете:
+   ```sql
+   select public.admin_make_partner('почта@клиники.am', 'Название клиники', array['vet']);
+   ```
+   Виды: `vet`, `grooming`, `hotel`, `training`, `shop`; клиника с грумингом — `array['vet','grooming']`.
+3. Клиника входит на `/partner/` той же почтой, добавляет услуги во вкладке «Услуги» — и появляется в Pawly с записью.

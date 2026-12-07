@@ -272,8 +272,10 @@ const SupaAPI = {
   async deleteService(id){ await this.init(); this.ok(await this.sb.from('services').delete().eq('id', id)); },
   async createBooking(b){
     await this.init();
-    const {error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment});
+    const {data:bid, error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment});
     if(error) throw new Error(/clients only/i.test(error.message) ? 'clientsOnly' : /yourself/i.test(error.message) ? 'self' : error.message);
+    // pet details for the clinic (Pawly Partner); optional, so a missing database function never blocks the booking
+    if(bid && b.pet_info && Object.keys(b.pet_info).length) await this.sb.rpc('attach_pet_info', {p_booking:bid, p_info:b.pet_info}).then(() => {}, () => {});
   },
   async bookingsFor(field, otherField){
     const me = await this.uid(); if(!me) return [];
@@ -519,10 +521,16 @@ async function openBooking(specId, svcId, prov){
     after: f => { f.date.min = todayISO(); },
     onSubmit: async d => {
       const p = pet(d.pet);
-      const ok = await mkRun(() => API.createBooking({specialist_id: s.id, service_id: d.service, pet_name: p ? p.name : d.petName, pet_species: p ? p.species : '', date: d.date, time: d.time, comment: d.comment}), t('mk.requestSent'));
+      const ok = await mkRun(() => API.createBooking({specialist_id: s.id, service_id: d.service, pet_name: p ? p.name : d.petName, pet_species: p ? p.species : '', pet_info: petInfo(p), date: d.date, time: d.time, comment: d.comment}), t('mk.requestSent'));
       if(ok){ setTimeout(() => go('schedule'), 0); if(!LIVE) setTimeout(() => { M.my = null; if(view === 'schedule') render(); }, 4600); }
       return ok;
     }});
+}
+// What the clinic sees about the pet with a booking (only what the owner filled in).
+function petInfo(p){
+  if(!p) return {};
+  const w = latestWeight(p.id), i = {breed:p.breed, sex:p.sex, birthday:p.birthday, weight: w ? Math.round((S.settings.unit === 'lb' ? w.value * 0.4536 : w.value) * 10) / 10 : null, microchip:p.microchip, food:p.food, notes:p.notes};
+  return Object.fromEntries(Object.entries(i).filter(([,v]) => v != null && v !== '').map(([k,v]) => [k, typeof v === 'string' ? v.slice(0, 300) : v]));
 }
 async function setStatus(id, status){
   if(status === 'cancelled' && !confirm(t('mk.cancelConfirm'))) return;
@@ -552,6 +560,8 @@ function bookingRow(b, asMaster){
   return `<div class="li booking"><div ${asMaster || b.other_role === 'company' ? '' : `onclick="go('master','${b.other_id}')" style="cursor:pointer"`}>${specAvatar({name:b.other_name, avatar:b.other_avatar})}</div><div class="grow">
     <div class="row wrap" style="gap:8px"><b>${esc(b.service_name)}</b>${statusPill(b.status)}</div>
     <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)} · ${when}${b.pet_name ? ` · ${SPECIES[b.pet_species] || '🐾'} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
+    ${b.prev_date && ACTIVE.includes(b.status) ? `<div class="sm" style="margin-top:4px;color:var(--warn)">↻ ${t('mk.moved', {when: `${fmt(b.prev_date, {day:'numeric', month:'short'})}${b.prev_time ? ', ' + fmtTime(b.prev_time) : ''}`})}</div>` : ''}
+    ${b.partner_note && !asMaster ? `<div class="sm" style="margin-top:4px">🏥 ${esc(b.partner_note)}</div>` : ''}
     ${b.comment ? `<div class="sm" style="margin-top:4px">💬 ${esc(b.comment)}</div>` : ''}
     ${b.review ? `<div class="sm" style="margin-top:6px">${t('mk.yourReview')}: ${stars(b.review.rating)}</div>` : ''}
     ${acts.filter(Boolean).length ? `<div class="row wrap" style="gap:6px;margin-top:10px">${acts.join('')}</div>` : ''}</div></div>`;
