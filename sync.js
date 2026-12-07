@@ -35,6 +35,7 @@ function syncDirty(){
 }
 
 async function syncPush(force){
+  await photosReady;   // never send a pet whose photo is still loading from IndexedDB
   if(!syncOn() || (!SY.meta.dirty && !force)) return;
   if(SY.busy){ SY.again = true; return; }
   SY.busy = true;
@@ -94,6 +95,7 @@ async function syncApply(remote){
 
 // after sign-in and when the app opens / comes back: get the account's copy and decide what to keep
 async function syncPull(){
+  await photosReady;
   if(!syncOn() || SY.pulling) return;
   SY.pulling = true; SY.lastPull = Date.now();
   try {
