@@ -227,6 +227,7 @@ function vToday(){
     <button class="iconbtn" onclick="go('schedule')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me ${isImg(S.settings.ownerPhoto) ? 'photo' : ''}" onclick="go('profile')" aria-label="${t('nav.profile')}">${isImg(S.settings.ownerPhoto) ? `<img src="${S.settings.ownerPhoto}" alt="">` : name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
   ${newsBlock()}
+  ${showInstallHome() ? installCard(true) : ''}
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
     ${multi ? `<button class="carnav prev" onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">${icon('chevL')}</button><button class="carnav next" onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">${icon('chevR')}</button>` : ''}
@@ -913,16 +914,38 @@ async function pushTest(){
   try { await API.rpc('push_test', {p_endpoint:pushSub.endpoint, p_auth:pushSub.keys.auth}); toast(t('nt.pushTestSent')); } catch(e){ toast(t('nt.pushFail')); }
 }
 function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => { pushSetup().then(render); render(); }); }
+/* ---------- install on the home screen ---------- */
+// iPhone: push works only for an installed web app (iOS 16.4+), and Safari may erase data of sites not opened for 7 days.
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+var installEvt = null;   // Android/Chrome: the browser's own install prompt
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if(typeof view !== 'undefined' && (view === 'today' || view === 'notify')) render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; });
+const canInstall = () => !isInstalled() && (isIOS() || !!installEvt);
+const shareIcon = `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
+async function installNow(){ if(!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch(e){} installEvt = null; render(); }
+function hideInstall(){ S.settings.installHidden = todayISO(); save(); render(); }
+function installCard(closable){
+  const ios = isIOS();
+  return `<div class="card tone-cream install">${closable ? `<button class="iconbtn sm install-x" onclick="hideInstall()" aria-label="${t('inst.later')}">✕</button>` : ''}
+    <h2>📲 ${t('inst.title')}</h2><p class="muted" style="margin:0 0 10px">${t('inst.why')}</p>
+    ${ios ? `<ol><li>${t('inst.step1', {icon: shareIcon})}</li><li>${t('inst.step2')}</li><li>${t('inst.step3')}</li></ol>`
+          : `<button class="btn primary" onclick="installNow()">${t('inst.btn')}</button>`}</div>`;
+}
+// on Home: once there is a pet; after «✕» it comes back in 14 days
+const showInstallHome = () => canInstall() && S.pets.length && (!S.settings.installHidden || diffDays(S.settings.installHidden, todayISO()) >= 14);
+
 function vNotify(){
   const nt = notifySettings(), supported = 'Notification' in window, perm = supported ? Notification.permission : 'unsupported';
   const sw = (k, sub) => `<label class="switch"><input type="checkbox" ${nt[k] ? 'checked' : ''} onchange="setNotify('${k}', this.checked)"><span class="knob"></span><span class="grow"><b>${t('nt.' + k)}</b><span class="muted sm" style="display:block">${t(sub)}</span></span></label>`;
   return `${backBtn(t('profile.back'), 'profile')}<h1>${t('nt.title')}</h1><p class="sub">${t('nt.sub')}</p>
   <div class="card" style="margin-bottom:16px">${sw('vaccines','nt.vaccinesSub')}${sw('bookings','nt.bookingsSub')}${sw('meds','nt.medsSub')}</div>
-  <div class="card ${perm === 'granted' ? '' : 'tone-cream'}"><h2>${t('nt.browser')}</h2>
+  ${canInstall() ? installCard(false) : ''}
+  ${isIOS() && !isInstalled() ? '' : `<div class="card ${perm === 'granted' ? '' : 'tone-cream'}"><h2>${t('nt.browser')}</h2>
     <p style="margin:0 0 12px">${t(perm === 'granted' ? 'nt.granted' : perm === 'denied' ? 'nt.denied' : perm === 'unsupported' ? 'nt.unsupported' : 'nt.ask')}</p>
     ${perm === 'default' ? `<button class="btn primary" onclick="askNotifyPermission()">${t('nt.allow')}</button>` : ''}
     ${perm === 'granted' ? `<div class="row wrap"><button class="btn" onclick="showNotification(notifyLines()).then(ok => toast(t(ok ? 'nt.sent' : 'nt.nothing')))">${t('nt.test')}</button>${pushSub ? `<button class="btn" onclick="pushTest()">${t('nt.pushTest')}</button>` : ''}</div>` : ''}
-    <p class="muted sm" style="margin:12px 0 0">${t(S.settings.pushOn && pushSub ? 'nt.pushOn' : 'nt.limits')}</p></div>`;
+    <p class="muted sm" style="margin:12px 0 0">${t(S.settings.pushOn && pushSub ? 'nt.pushOn' : 'nt.limits')}</p></div>`}`;
 }
 
 /* ---------- help & partnership ---------- */

@@ -72,6 +72,12 @@ const main = page => page.evaluate(() => document.getElementById('main').innerTe
   await submit(page); await page.waitForTimeout(200);
   check('Напоминание добавляется', 'high', await page.evaluate(() => S.tasks.some(t => t.title === 'Таблетка от глистов')));
 
+  /* 3b. iPhone in Safari: install hint (push and storage need «На экран Домой») */
+  await page.evaluate(() => go('today')); await page.waitForTimeout(200);
+  check('На iPhone в Safari есть подсказка «Установите на экран Домой»', 'high', await page.isVisible('.install'));
+  await page.click('.install-x'); await page.waitForTimeout(200);
+  check('Подсказку можно скрыть', 'low', !(await page.isVisible('.install')));
+
   /* 4. Data survives a reload; export exists */
   await page.reload(); await page.waitForTimeout(600);
   check('Данные сохраняются после перезагрузки', 'critical', await page.evaluate(() => S.pets.length === 1 && S.tasks.length === 1));
