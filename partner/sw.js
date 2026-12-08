@@ -1,7 +1,7 @@
 // Pawly Partner service worker: installable app that opens instantly.
 // Network first (a reception screen must show fresh data), cache as offline fallback.
-const CACHE = 'pawly-partner-v3';
-const SHELL = ['./', './index.html', './partner.css', './partner.js', '../config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'pawly-partner-v4';
+const SHELL = ['./', './index.html', './partner.css', './partner.js', '../config.js', '../errors.js', '../vendor/sentry.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
