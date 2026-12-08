@@ -12,8 +12,8 @@ window.PAWLY_CONFIG = {
   vapidPublicKey: 'BBPGaicQZCPIe66FARtJO5Pu4hq63DfmpAvlVfao2ULY68rbzVi7M-hbUs_JX9yDS-B5Y-lwub1a2gEoGaqBwAs',
   partnerPhone: '+374 99 275834',
   // Accounts that see test tools (e.g. «Проверить push»). Your profile id from Supabase → Table Editor → profiles.
-  // Error tracking (errors.js): the DSN from Sentry → Settings → Projects → pawly → Client Keys (DSN).
+  // Error tracking (errors.js): the DSN from Sentry → Settings → Projects → pet-app → Client Keys (DSN).
   // Empty → error tracking is off. The DSN is meant to be public (it can only send reports, not read them).
-  sentryDsn: '',
+  sentryDsn: 'https://e15327e87b4da98a2bed4c458373ba60@o4512566294740992.ingest.de.sentry.io/4512566324035664',
   adminIds: ['f313fa60-7b51-49c6-8cb3-8cce36dc4b18']
 };
