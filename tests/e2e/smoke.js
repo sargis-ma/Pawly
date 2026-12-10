@@ -84,13 +84,17 @@ const main = page => page.evaluate(() => document.getElementById('main').innerTe
   check('Данные питомцев синхронизируются с аккаунтом (подробно: tests/e2e/sync.js)', 'critical',
     await page.evaluate(() => typeof syncPull === 'function' && typeof syncDirty === 'function'));
 
-  /* 5. Storage limit with photos */
-  const fill = await page.evaluate(() => {
-    const big = 'data:image/jpeg;base64,' + 'A'.repeat(380000); let n = 0;
-    for (let i = 0; i < 30; i++) { S.pets.push({ id: 'p' + i, name: 'P' + i, species: 'cat', photo: big }); try { localStorage.setItem('pawly-v1', JSON.stringify(S)); n++; } catch (e) { S.pets.pop(); break; } }
-    return n;
+  /* 5. Storage limit with photos (photos go to IndexedDB, the rest stays in localStorage) */
+  await page.evaluate(async () => {
+    for (let i = 0; i < 30; i++) {
+      const big = 'data:image/jpeg;base64,' + String(i).padStart(4, '0') + 'A'.repeat(380000);
+      S.pets.push({ id: 'p' + i, name: 'P' + i, species: 'cat', photo: big }); save();
+    }
+    await new Promise(r => setTimeout(r, 1500));
   });
-  check('Можно хранить фото у 15+ питомцев', 'medium', fill >= 15, `влезло фото только у ${fill} питомцев (лимит ~5 МБ браузера)`);
+  await page.reload(); await page.waitForTimeout(1500);
+  const fill = await page.evaluate(() => S.pets.filter(p => /^p\d+$/.test(p.id) && /^data:image\//.test(p.photo || '') && p.photo.includes(p.id.slice(1).padStart(4, '0'))).length);
+  check('Можно хранить фото у 15+ питомцев', 'medium', fill >= 15, `после перезагрузки фото у ${fill} из 30 питомцев`);
   await page.evaluate(() => { S.pets = S.pets.filter(p => !/^p\d+$/.test(p.id)); save(); });
 
   /* 6. Account + booking with a master (demo backend) */

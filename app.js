@@ -76,7 +76,7 @@ function toast(msg){ const el = document.getElementById('toast'); el.textContent
 /* ---------- state ---------- */
 let S, view = 'today', petSel = null, petTab = 'overview', hf = {kind:'all'}, expMonth = todayISO().slice(0,7);
 function load(){
-  try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); backfillClosed(); return; } } catch(e){}
+  try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); backfillClosed(); photosReady = photosLoad(); return; } } catch(e){}
   // first launch: an empty app (sample pets only on request: Profile → Data → «Демо-данные»)
   setLang((navigator.languages || [navigator.language || '']).some(l => /^hy\b/i.test(l)) ? 'hy' : DEFAULT_LANG); S = {settings:{unit:'kg',currency:'֏',lang:LANG}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save();
 }
@@ -87,7 +87,66 @@ function backfillClosed(){
   dates.forEach(d => S.pets.forEach(p => { if(allClosed(p.id, d)) S.closed[d+'|'+p.id] = true; }));
   save();
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); if(pushSub) pushSyncSoon(); if(typeof syncDirty === 'function') syncDirty(); return true; } catch(e){ toast(t('common.storageFull')); return false; } }
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(photosOut(S))); } catch(e){ toast(t('common.storageFull')); return false; }
+  if(pushSub) pushSyncSoon(); if(typeof syncDirty === 'function') syncDirty(); return true;
+}
+/* ---------- pet photos live in IndexedDB (room for hundreds), the rest in localStorage (~5 MB) ----------
+ * In memory every pet keeps its photo inline (data:image/...), so the rest of the app doesn't change.
+ * On disk the pet's photo field says 'idb' and the picture is in IndexedDB under the pet's id. */
+const PHOTO_IDB = 'idb', isPhotoData = v => /^data:image\//.test(v || '');
+let photoDB = null, photoSaved = {}, photosReady = Promise.resolve();
+function photoStore(){
+  if(photoDB) return photoDB;
+  return photoDB = new Promise((ok, fail) => {
+    if(!self.indexedDB) return fail(new Error('no indexedDB'));
+    const r = indexedDB.open('pawly-photos', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos');
+    r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error);
+  });
+}
+async function photoTx(mode, fn){
+  const db = await photoStore();
+  return new Promise((ok, fail) => { const tx = db.transaction('photos', mode), st = tx.objectStore('photos'), res = fn(st);
+    tx.oncomplete = () => ok(res && res.result); tx.onerror = tx.onabort = () => fail(tx.error); });
+}
+let photoIdbOk = !!self.indexedDB;
+// copy of S for localStorage: photos already in IndexedDB become 'idb'; new or changed photos are written there first
+function photosOut(state){
+  if(!photoIdbOk) return state;
+  const pets = (state.pets || []).map(p => {
+    if(!isPhotoData(p.photo)) return p;
+    const sig = p.photo.length + ':' + p.photo.slice(-32);
+    if(photoSaved[p.id] !== sig) photoWrite(p.id, p.photo, sig);
+    return photoSaved[p.id] === sig ? {...p, photo: PHOTO_IDB} : p;   // until IndexedDB confirms, keep it inline
+  });
+  const ids = new Set(pets.map(p => p.id));
+  Object.keys(photoSaved).forEach(id => { if(!ids.has(id) || !isPhotoData((state.pets.find(p => p.id === id) || {}).photo)) photoForget(id); });
+  return {...state, pets};
+}
+const photoPending = {};
+function photoWrite(id, data, sig){
+  if(photoPending[id] === sig) return; photoPending[id] = sig;
+  photoTx('readwrite', st => st.put(data, id)).then(() => {
+    if(photoPending[id] !== sig) return; delete photoPending[id];
+    photoSaved[id] = sig;
+    try { localStorage.setItem(KEY, JSON.stringify(photosOut(S))); } catch(e){}   // now the inline copy can leave localStorage
+  }).catch(e => { delete photoPending[id]; photoIdbOk = false; console.warn('photo store failed, keeping photos inline', e); });
+}
+function photoForget(id){ delete photoSaved[id]; photoTx('readwrite', st => st.delete(id)).catch(() => {}); }
+// after load(): put the pictures back into the pets ('idb' → data:image/...)
+async function photosLoad(){
+  const need = (S.pets || []).filter(p => p.photo === PHOTO_IDB);
+  if(!need.length && !(S.pets || []).some(p => isPhotoData(p.photo))) return;
+  try {
+    for(const p of need){
+      const data = await photoTx('readonly', st => st.get(p.id));
+      if(isPhotoData(data)){ p.photo = data; photoSaved[p.id] = data.length + ':' + data.slice(-32); } else delete p.photo;
+    }
+    if(need.length) render();
+    if((S.pets || []).some(p => isPhotoData(p.photo) && !photoSaved[p.id])) save();   // first run: move inline photos out of localStorage
+  } catch(e){ photoIdbOk = false; need.forEach(p => { delete p.photo; }); console.warn('photos not loaded', e); }
+}
 /* ---------- light / dark theme: 'system' follows the device, 'light'/'dark' are forced ---------- */
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => S.settings.theme === 'dark' || (S.settings.theme !== 'light' && darkMQ.matches);
