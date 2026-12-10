@@ -497,3 +497,11 @@ button.ad-stat{cursor:pointer}
 .ad-switch .knob{width:42px;height:26px}
 .ad-switch .knob::after{width:20px;height:20px}
 .ad-switch input:checked + .knob::after{transform:translateX(16px)}
+
+.ad-mfa{max-width:560px}
+.ad-mfa .e{font-size:40px}
+.ad-qr{display:block;width:200px;height:200px;margin:8px 0 12px;background:#fff;border-radius:16px;padding:8px}
+.ad-secret{font-size:13px;overflow-wrap:anywhere;background:var(--surface2);padding:3px 6px;border-radius:8px}
+.ad-code-form{margin-top:12px}
+.ad-code-form input{font-size:22px;letter-spacing:4px;max-width:220px}
+.ad-journal summary{cursor:pointer;list-style:none}

@@ -3,23 +3,23 @@
  * owner's personal account. Whether an account is admin is asked from the database (is_admin()),
  * and every number and button calls an admin_* function that refuses anyone else.
  * Russian only: it is the owner's tool. */
-const AD = {tab: 'overview', stats: null, apps: null, appsAll: false, partners: null, masters: null, users: null, q: '', busy: new Set(), who: null, is: false};
+const AD = {tab: 'overview', stats: null, apps: null, appsAll: false, partners: null, masters: null, users: null, q: '', busy: new Set(), who: null, is: false, mfa: null};
 ICONS.refresh = '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>';
 // is the signed-in account an admin? asked once per account, then the screen re-renders
 function amAdmin(){
   if(!LIVE || !M.me) return false;
   if(AD.who !== M.me.id){
-    AD.who = M.me.id; AD.is = false; AD.checked = false; adReset();
+    AD.who = M.me.id; AD.is = false; AD.checked = false; AD.mfa = null; adReset();
     API.rpc('is_admin').then(v => v, () => false).then(v => { if(AD.who === M.me?.id){ AD.is = !!v; AD.checked = true; if(AD.is || view === 'admin') render(); } });
   }
   return AD.is;
 }
-function adReset(){ AD.stats = AD.apps = AD.partners = AD.masters = AD.users = null; }
+function adReset(){ AD.stats = AD.apps = AD.partners = AD.masters = AD.users = AD.journal = null; }
 function adNeed(key, fn){
   if(AD[key] != null) return AD[key];
   if(!AD.busy.has(key)){
     AD.busy.add(key);
-    fn().then(v => v ?? [], e => { console.error(e); return {error: adErr(e)}; })
+    fn().then(v => v ?? [], e => { console.error(e); if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; } return {error: adErr(e)}; })
       .then(v => { AD[key] = v; AD.busy.delete(key); if(view === 'admin' || view === 'profile') render(); });
   }
   return null;
@@ -27,6 +27,7 @@ function adNeed(key, fn){
 const adErr = e => {
   const m = String(e?.message || e || '');
   if(/not admin/.test(m)) return 'У этого аккаунта нет прав админа.';
+  if(/mfa required/.test(m)) return 'Нужен код из приложения. Откройте админ-панель ещё раз.';
   if(/Could not find the function|does not exist|PGRST202/.test(m)) return 'Сначала запустите supabase/admin.sql в Supabase.';
   if(/no user/.test(m)) return 'Нет аккаунта с такой почтой. Пусть клиника сначала зарегистрируется в Pawly этой почтой.';
   if(/is master/.test(m)) return 'Это аккаунт мастера. Сначала снимите роль мастера во вкладке «Мастера».';
@@ -38,7 +39,7 @@ const adErr = e => {
 };
 async function adRun(fn, okMsg){
   try { await fn(); adReset(); if(okMsg) toast(okMsg); render(); return true; }
-  catch(e){ console.error(e); toast(adErr(e)); return false; }
+  catch(e){ console.error(e); if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; render(); } toast(adErr(e)); return false; }
 }
 function setAdTab(k){ AD.tab = k; if(k === 'overview') AD.stats = null; render(); window.scrollTo(0, 0); }
 const adErrorCard = msg => `<div class="card empty"><div class="e">⚠️</div><p>${esc(msg)}</p><button class="btn" onclick="adReset();render()">${t('common.tryAgain')}</button></div>`;
@@ -48,9 +49,61 @@ const adPhone = p => { const d = String(p || '').replace(/[^\d]/g, ''); return d
 // entry in Profile, only for the admin account
 function adminEntry(){
   if(!amAdmin()) return '';
-  const st = AD.stats && !AD.stats.error ? AD.stats : adNeed('stats', () => API.rpc('admin_stats')), n = st && !st.error ? st.apps_pending : 0;
+  const st = AD.stats && !AD.stats.error ? AD.stats : null, n = st ? st.apps_pending : 0;
   return `<div class="card tone-lav" style="margin-bottom:16px"><div class="list"><div class="li click" onclick="go('admin')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('admin')">
     <div class="ic">${icon('key')}</div><div class="grow"><div class="t">Админ-панель</div><div class="muted sm">Статистика, заявки мастеров, партнёры</div></div>${n ? `<span class="badge">${n}</span>` : ''}<span class="muted">›</span></div></div></div>`;
+}
+
+/* ---------- second factor: a 6-digit code from an authenticator app, again every 12 hours ----------
+ * The database refuses every admin_* call without it (supabase/admin.sql → admin_guard), this only shows the steps. */
+const MFA_HOURS = 12;
+async function adMfaCheck(){
+  try {
+    await API.init(); const mfa = API.sb.auth.mfa;
+    const [{data: aal}, {data: f}] = await Promise.all([mfa.getAuthenticatorAssuranceLevel(), mfa.listFactors()]);
+    const fresh = !AD.forceCode && aal?.currentLevel === 'aal2' && (aal.currentAuthenticationMethods || []).some(m => m.method === 'totp' && m.timestamp * 1000 > Date.now() - MFA_HOURS * 36e5);
+    const totp = (f?.totp || []).find(x => x.status === 'verified');
+    AD.mfa = fresh ? 'ok' : totp ? {need: 'code', factorId: totp.id} : {need: 'enroll'};
+  } catch(e){ console.error(e); AD.mfa = {need: 'error'}; }
+  render();
+}
+async function adEnroll(){
+  try {
+    await API.init(); const mfa = API.sb.auth.mfa;
+    const {data: f} = await mfa.listFactors();   // forget half-finished attempts
+    for(const x of (f?.all || []).filter(x => x.status !== 'verified')) await mfa.unenroll({factorId: x.id});
+    const {data, error} = await mfa.enroll({factorType: 'totp', friendlyName: 'Pawly admin ' + new Date().toISOString().slice(0, 10)});
+    if(error) throw error;
+    AD.mfa = {need: 'enroll', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret}; render();
+  } catch(e){ console.error(e); toast('Не получилось начать. Проверьте, что в Supabase включена двухфакторная защита (TOTP).'); }
+}
+async function adVerify(f){
+  const code = f.code.value.replace(/\D/g, ''), btn = f.querySelector('button.primary');
+  if(code.length !== 6) return toast('Введите 6 цифр из приложения');
+  btn.disabled = true; btn.classList.add('busy');
+  try {
+    await API.init(); const {error} = await API.sb.auth.mfa.challengeAndVerify({factorId: AD.mfa.factorId, code});
+    if(error) throw error;
+    AD.mfa = null; AD.forceCode = false; adReset(); toast('Готово, админка открыта'); render();
+  } catch(e){ console.error(e); toast('Код не подошёл. Введите новый код из приложения.'); btn.disabled = false; btn.classList.remove('busy'); f.code.value = ''; f.code.focus(); }
+}
+function adMfaCard(){
+  if(AD.mfa == null){ adMfaCheck(); return loadingCard(); }
+  const m = AD.mfa, codeForm = label => `<form class="ad-code-form" onsubmit="event.preventDefault();adVerify(this)">
+      <label class="fld"><span>${label}</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" required></label>
+      <button class="btn primary">Подтвердить</button></form>`;
+  if(m.need === 'code') return `<div class="card ad-mfa"><div class="e">🔐</div><h2>Код из приложения</h2>
+    <p class="muted">Откройте Google Authenticator (или другое приложение для кодов) и введите 6 цифр для Pawly. Код спрашивается раз в ${MFA_HOURS} часов.</p>${codeForm('Код')}</div>`;
+  if(m.need === 'enroll' && m.qr) return `<div class="card ad-mfa"><h2>Шаг 2. Отсканируйте QR-код</h2>
+    <p class="muted">В Google Authenticator нажмите «+» → «Сканировать QR-код». Если сканировать нечем (вы на этом же телефоне), выберите «Ввести ключ» и вставьте ключ ниже.</p>
+    <img class="ad-qr" src="${esc(m.qr)}" alt="QR-код для приложения с кодами">
+    <p class="sm">Ключ: <code class="ad-secret">${esc(m.secret)}</code> <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${esc(m.secret)}').then(() => toast('Ключ скопирован'))">Копировать</button></p>
+    ${codeForm('Шаг 3. Введите 6 цифр, которые показало приложение')}</div>`;
+  if(m.need === 'enroll') return `<div class="card ad-mfa"><div class="e">🔐</div><h2>Включите защиту админки</h2>
+    <p>Админка открывается только с <b>кодом из телефона</b>, а не только с паролем. Даже если кто-то узнает ваш пароль или войдёт в почту, без вашего телефона он в админку не попадёт.</p>
+    <p class="muted"><b>Шаг 1.</b> Установите на телефон бесплатное приложение <b>Google Authenticator</b> (App Store / Google Play). Потом нажмите кнопку.</p>
+    <button class="btn primary" onclick="adEnroll()">Подключить код</button></div>`;
+  return adErrorCard('Не получилось проверить защиту. Проверьте интернет.');
 }
 
 function vAdmin(){
@@ -58,6 +111,7 @@ function vAdmin(){
   if(M.me === undefined) return back + loadingCard();
   if(!LIVE || !M.me) return back + `<div class="card empty"><div class="e">🔒</div><p>Войдите с админ-почтой, чтобы открыть админ-панель.</p>${LIVE ? `<button class="btn primary" onclick="openAuth('signin')">${t('mk.signin')}</button>` : ''}</div>`;
   if(!amAdmin()) return back + (AD.checked ? `<div class="card empty"><div class="e">🔒</div><p>Этот раздел только для админ-аккаунта.</p></div>` : loadingCard());
+  if(AD.mfa !== 'ok') return `${back}<h1>Админ-панель</h1><p class="sub">${esc(M.me.email || '')}</p>${adMfaCard()}`;
   const st = AD.stats && !AD.stats.error ? AD.stats : null, pend = st ? st.apps_pending : 0;
   const tabs = [['overview', 'Обзор'], ['apps', 'Заявки' + (pend ? ` · ${pend}` : '')], ['partners', 'Партнёры'], ['masters', 'Мастера'], ['users', 'Люди']];
   const body = {overview: adOverview, apps: adApps, partners: adPartners, masters: adMasters, users: adUsers}[AD.tab] || adOverview;
@@ -100,7 +154,16 @@ function adOverview(){
       <p class="muted sm" style="margin:10px 0 0">Только у тех, кто вошёл в аккаунт: без входа питомцы хранятся лишь на телефоне.</p></div>
     <div class="card"><h2>Больше всего записей за 30 дней</h2>${top}</div>
   </div>
+  ${adJournal()}
   <p class="muted sm" style="text-align:center;margin-top:16px">Отзывов: ${num(s.reviews)} · Доставлено заказов на ${mkPrice(s.orders_sum || 0)}</p>`;
+}
+const AD_ACT = {'approve master': '✅ Одобрил мастера', 'reject master': '✖️ Отклонил заявку', 'add partner': '➕ Добавил партнёра', 'hide partner': '🙈 Скрыл партнёра', 'show partner': '👁 Показал партнёра', 'remove master': '➖ Снял роль мастера'};
+function adJournal(){
+  const j = adNeed('journal', () => API.rpc('admin_journal'));
+  if(!j || j.error) return '';
+  const what = x => { const d = x.details || {}; return esc(d.name || d.email || '') + (d.note ? ` <span class="muted">· ${esc(d.note)}</span>` : ''); };
+  return `<details class="card ad-journal" style="margin-top:16px"><summary><h2 style="display:inline">Журнал действий</h2> <span class="muted sm">${j.length ? 'последние ' + j.length : 'пока пусто'}</span></summary>
+    ${j.map(x => `<div class="ad-row"><span class="grow">${AD_ACT[x.action] || esc(x.action)} ${what(x)}<div class="muted sm">${adWhen(x.at)} · ${esc(x.email || '')}</div></span></div>`).join('')}</details>`;
 }
 // one series → one color, no legend; hover/tap shows the exact day
 function adBars(days){
@@ -198,9 +261,9 @@ function adUsers(){
   if(!list) return box + loadingCard();
   if(list.error) return box + adErrorCard(list.error);
   if(!list.length) return box + `<div class="card empty"><p>Никого не нашли.</p></div>`;
-  return box + `<p class="muted sm" style="margin:0 0 8px">${AD.q ? 'Найдено' : 'Последние регистрации'}: ${list.length}${list.length >= 100 ? ' (показаны первые 100)' : ''}</p>
+  return box + `<p class="muted sm" style="margin:0 0 8px">${AD.q ? 'Найдено' : 'Последние регистрации'}: ${list.length}${list.length >= 100 ? ' (показаны первые 100)' : ''}. «Хозяин», «Мастер», «Компания» — тип аккаунта; «Админ» — доступ к этой панели. Админы не входят в статистику.</p>
   <div class="card"><div class="list">${list.map(u => `<div class="li">
-    <div class="grow"><div class="t">${esc(u.name || 'Без имени')} <span class="pill ${u.role === 'owner' ? '' : 'ok'}">${AD_ROLE[u.role] || esc(u.role)}</span></div>
+    <div class="grow"><div class="t">${esc(u.name || 'Без имени')} ${u.is_admin ? '<span class="pill warn">Админ</span> ' : ''}<span class="pill ${u.role === 'owner' ? '' : 'ok'}">${AD_ROLE[u.role] || esc(u.role)}</span></div>
       <div class="muted sm">${esc(u.email)}</div>
       <div class="muted sm">с ${adDate(u.created_at)} · питомцев: ${num(u.pets)}${u.has_push ? ' · push вкл.' : ''}${u.last_sign_in ? ' · вход ' + adDate(u.last_sign_in) : ''}</div></div>
   </div>`).join('')}</div></div>`;
