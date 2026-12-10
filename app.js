@@ -373,7 +373,7 @@ function lastGrooming(pid){
   const d = [...S.health.filter(h => h.petId===pid && h.kind==='grooming'), ...S.expenses.filter(e => e.petId===pid && e.category==='grooming')].map(x => x.date).sort().at(-1);
   return d || null;
 }
-function findPlaces(type){ Object.assign(pf, {type, q:'', district:'all', openNow:false}); go('services'); }
+function findPlaces(type){ Object.assign(pf, {type, q:'', district:'all', openNow:false}); MK.mode = 'places'; go('services'); }
 function nudges(){
   const td = todayISO(), out = [];
   S.health.filter(h => (h.kind==='vaccine' || h.kind==='medication') && h.nextDue && !superseded(h) && pet(h.petId) && diffDays(td, h.nextDue) <= 14).forEach(h => {
