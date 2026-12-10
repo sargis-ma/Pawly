@@ -1,4 +1,4 @@
-/* Pawly error tracking (Sentry). Used by both apps: Pawly (/) and Pawly Partner (/partner/).
+/* Pawly error tracking (Sentry). Used by both apps: Pawly (/) and Pawly Partner (/partner/) and Pawly Admin (/admin/).
  * Turned on by `sentryDsn` in config.js; empty → nothing is loaded or sent.
  * What is sent: the error text, where in the code it happened, browser/OS, which screen (no ?query or #hash).
  * What is NOT sent: names, e-mails, phones, pet data, IP address, login tokens, console text.
@@ -12,7 +12,7 @@
   const local = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
   if(local && !test) return;                                            // don't report while developing on a computer
 
-  const APP = /\/partner\//.test(location.pathname) ? 'partner' : 'pawly';
+  const APP = /\/partner\//.test(location.pathname) ? 'partner' : /\/admin\//.test(location.pathname) ? 'admin' : 'pawly';
   const LIMIT = 20;                                                     // at most 20 reports per visit (protects the free quota)
   let sent = 0;
 

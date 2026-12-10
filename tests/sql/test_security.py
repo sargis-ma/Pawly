@@ -272,6 +272,76 @@ test('Аноним не может вызвать удаление аккаун�
 ok, r = try_sql(owner_a, "update public.profiles set avatar=%s where id=%s", ('x' * 590000, owner_a))
 test('Аватар в базе ограничен разумным размером (<100 КБ)', 'low', not ok, 'принят аватар 590 КБ — 1000 таких забьют бесплатную базу' if ok else '')
 
+
+# 12. admin panel (supabase/admin.sql)
+boss = signup('boss@test.am', {'name': 'Boss'})
+q("insert into app_admins(user_id) values (%s)", (boss,))
+for fn in ["admin_stats()", "admin_applications('all')", "admin_partners()", "admin_masters()", "admin_users('')"]:
+    ok, r = try_sql(owner_a, f"select * from public.{fn}")
+    test(f'Обычный пользователь не видит {fn}', 'critical', not ok and 'not admin' in str(r), str(r))
+    ok, r = try_sql(None, f"select * from public.{fn}")
+    test(f'Аноним не видит {fn}', 'critical', not ok, str(r))
+    ok, r = try_sql(boss, f"select * from public.{fn}")
+    test(f'Админ видит {fn}', 'critical', ok, '' if ok else r)
+ok, r = try_sql(owner_a, "select public.is_admin()")
+test('is_admin() = false для обычного', 'high', ok and r == [(False,)], str(r))
+ok, r = try_sql(boss, "select public.is_admin()")
+test('is_admin() = true для админа', 'high', ok and r == [(True,)], str(r))
+ok, r = try_sql(owner_a, "select * from public.app_admins")
+test('Список админов не читается через API', 'critical', not ok, str(r))
+ok, r = try_sql(owner_a, "insert into public.app_admins(user_id) values (%s)", (owner_a,))
+test('Нельзя сделать себя админом', 'critical', not ok, str(r))
+
+# application → push to admin → approve
+q("insert into push_subscriptions(endpoint,p256dh,auth,user_id) values ('https://push.test/boss','k','a',%s)", (boss,))
+q("insert into push_subscriptions(endpoint,p256dh,auth,user_id) values ('https://push.test/dana','k','a',null)")
+dana = signup('dana@test.am', {'name': 'Dana'})
+q("update push_subscriptions set user_id=%s where endpoint='https://push.test/dana'", (dana,))
+ok, r = try_sql(dana, "insert into public.master_applications(user_id,services,districts,experience,phone) values (%s,'{walking}','{Центр}','5 лет','+37499000000')", (dana,))
+test('Хозяин подаёт заявку мастера', 'high', ok, '' if ok else r)
+n = q("select count(*) from push_queue where endpoint='https://push.test/boss' and key like 'a|%%'")[0][0]
+test('Админу приходит push о новой заявке', 'high', n == 1, f'push в очереди: {n}')
+app_id = q("select id from master_applications where user_id=%s and status='pending'", (dana,))[0][0]
+ok, r = try_sql(dana, "select public.admin_answer_application(%s, true, '')", (app_id,))
+test('Сам себя одобрить нельзя', 'critical', not ok and 'not admin' in str(r), str(r))
+ok, r = try_sql(boss, "select email, name, phone from public.admin_applications('pending') where user_id=%s", (dana,))
+test('Админ видит заявку с почтой и телефоном', 'high', ok and r == [('dana@test.am', 'Dana', '+37499000000')], str(r))
+ok, r = try_sql(boss, "select public.admin_answer_application(%s, true, '')", (app_id,))
+test('Админ одобряет заявку', 'critical', ok, '' if ok else r)
+role = q("select role, verified, is_listed from profiles where id=%s", (dana,))[0]
+test('После одобрения — проверенный мастер в каталоге', 'high', role == ('specialist', True, True), str(role))
+n = q("select count(*) from push_queue where endpoint='https://push.test/dana' and key like 'm|%%'")[0][0]
+test('Мастеру приходит push об одобрении', 'medium', n == 1, f'push: {n}')
+ok, r = try_sql(boss, "select public.admin_answer_application(%s, false, 'x')", (app_id,))
+test('Уже решённую заявку второй раз не изменить', 'medium', not ok and 'state' in str(r), str(r))
+ok, r = try_sql(boss, "select public.admin_remove_master(%s)", (dana,))
+test('Админ может снять роль мастера', 'medium', ok and q("select role from profiles where id=%s", (dana,))[0][0] == 'owner', str(r))
+ok, r = try_sql(dana, "insert into public.master_applications(user_id,services,districts,experience,phone) values (%s,'{walking}','{Центр}','ещё раз','')", (dana,))
+app2 = q("select id from master_applications where user_id=%s and status='pending'", (dana,))[0][0]
+ok, r = try_sql(boss, "select public.admin_answer_application(%s, false, 'Мало опыта')", (app2,))
+st = q("select status, admin_note from master_applications where id=%s", (app2,))[0]
+test('Админ отклоняет заявку с причиной', 'high', ok and st == ('rejected', 'Мало опыта'), str(r) + str(st))
+
+# partners
+eva = signup('eva-clinic@test.am', {'name': 'Eva'})
+ok, r = try_sql(owner_a, "select public.admin_add_partner('eva-clinic@test.am','Eva Vet',array['vet'])")
+test('Обычный пользователь не может сделать партнёра', 'critical', not ok and 'not admin' in str(r), str(r))
+ok, r = try_sql(boss, "select public.admin_add_partner('nobody@test.am','X',array['vet'])")
+test('Партнёр по несуществующей почте — понятная ошибка', 'low', not ok and 'no user' in str(r), str(r))
+ok, r = try_sql(boss, "select public.admin_add_partner('eva-clinic@test.am','Eva Vet',array['bad'])")
+test('Неверный вид партнёра не проходит', 'low', not ok and 'kinds' in str(r), str(r))
+ok, r = try_sql(boss, "select public.admin_add_partner('EVA-clinic@test.am','Eva Vet',array['vet','grooming'])")
+test('Админ добавляет клинику-партнёра', 'critical', ok, '' if ok else r)
+sid = r[0][0] if ok else None
+ok, r = try_sql(boss, "select name, kinds, email, is_listed from public.admin_partners() where shop_id=%s", (sid,))
+test('Новый партнёр в списке и в каталоге', 'high', ok and r == [('Eva Vet', ['vet', 'grooming'], 'eva-clinic@test.am', True)], str(r))
+ok, r = try_sql(boss, "select public.admin_partner_listed(%s, false)", (sid,))
+test('Админ скрывает партнёра из каталога', 'medium', ok and q("select is_listed from shops where id=%s", (sid,))[0][0] is False, str(r))
+ok, r = try_sql(eva, "select public.admin_partner_listed(%s, true)", (sid,))
+test('Партнёр сам себя не вернёт через админ-функцию', 'high', not ok, str(r))
+ok, r = try_sql(boss, "select public.admin_stats()->>'partners', public.admin_stats()->>'apps_total'")
+test('Статистика считает партнёров и заявки', 'medium', ok and int(r[0][0]) >= 1 and int(r[0][1]) >= 2, str(r))
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]
