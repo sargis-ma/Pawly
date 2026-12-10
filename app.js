@@ -78,8 +78,10 @@ let S, view = 'today', petSel = null, petTab = 'overview', hf = {kind:'all'}, ex
 function load(){
   try { const r = localStorage.getItem(KEY); if(r){ S = JSON.parse(r); S.settings ||= {unit:'kg',currency:'֏'}; setLang(S.settings.lang || DEFAULT_LANG); backfillClosed(); photosReady = photosLoad(); return; } } catch(e){}
   // first launch: an empty app (sample pets only on request: Profile → Data → «Демо-данные»)
-  setLang((navigator.languages || [navigator.language || '']).some(l => /^hy\b/i.test(l)) ? 'hy' : DEFAULT_LANG); S = {settings:{unit:'kg',currency:'֏',lang:LANG}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save();
+  setLang((navigator.languages || [navigator.language || '']).some(l => /^hy\b/i.test(l)) ? 'hy' : DEFAULT_LANG); S = freshState(); save();
 }
+// an empty app; keep = settings carried over (e.g. this device's theme after signing out)
+function freshState(keep = {}){ return {settings:{unit:'kg',currency:'֏',lang:LANG, ...keep}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; }
 // First run after the rings update: rebuild past "all rings closed" days from the existing checkmarks.
 function backfillClosed(){
   if(S.closed) return; S.closed = {};
@@ -132,6 +134,12 @@ function photoWrite(id, data, sig){
     photoSaved[id] = sig;
     try { localStorage.setItem(KEY, JSON.stringify(photosOut(S))); } catch(e){}   // now the inline copy can leave localStorage
   }).catch(e => { delete photoPending[id]; photoIdbOk = false; console.warn('photo store failed, keeping photos inline', e); });
+}
+// signing out: the previous account's pet photos leave this phone
+async function photosClear(){
+  photoSaved = {}; Object.keys(photoPending).forEach(k => delete photoPending[k]);
+  if(!self.indexedDB) return;
+  try { await photoTx('readwrite', st => st.clear()); } catch(e){ console.warn('photos not cleared', e); }
 }
 function photoForget(id){ delete photoSaved[id]; photoTx('readwrite', st => st.delete(id)).catch(() => {}); }
 // after load(): put the pictures back into the pets ('idb' → data:image/...)
@@ -1002,6 +1010,12 @@ function pushSyncSoon(){ clearTimeout(pushSyncTimer); pushSyncTimer = setTimeout
 async function pushTest(){
   try { await API.rpc('push_test', {p_endpoint:pushSub.endpoint, p_auth:pushSub.keys.auth}); toast(t('nt.pushTestSent')); } catch(e){ toast(t('nt.pushFail')); }
 }
+// signing out: this phone stops getting the account's reminders and booking news (the server forgets the subscription)
+async function pushLeave(){
+  const sub = pushSub; pushSub = null; pushSynced = ''; clearTimeout(pushSyncTimer);
+  if(!sub) return;
+  try { await API.rpc('push_unsubscribe', {p_endpoint:sub.endpoint, p_auth:sub.keys.auth}); } catch(e){ console.warn('push unsubscribe failed', e); }
+}
 function askNotifyPermission(){ if(!('Notification' in window)) return; Notification.requestPermission().then(() => { pushSetup().then(render); render(); }); }
 // the project owner's accounts (config.js adminIds): test buttons only for them
 const isAdmin = () => !!M.me && ((window.PAWLY_CONFIG || {}).adminIds || []).includes(M.me.id);
@@ -1095,8 +1109,10 @@ function deleteAccount(){
     fields: [{k:'confirm', l:t('acc.typeWord'), req:1, ph:t('acc.word')}],
     onSubmit: async d => {
       if(d.confirm.trim().toUpperCase() !== t('acc.word').toUpperCase()){ toast(t('acc.typeWordHint')); return false; }
+      await pushLeave();
       try { await API.deleteAccount(); } catch(e){ toast(errText(e)); return false; }
-      M.me = null; mkReset(); shReset(); toast(t('acc.deleted')); setTimeout(() => go('profile'), 0); return true;
+      M.me = null; mkReset(); shReset(); if(LIVE) await syncForget(); pushSetup();
+      toast(t('acc.deleted')); setTimeout(() => go('profile'), 0); return true;
     }});
 }
 

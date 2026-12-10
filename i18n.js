@@ -113,7 +113,7 @@ const I18N = {
 
     /* profile */
     'profile.title': 'Профиль', 'profile.back': '← Профиль', 'profile.expenses': 'Расходы', 'profile.expensesSub': 'Сколько стоят питомцы: по месяцам, категориям и питомцам',
-    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · ☁️ данные сохраняются в вашем аккаунте', 'sync.choose': 'В аккаунте уже есть питомцы: {names}.\n\nОК — загрузить данные из аккаунта.\nОтмена — оставить данные этого телефона (они заменят данные в аккаунте).',
+    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · ☁️ данные сохраняются в вашем аккаунте', 'sync.unsaved': 'Последние изменения ещё не сохранились в аккаунте (нет интернета?).\n\nОК — всё равно выйти (эти изменения пропадут с телефона).\nОтмена — остаться и попробовать позже.', 'sync.choose': 'В аккаунте уже есть питомцы: {names}.\n\nОК — загрузить данные из аккаунта.\nОтмена — оставить данные этого телефона (они заменят данные в аккаунте).',
 
     /* expenses */
     'exp.title': 'Расходы', 'exp.sub': 'Сколько на самом деле стоят питомцы', 'exp.add': '+ Добавить расход',
@@ -469,7 +469,7 @@ const I18N = {
     'place.updated': 'Prices updated {date} · may change, check with the place.',
 
     'profile.title': 'Profile', 'profile.back': '← Profile', 'profile.expenses': 'Expenses', 'profile.expensesSub': 'What your pets cost: by month, category and pet',
-    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · ☁️ your data is saved to your account', 'sync.choose': 'Your account already has pets: {names}.\n\nOK: load the data from your account.\nCancel: keep this phone\'s data (it will replace the account copy).',
+    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · ☁️ your data is saved to your account', 'sync.unsaved': 'Your latest changes are not saved to your account yet (no internet?).\n\nOK: sign out anyway (these changes will be lost on this phone).\nCancel: stay signed in and try later.', 'sync.choose': 'Your account already has pets: {names}.\n\nOK: load the data from your account.\nCancel: keep this phone\'s data (it will replace the account copy).',
 
     'exp.title': 'Expenses', 'exp.sub': 'Know what your pets really cost', 'exp.add': '+ Add expense',
     'exp.total': 'Total this month', 'exp.purchases': 'Purchases', 'exp.vsPrev': 'vs. previous month',
@@ -947,6 +947,7 @@ const I18N = {
     "profile.settingsSub": "Լեզու, միավորներ, պահուստային պատճեն",
     "profile.footer": "Pawly · տվյալները պահվում են այս սարքում։ Մուտք գործեք՝ դրանք ձեր հաշվում պահելու համար",
     "profile.footerCloud": "Pawly · ☁️ ձեր տվյալները պահվում են ձեր հաշվում",
+    "sync.unsaved": "Վերջին փոփոխությունները դեռ չեն պահվել հաշվում (ինտերնետ չկա՞)։\n\nOK՝ միևնույն է դուրս գալ (այս փոփոխությունները կկորչեն հեռախոսից)։\nՉեղարկել՝ մնալ և փորձել ավելի ուշ։",
     "sync.choose": "Ձեր հաշվում արդեն կան կենդանիներ՝ {names}։\n\nOK՝ բեռնել տվյալները հաշվից։\nՉեղարկել՝ պահել այս հեռախոսի տվյալները (դրանք կփոխարինեն հաշվի պատճենը)։",
     "exp.title": "Ծախսեր",
     "exp.sub": "Իմացեք, թե իրականում որքան են արժենում ձեր կենդանիները",

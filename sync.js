@@ -93,6 +93,26 @@ async function syncApply(remote){
   render();
 }
 
+// before signing out: send what is not in the account yet; false if it could not be sent (e.g. no internet)
+async function syncFlush(){
+  clearTimeout(SY.timer);
+  for(let i = 0; i < 50 && (SY.busy || SY.pulling); i++) await new Promise(r => setTimeout(r, 100));
+  if(SY.meta.dirty) await syncPush();
+  return !SY.meta.dirty;
+}
+
+// leaving an account: this phone forgets its data (it stays in the account). Kept: language, theme, push and install choices.
+async function syncForget(){
+  clearTimeout(SY.timer);
+  const keep = Object.fromEntries(['lang', 'theme', 'pushOn', 'installHidden'].filter(k => S.settings && k in S.settings).map(k => [k, S.settings[k]]));
+  await photosClear();
+  S = freshState(keep);
+  SY.meta = {}; syncSaveMeta();
+  SY.applying = true; try { save(); } finally { SY.applying = false; }
+  if(typeof CART !== 'undefined'){ CART = []; saveCart(); }
+  render();
+}
+
 // after sign-in and when the app opens / comes back: get the account's copy and decide what to keep
 async function syncPull(){
   await photosReady;
@@ -101,6 +121,8 @@ async function syncPull(){
   try {
     const remote = await API.loadData();
     const sameUser = SY.meta.uid === M.me.id;
+    // the phone still holds another account's data (e.g. the session ended without «Выйти»): never mix it in
+    if(!sameUser && SY.meta.uid){ await syncForget(); if(remote) await syncApply(remote); return; }
     if(!remote){ if(hasPetData(S) || sameUser) await syncPush(true); return; }
     if(!sameUser){
       // first time this account is used on this phone
