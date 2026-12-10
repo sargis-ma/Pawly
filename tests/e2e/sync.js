@@ -134,19 +134,68 @@ const cloud = who => DB.user_data.find(r => r.user_id === who);
   await A.evaluate(() => { S.pets = S.pets.filter(p => p.id !== 'rex'); save(); }); await A.waitForTimeout(2800);
   check('Удалили питомца — его фото удаляется и с сервера', !DB.pet_photos.some(r => r.pet_id === 'rex' && r.user_id === 'anna'));
 
-  // Sign out keeps data on the phone
+  // Sign out: the phone forgets the account's data, the account keeps it
   await A.evaluate(() => { S.pets.push({ id: 'p2', name: 'Тузик', species: 'dog' }); save(); }); await A.waitForTimeout(2800);
   await A.evaluate(() => signOut()); await A.waitForTimeout(500);
-  check('После выхода данные остаются на телефоне', (await pets(A)).includes('Тузик'));
+  check('После выхода питомцы аккаунта пропадают с телефона', !(await pets(A)).length, (await pets(A)).join());
+  check('…но остаются в аккаунте', cloud('anna').data.pets.some(p => p.name === 'Тузик'));
   await A.evaluate(() => { S.pets.push({ id: 'p3', name: 'Шарик', species: 'dog' }); save(); }); await A.waitForTimeout(2800);
   check('После выхода изменения в аккаунт не уходят', !cloud('anna').data.pets.some(p => p.name === 'Шарик'));
+
+  // Zina signs out, Sargis signs in on the same phone: nothing of Zina's is left
+  const Z = await phone();
+  await signIn(Z, 'zina');
+  await Z.evaluate(ph => { S.settings.ownerName = 'Зина'; S.settings.ownerPhoto = ph; S.settings.theme = 'dark';
+    S.pets.push({ id: 'z1', name: 'Пушок', species: 'cat', photo: ph }); S.reminders.push({ id: 'zr', title: 'Ветеринар Зины', date: '2030-01-01', time: '10:00' });
+    S.settings.bookCache = [{ id: 'b1', status: 'accepted', date: '2030-01-02', time: '11:00', service: 'Груминг Зины', provider_name: 'Салон' }]; CART = [{ id: 'x', qty: 1 }]; saveCart(); save(); }, PHOTO);
+  await Z.waitForTimeout(2800);
+  check('Данные Зины сохранились в её аккаунте', cloud('zina')?.data?.settings?.ownerName === 'Зина' && cloud('zina').data.pets[0]?.name === 'Пушок');
+  await Z.evaluate(() => signOut()); await Z.waitForTimeout(800);
+  const after = await Z.evaluate(async () => ({
+    name: ownerName(), pets: S.pets.length, rem: S.reminders.length, photo: !!S.settings.ownerPhoto, book: (S.settings.bookCache || []).length,
+    cart: CART.length, theme: S.settings.theme, disk: localStorage.getItem(KEY), meta: localStorage.getItem(SYNC_KEY),
+    idb: await photoTx('readonly', st => st.count()) }));
+  check('После выхода имя Зины пропало', after.name === '', after.name);
+  check('После выхода нет питомцев, напоминаний, фото, записей и корзины Зины', !after.pets && !after.rem && !after.photo && !after.book && !after.cart, JSON.stringify(after).slice(0, 200));
+  check('После выхода в памяти телефона ничего от Зины', !/Зина|Пушок|Груминг/.test(after.disk + after.meta) && after.idb === 0, `idb=${after.idb}`);
+  check('Тема телефона после выхода остаётся', after.theme === 'dark');
+  await signIn(Z, 'sargis');
+  await Z.waitForTimeout(800);
+  const sar = await Z.evaluate(() => ({ name: ownerName(), pets: S.pets.map(p => p.name), shown: document.body.innerText }));
+  check('Саркис входит — видит своё имя, а не «Зина»', sar.name === 'sargis' && !/Зина/.test(sar.shown), sar.name);
+  check('Саркис не видит питомцев Зины', !sar.pets.length, sar.pets.join());
+  check('Ничего от Зины не ушло в аккаунт Саркиса', !/Зина|Пушок/.test(JSON.stringify(cloud('sargis') || {})));
+  check('При смене аккаунта Pawly ничего не спрашивает', !Z.dialogs.length, Z.dialogs.join(' | '));
+  await Z.evaluate(() => signOut()); await Z.waitForTimeout(500);
+  await signIn(Z, 'zina'); await Z.waitForTimeout(800);
+  check('Зина снова входит — её данные возвращаются из аккаунта', (await pets(Z)).join() === 'Пушок📷' && await Z.evaluate(() => ownerName()) === 'Зина', (await pets(Z)).join());
+
+  // The session ended without «Выйти» (e.g. expired), then another account signs in: the old data is not mixed in
+  const E = await phone(true);
+  await signIn(E, 'zina'); await E.waitForTimeout(500);
+  await E.evaluate(() => localStorage.removeItem('fake-uid'));
+  await E.reload(); await E.waitForTimeout(900);
+  if (process.env.DEBUG) console.log('E before', await E.evaluate(() => JSON.stringify({ meta: SY.meta, me: M.me, pets: S.pets.length })));
+  await signIn(E, 'pavel'); await E.waitForTimeout(800);
+  if (process.env.DEBUG) console.log('E after', await E.evaluate(() => JSON.stringify({ meta: SY.meta, me: M.me, pets: S.pets.length })));
+  check('Сессия закончилась сама — новый аккаунт не получает чужих питомцев', !(await pets(E)).length && !E.dialogs.length, (await pets(E)).join() + ' ' + E.dialogs.join('|'));
+  check('…и в аккаунт Павла ничего чужого не ушло', !/Пушок|Зина/.test(JSON.stringify(cloud('pavel') || {})));
+
+  // No internet at sign-out: Pawly asks before dropping unsent changes
+  const F = await phone(false);
+  await signIn(F, 'fedor'); await F.waitForTimeout(500);
+  await F.route('**/__db', r => r.abort());
+  await F.evaluate(() => { S.pets.push({ id: 'f1', name: 'Барсик', species: 'cat' }); save(); });
+  await F.evaluate(() => signOut()); await F.waitForTimeout(500);
+  check('Нет интернета при выходе — Pawly спрашивает и по «Отмена» остаётся в аккаунте', F.dialogs.length === 1 && await F.evaluate(() => !!M.me) && (await pets(F)).includes('Барсик'), F.dialogs.join('|'));
 
   // Device-only settings stay on the device
   await B.evaluate(() => { S.settings.theme = 'dark'; S.settings.pushOn = true; save(); }); await B.waitForTimeout(2800);
   check('Тема и push-настройки телефона не уходят в аккаунт', !('theme' in cloud('anna').data.settings) && !('pushOn' in cloud('anna').data.settings));
 
-  const errs = [A, B, C, D].flatMap(p => p.errors);
+  const errs = [A, B, C, D, Z, E, F].flatMap(p => p.errors);
   check('Нет ошибок JavaScript', !errs.length, errs.slice(0, 3).join(' | '));
+  if (process.env.DEBUG) console.log([A, B, C, D, Z, E, F].map((p, i) => i + ':' + p.errors.join(',')).join(' '));
 
   await browser.close(); server.close();
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${!r.ok && r.detail ? '  — ' + r.detail : ''}`);

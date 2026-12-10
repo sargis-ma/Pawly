@@ -547,7 +547,17 @@ function openNewPassword(demoEmail){
       } catch(e){ toast(errText(e)); return false; }
     }});
 }
-async function signOut(){ await API.signOut(); M.me = null; mkReset(); pushSetup(); toast(t('mk.signedOut')); go('profile'); }
+// Signing out: last changes go to the account first, then this phone forgets the account's data
+// (pets, name, photos, bookings, cart), so the next person who signs in here never sees it.
+async function signOut(){
+  if(LIVE && M.me){
+    if(!await syncFlush() && !confirm(t('sync.unsaved'))) return;
+    await pushLeave();
+  }
+  await API.signOut(); M.me = null; mkReset(); shReset();
+  if(LIVE) await syncForget();
+  pushSetup(); toast(t('mk.signedOut')); go('profile');
+}
 function accountCard(){
   if(M.me === undefined) return `<div class="card" style="margin-bottom:16px">${t('mk.loading')}</div>`;
   if(!M.me) return `<div class="card tone-lav" style="margin-bottom:16px"><h2>${t('mk.accountTitle')}</h2><p style="margin:0 0 14px">${t('mk.loginPrompt')}</p>
