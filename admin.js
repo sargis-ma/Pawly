@@ -198,9 +198,9 @@ function adUsers(){
   if(!list) return box + loadingCard();
   if(list.error) return box + adErrorCard(list.error);
   if(!list.length) return box + `<div class="card empty"><p>Никого не нашли.</p></div>`;
-  return box + `<p class="muted sm" style="margin:0 0 8px">${AD.q ? 'Найдено' : 'Последние регистрации'}: ${list.length}${list.length >= 100 ? ' (показаны первые 100)' : ''}</p>
+  return box + `<p class="muted sm" style="margin:0 0 8px">${AD.q ? 'Найдено' : 'Последние регистрации'}: ${list.length}${list.length >= 100 ? ' (показаны первые 100)' : ''}. «Хозяин», «Мастер», «Компания» — тип аккаунта; «Админ» — доступ к этой панели. Админы не входят в статистику.</p>
   <div class="card"><div class="list">${list.map(u => `<div class="li">
-    <div class="grow"><div class="t">${esc(u.name || 'Без имени')} <span class="pill ${u.role === 'owner' ? '' : 'ok'}">${AD_ROLE[u.role] || esc(u.role)}</span></div>
+    <div class="grow"><div class="t">${esc(u.name || 'Без имени')} ${u.is_admin ? '<span class="pill warn">Админ</span> ' : ''}<span class="pill ${u.role === 'owner' ? '' : 'ok'}">${AD_ROLE[u.role] || esc(u.role)}</span></div>
       <div class="muted sm">${esc(u.email)}</div>
       <div class="muted sm">с ${adDate(u.created_at)} · питомцев: ${num(u.pets)}${u.has_push ? ' · push вкл.' : ''}${u.last_sign_in ? ' · вход ' + adDate(u.last_sign_in) : ''}</div></div>
   </div>`).join('')}</div></div>`;

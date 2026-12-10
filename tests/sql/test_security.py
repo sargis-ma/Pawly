@@ -322,6 +322,12 @@ ok, r = try_sql(boss, "select public.admin_answer_application(%s, false, 'Мал
 st = q("select status, admin_note from master_applications where id=%s", (app2,))[0]
 test('Админ отклоняет заявку с причиной', 'high', ok and st == ('rejected', 'Мало опыта'), str(r) + str(st))
 
+ok, r = try_sql(boss, "select is_admin from public.admin_users('boss@')")
+test('В «Люди» админ помечен как админ', 'low', ok and r == [(True,)], str(r))
+ok, r = try_sql(boss, "select (public.admin_stats()->>'users')::int")
+total = q("select count(*) from profiles")[0][0]
+test('Админы не входят в число пользователей', 'low', ok and r[0][0] == total - 1, f'{r} из {total}')
+
 # partners
 eva = signup('eva-clinic@test.am', {'name': 'Eva'})
 ok, r = try_sql(owner_a, "select public.admin_add_partner('eva-clinic@test.am','Eva Vet',array['vet'])")

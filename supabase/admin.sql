@@ -215,8 +215,9 @@ begin
 end $$;
 
 -- 6) Люди: последние регистрации и поиск по почте / имени
+drop function if exists public.admin_users(text);   -- the result gained a column (is_admin)
 create or replace function public.admin_users(p_q text default '')
-returns table(id uuid, email text, name text, role text, created_at timestamptz, pets int, has_push boolean, last_sign_in timestamptz)
+returns table(id uuid, email text, name text, role text, created_at timestamptz, pets int, has_push boolean, last_sign_in timestamptz, is_admin boolean)
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.admin_guard();
@@ -224,7 +225,8 @@ begin
     select p.id, u.email::text, p.name, p.role, p.created_at,
            coalesce((select jsonb_array_length(d.data->'pets') from public.user_data d where d.user_id = p.id and jsonb_typeof(d.data->'pets') = 'array'), 0),
            exists (select 1 from public.push_subscriptions s where s.user_id = p.id),
-           u.last_sign_in_at
+           u.last_sign_in_at,
+           exists (select 1 from public.app_admins a where a.user_id = p.id)
     from public.profiles p join auth.users u on u.id = p.id
     where coalesce(trim(p_q), '') = ''
        or u.email ilike '%' || trim(p_q) || '%' or p.name ilike '%' || trim(p_q) || '%'
