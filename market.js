@@ -352,7 +352,7 @@ const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');   // 
 
 /* ---------------- state & loading ---------------- */
 let masterSel = null, mkAfterAuth = null;
-const MK = {mode:'masters', cat:'all', sort:'best', q:'', district:'all', verified:false, min4:false, showFilters:false};
+const MK = {mode:'places', cat:'all', sort:'best', q:'', district:'all', verified:false, min4:false, showFilters:false};
 const M = {me: undefined, specs: null, spec: {}, my: null, inc: null};
 const mkLoading = new Set();
 // Returns cached data, or null while it loads (then re-renders).
@@ -404,7 +404,7 @@ const catLabel = c => `${SPEC_CATS[c] || ''} ${t('cat.' + c)}`;
 const demoHidden = () => { try { return localStorage.getItem('pawly-demo-hidden') === '1'; } catch(e){ return false; } };
 function hideDemo(){ try { localStorage.setItem('pawly-demo-hidden', '1'); } catch(e){} document.querySelectorAll('.demo-line').forEach(el => el.remove()); }
 const demoNote = () => LIVE || demoHidden() ? '' : `<div class="demo-note demo-line" role="note" title="${esc(t('mk.demoNote'))}"><span class="grow">🧪 ${t('mk.demoShort')}</span><button class="demo-x" onclick="hideDemo()" aria-label="${t('mk.hide')}">✕</button></div>`;
-const modeSeg = () => seg([['masters', t('mk.masters')], ['places', t('mk.places')]], MK.mode, 'setMkMode');
+const modeSeg = () => seg([['places', t('mk.places')], ['masters', t('mk.masters')]], MK.mode, 'setMkMode');
 function setMkMode(m){ MK.mode = m; render(); }
 const STATUS_PILL = {requested:'warn', accepted:'ok', declined:'bad', cancelled:'', completed:'ok'};
 const statusPill = s => `<span class="pill ${STATUS_PILL[s]}">${t('st.' + s)}</span>`;
