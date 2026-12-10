@@ -17,8 +17,12 @@ results = []
 def cur():
     return conn.cursor()
 
+CLAIMS = {}   # uid -> jwt claims (e.g. second factor) for the next calls
+
 def as_user(c, uid):
     c.execute("reset role")
+    import json as _j
+    c.execute("select set_config('request.jwt.claims', %s, false)", (_j.dumps(CLAIMS.get(str(uid), {})),))
     if uid is None:
         c.execute("set role anon; select set_config('request.jwt.claim.sub', '', false)")
     else:
@@ -276,6 +280,19 @@ test('Аватар в базе ограничен разумным размер�
 # 12. admin panel (supabase/admin.sql)
 boss = signup('boss@test.am', {'name': 'Boss'})
 q("insert into app_admins(user_id) values (%s)", (boss,))
+import time as _t
+ok, r = try_sql(boss, "select * from public.admin_stats()")
+test('Админ без второго фактора (кода) ничего не видит', 'critical', not ok and 'mfa required' in str(r), str(r))
+CLAIMS[str(boss)] = {'aal': 'aal2', 'amr': [{'method': 'totp', 'timestamp': int(_t.time()) - 13 * 3600}]}
+ok, r = try_sql(boss, "select * from public.admin_stats()")
+test('Код, введённый больше 12 часов назад, не подходит', 'high', not ok and 'mfa required' in str(r), str(r))
+CLAIMS[str(boss)] = {'aal': 'aal1', 'amr': [{'method': 'password', 'timestamp': int(_t.time())}]}
+ok, r = try_sql(boss, "select * from public.admin_stats()")
+test('Только пароль (без кода) — админка закрыта', 'critical', not ok and 'mfa required' in str(r), str(r))
+CLAIMS[str(owner_a)] = {'aal': 'aal2', 'amr': [{'method': 'totp', 'timestamp': int(_t.time())}]}
+ok, r = try_sql(owner_a, "select * from public.admin_stats()")
+test('Обычный пользователь с кодом всё равно не админ', 'critical', not ok and 'not admin' in str(r), str(r))
+CLAIMS[str(boss)] = {'aal': 'aal2', 'amr': [{'method': 'password', 'timestamp': int(_t.time())}, {'method': 'totp', 'timestamp': int(_t.time())}]}
 for fn in ["admin_stats()", "admin_applications('all')", "admin_partners()", "admin_masters()", "admin_users('')"]:
     ok, r = try_sql(owner_a, f"select * from public.{fn}")
     test(f'Обычный пользователь не видит {fn}', 'critical', not ok and 'not admin' in str(r), str(r))
@@ -345,6 +362,13 @@ ok, r = try_sql(boss, "select public.admin_partner_listed(%s, false)", (sid,))
 test('Админ скрывает партнёра из каталога', 'medium', ok and q("select is_listed from shops where id=%s", (sid,))[0][0] is False, str(r))
 ok, r = try_sql(eva, "select public.admin_partner_listed(%s, true)", (sid,))
 test('Партнёр сам себя не вернёт через админ-функцию', 'high', not ok, str(r))
+ok, r = try_sql(boss, "select action from public.admin_journal()")
+acts = [x[0] for x in r] if ok else []
+test('Журнал записывает действия админа', 'medium', ok and {'approve master', 'reject master', 'add partner', 'hide partner', 'remove master'} <= set(acts), str(r))
+ok, r = try_sql(owner_a, "select * from public.admin_log")
+test('Журнал не читается и не правится через API', 'high', not ok, str(r))
+ok, r = try_sql(boss, "delete from public.admin_log")
+test('Даже админ не может стереть журнал через API', 'medium', not ok, str(r))
 ok, r = try_sql(boss, "select public.admin_stats()->>'partners', public.admin_stats()->>'apps_total'")
 test('Статистика считает партнёров и заявки', 'medium', ok and int(r[0][0]) >= 1 and int(r[0][1]) >= 2, str(r))
 

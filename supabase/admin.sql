@@ -8,6 +8,8 @@
 --   • заявки мастеров: одобрить / отклонить прямо в приложении (без SQL)
 --   • партнёры (клиники, салоны): добавить по почте, скрыть / показать в каталоге
 --   • мастера: список, снять роль мастера
+--   • вход в админку только со вторым фактором (код из приложения), заново каждые 12 часов
+--   • журнал действий админа
 --   • push вам на телефон о каждой новой заявке мастера,
 --     и push человеку, когда вы одобрили или отклонили его заявку
 --
@@ -37,12 +39,54 @@ $$;
 revoke execute on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
 
+-- Защита админки: мало быть в app_admins. Нужен ещё второй фактор — 6-значный код из приложения
+-- (Google Authenticator и т. п.), и введён он должен быть не раньше чем 12 часов назад.
+-- Даже если кто-то узнает пароль или получит доступ к почте, без телефона с кодами админка не откроется.
+create or replace function public.admin_mfa_fresh() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(auth.jwt()->>'aal', '') = 'aal2'
+     and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(auth.jwt()->'amr') = 'array' then auth.jwt()->'amr' else '[]'::jsonb end) m
+                 where m->>'method' = 'totp' and to_timestamp((m->>'timestamp')::double precision) > now() - interval '12 hours');
+$$;
+revoke execute on function public.admin_mfa_fresh() from public, anon, authenticated;
+-- Потеряли телефон с кодами? Удалите старый код (потом в админке подключите заново):
+--   delete from auth.mfa_factors where user_id = (select id from auth.users where lower(email) = lower('ваша@почта.com'));
+
 create or replace function public.admin_guard() returns void
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'not admin' using errcode = '42501'; end if;
+  if not public.admin_mfa_fresh() then raise exception 'mfa required' using errcode = '42501'; end if;
 end $$;
 revoke execute on function public.admin_guard() from public, anon, authenticated;
+
+-- Журнал: кто из админов что сделал и когда (только запись функциями, читать — только админу)
+create table if not exists public.admin_log (
+  id         bigint generated always as identity primary key,
+  at         timestamptz not null default now(),
+  admin_id   uuid,
+  action     text not null,
+  details    jsonb not null default '{}'::jsonb
+);
+alter table public.admin_log enable row level security;   -- no policies: nobody reads or changes it through the API
+revoke all on public.admin_log from public, anon, authenticated;
+
+create or replace function public.admin_note(p_action text, p_details jsonb) returns void
+language sql security definer set search_path = public as $$
+  insert into public.admin_log(admin_id, action, details) values (auth.uid(), p_action, coalesce(p_details, '{}'::jsonb));
+$$;
+revoke execute on function public.admin_note(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.admin_journal()
+returns table(at timestamptz, email text, action text, details jsonb)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.admin_guard();
+  return query select l.at, u.email::text, l.action, l.details
+    from public.admin_log l left join auth.users u on u.id = l.admin_id order by l.at desc limit 50;
+end $$;
+revoke execute on function public.admin_journal() from public, anon;
+grant execute on function public.admin_journal() to authenticated;
 
 -- 2) Статистика одним вызовом
 create or replace function public.admin_stats() returns jsonb
@@ -140,6 +184,8 @@ begin
      set status = case when p_approve then 'approved' else 'rejected' end,
          admin_note = left(coalesce(p_note, ''), 1000)
    where id = p_id;
+  perform public.admin_note(case when p_approve then 'approve master' else 'reject master' end,
+    jsonb_build_object('email', (select email from auth.users where id = a.user_id), 'note', left(coalesce(p_note, ''), 300)));
   perform public.admin_push_user(a.user_id, 'm|' || a.id,
     case when p_approve then '✅ Заявка одобрена' else 'Заявка мастера' end,
     case when p_approve then 'Теперь вы мастер Pawly. Откройте «Услуги» → «Мастера» → ваш кабинет.'
@@ -176,6 +222,7 @@ begin
   if uid is null then raise exception 'no user'; end if;
   select role into r from public.profiles where id = uid;
   if r = 'specialist' then raise exception 'is master'; end if;
+  perform public.admin_note('add partner', jsonb_build_object('email', lower(trim(p_email)), 'name', trim(p_name), 'kinds', p_kinds));
   return public.admin_make_partner(trim(p_email), trim(p_name), p_kinds);
 end $$;
 
@@ -185,6 +232,7 @@ begin
   perform public.admin_guard();
   update public.shops set is_listed = p_on where id = p_shop;
   if not found then raise exception 'not found'; end if;
+  perform public.admin_note(case when p_on then 'show partner' else 'hide partner' end, jsonb_build_object('name', (select name from public.shops where id = p_shop)));
 end $$;
 
 -- 5) Мастера
@@ -212,6 +260,7 @@ begin
   perform public.admin_guard();
   update public.profiles set role = 'owner', verified = false, is_listed = false where id = p_user and role = 'specialist';
   if not found then raise exception 'not found'; end if;
+  perform public.admin_note('remove master', jsonb_build_object('email', (select email from auth.users where id = p_user)));
 end $$;
 
 -- 6) Люди: последние регистрации и поиск по почте / имени
