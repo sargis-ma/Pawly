@@ -14,6 +14,7 @@ const SHELL = [
   './sync.js',
   './shop.js',
   './app.js',
+  './admin.js',
   './manifest.webmanifest',
   './data/places.json',
   './icons/icon-192.png',
@@ -58,7 +59,9 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    const w = list.find(c => c.url.startsWith(self.registration.scope));
-    return w ? w.focus() : self.clients.openWindow('./');
+    const admin = (e.notification.tag || '').startsWith('pawly-a|');   // new master application → admin panel
+    const w = list.find(c => c.url.startsWith(self.registration.scope) && !c.url.includes('/partner/'));
+    if (w) { if (admin) w.postMessage({ open: 'admin' }); return w.focus(); }
+    return self.clients.openWindow(admin ? './?admin' : './');
   }));
 });

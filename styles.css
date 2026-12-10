@@ -471,3 +471,29 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .oh-stat b{font:800 20px/1.1 var(--font)}
 .oh-stat span{font-size:12.5px;color:var(--muted);font-weight:600}
 @media (max-width:380px){.oh-top{gap:12px}.oh-ava .avatar.xl{width:60px;height:60px;font-size:28px}.oh-cam{width:24px;height:24px}.oh-name{font-size:21px}.oh-dist{padding:6px 10px 6px 7px;font-size:12.5px}.oh-acts .iconbtn.sm{width:34px;height:34px}}
+
+/* ---------- admin panel (admin.js) ---------- */
+.ad-tabs{overflow-x:auto;margin:0 -4px 16px;padding:4px;scrollbar-width:none}
+.ad-tabs::-webkit-scrollbar{display:none}
+.ad-tabs .seg{white-space:nowrap}
+.ad-tabs .seg button{padding:8px 14px}
+.ad-tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+@media (max-width:420px){.ad-tiles{grid-template-columns:1fr 1fr}}
+.ad-stat{text-align:left;border:var(--card-border);font:inherit;color:inherit;padding:16px}
+button.ad-stat{cursor:pointer}
+.ad-stat .ad-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.ad-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ad-row:last-child{border-bottom:0}
+.ad-bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:6px;border-bottom:1px solid var(--line)}
+.ad-bar{flex:1;height:100%;display:flex;align-items:flex-end;position:relative;outline:none}
+.ad-bar i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0}
+.ad-bar .ad-tip{display:none;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:var(--toast);color:var(--toast-ink);font-size:12px;padding:4px 8px;border-radius:8px;white-space:nowrap;z-index:2;pointer-events:none}
+.ad-bar:first-child .ad-tip{left:0;transform:none}.ad-bar:last-child .ad-tip{left:auto;right:0;transform:none}
+.ad-bar:hover .ad-tip,.ad-bar:focus .ad-tip{display:block}
+.ad-bar:hover i,.ad-bar:focus i{opacity:.8}
+.ad-axis{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:6px}
+.ad-exp{margin:0 0 8px;padding:10px 12px;background:var(--surface2);border-radius:14px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ad-switch{margin:0;padding:6px 10px;gap:8px;flex:none}
+.ad-switch .knob{width:42px;height:26px}
+.ad-switch .knob::after{width:20px;height:20px}
+.ad-switch input:checked + .knob::after{transform:translateX(16px)}

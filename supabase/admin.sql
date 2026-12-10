@@ -1,5 +1,5 @@
 -- =====================================================================
--- Pawly — админ-панель (Профиль → «Админ-панель», видна только вам)
+-- Pawly — админ-панель (Профиль → «Админ-панель», видна только админ-аккаунту)
 --
 -- Что добавляет этот файл:
 --   • app_admins — кто админ (сейчас только ваш аккаунт). Проверка на сервере:
@@ -24,9 +24,8 @@ create table if not exists public.app_admins (
 alter table public.app_admins enable row level security;   -- no policies: nobody reads it through the API
 revoke all on public.app_admins from public, anon, authenticated;
 
--- Админ — отдельный аккаунт, не ваш личный. Создайте его в Pawly Admin
--- (https://sargis-ma.github.io/Pawly/admin/ → «Создать админ-аккаунт»), подтвердите почту,
--- потом запустите одну строку, вписав ту почту:
+-- Админ — отдельный аккаунт, не ваш личный. Зарегистрируйте в Pawly новый аккаунт
+-- с отдельной почтой, подтвердите почту, потом запустите одну строку, вписав ту почту:
 --   insert into public.app_admins(user_id) select id from auth.users where lower(email) = lower('админ@почта.com');
 -- Убрать админа:
 --   delete from public.app_admins where user_id = (select id from auth.users where lower(email) = lower('админ@почта.com'));

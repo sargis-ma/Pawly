@@ -222,7 +222,7 @@ const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
 const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['profile','user']];
-const NAV_GROUP = {favorites:'profile', addresses:'profile', notify:'profile', help:'profile', schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
+const NAV_GROUP = {favorites:'profile', addresses:'profile', notify:'profile', help:'profile', schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', admin:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
 function go(v, p=null, tab='overview'){
   view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
@@ -245,7 +245,7 @@ function renderNav(){
 function render(){
   S.closed ||= {};
   renderNav();
-  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, favorites:vFavorites, addresses:vAddresses, notify:vNotify, help:vHelp, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, expenses:vExpenses, data:vData};
+  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, favorites:vFavorites, addresses:vAddresses, notify:vNotify, help:vHelp, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, expenses:vExpenses, data:vData, admin:() => vAdmin()};
   document.getElementById('main').innerHTML = (V[view] || vToday)();
   if(view==='today') afterTodayRender();
   renderPlaceList(); renderMasterList(); renderShopList();
@@ -767,6 +767,7 @@ function openProfileMenu(){
       <button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
     ${it('paw', t('ap.become'), 'openMasterApplication()')}
     ${it('help', t('help.title'), "go('help')")}
+    ${typeof amAdmin === 'function' && amAdmin() ? it('key', 'Админ-панель', "go('admin')") : ''}
     ${me ? it('logout', t('mk.signout'), 'signOut()', 'warn') + it('trash', t('acc.delete'), 'deleteAccount()', 'danger') : it('user', t('mk.signin'), "openAuth('signin')")}
   </div>`;
   m.classList.add('open');
@@ -822,6 +823,7 @@ function vProfile(){
       ${stat('schedule', upcomingItems().length, t('op.statBookings'))}
       ${stat('favorites', favN, t('fav.title'))}
     </div></div>
+  ${typeof adminEntry === 'function' ? adminEntry() : ''}
   ${M.me === null ? `<div class="card tone-lav" style="margin-bottom:16px"><p style="margin:0 0 12px">${t('mk.loginPrompt')}</p><div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>` : ''}
   <div class="card"><div class="list">
     ${item('pets', icon('paw'), t('op.pets'), S.pets.length ? S.pets.map(p => esc(p.name)).join(', ') : t('op.noPets'), badge(0))}
