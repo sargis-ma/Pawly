@@ -19,13 +19,21 @@ function adNeed(key, fn){
   if(AD[key] != null) return AD[key];
   if(!AD.busy.has(key)){
     AD.busy.add(key);
-    fn().then(v => v ?? [], e => { console.error(e); if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; } return {error: adErr(e)}; })
+    fn().then(v => v ?? [], async e => { if(await adSessionGone(e)) return {error: adErr(e)}; if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; } return {error: adErr(e)}; })
       .then(v => { AD[key] = v; AD.busy.delete(key); if(view === 'admin' || view === 'profile') render(); });
   }
   return null;
 }
+// «permission denied for function admin_…» is what the database answers a signed-out visitor:
+// the session ended while the panel was open. Then ask to sign in again (no error report);
+// with a live session it would be a real problem, so it is reported as before.
+async function adSessionGone(e){
+  if(/permission denied for function/.test(e?.message || '') && !(await API.uid().catch(() => null))){ mkSessionEnded(); return true; }
+  console.error(e); return false;
+}
 const adErr = e => {
   const m = String(e?.message || e || '');
+  if(/permission denied for function/.test(m)) return 'Вход в аккаунт закончился. Войдите снова.';
   if(/not admin/.test(m)) return 'У этого аккаунта нет прав админа.';
   if(/mfa required/.test(m)) return 'Нужен код из приложения. Откройте админ-панель ещё раз.';
   if(/Could not find the function|does not exist|PGRST202/.test(m)) return 'Сначала запустите supabase/admin.sql в Supabase.';
@@ -39,7 +47,7 @@ const adErr = e => {
 };
 async function adRun(fn, okMsg){
   try { await fn(); adReset(); if(okMsg) toast(okMsg); render(); return true; }
-  catch(e){ console.error(e); if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; render(); } toast(adErr(e)); return false; }
+  catch(e){ if(await adSessionGone(e)) return false; if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; render(); } toast(adErr(e)); return false; }
 }
 function setAdTab(k){ AD.tab = k; if(k === 'overview') AD.stats = null; render(); window.scrollTo(0, 0); }
 const adErrorCard = msg => `<div class="card empty"><div class="e">⚠️</div><p>${esc(msg)}</p><button class="btn" onclick="adReset();render()">${t('common.tryAgain')}</button></div>`;

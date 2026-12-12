@@ -25,7 +25,7 @@ const PL = {
     'sex.Male': 'Мальчик', 'sex.Female': 'Девочка',
 
     'err.notConfirmed': 'Почта не подтверждена. Откройте письмо от Pawly.', 'err.badLogin': 'Неверная почта или пароль.',
-    'err.wait': 'Подождите минуту и попробуйте снова.', 'err.offline': 'Нет связи с сервером. Пробуем снова…',
+    'err.wait': 'Подождите минуту и попробуйте снова.', 'err.offline': 'Нет связи с сервером. Пробуем снова…', 'err.sessionEnded': 'Вход закончился. Войдите снова.',
     'err.changed': 'Запись уже изменилась — обновили список.', 'err.past': 'Эта дата уже прошла.', 'err.generic': 'Не получилось. Проверьте интернет и попробуйте снова.',
     'client.fallback': 'Клиент Pawly', 'demo.name': 'Демо-клиника «Лапа»',
 
@@ -96,7 +96,7 @@ const PL = {
     'sex.Male': 'Արու', 'sex.Female': 'Էգ',
 
     'err.notConfirmed': 'Էլ. փոստը հաստատված չէ։ Բացեք Pawly-ի նամակը։', 'err.badLogin': 'Սխալ էլ. փոստ կամ գաղտնաբառ։',
-    'err.wait': 'Սպասեք մեկ րոպե և նորից փորձեք։', 'err.offline': 'Սերվերի հետ կապ չկա։ Նորից փորձում ենք…',
+    'err.wait': 'Սպասեք մեկ րոպե և նորից փորձեք։', 'err.offline': 'Սերվերի հետ կապ չկա։ Նորից փորձում ենք…', 'err.sessionEnded': 'Մուտքի ժամկետն ավարտվել է։ Մուտք գործեք նորից։',
     'err.changed': 'Գրանցումն արդեն փոխվել է․ ցանկը թարմացվեց։', 'err.past': 'Այս ամսաթիվն արդեն անցել է։', 'err.generic': 'Չստացվեց։ Ստուգեք ինտերնետը և նորից փորձեք։',
     'client.fallback': 'Pawly-ի հաճախորդ', 'demo.name': 'Դեմո կլինիկա «Թաթիկ»',
 
@@ -167,7 +167,7 @@ const PL = {
     'sex.Male': 'Male', 'sex.Female': 'Female',
 
     'err.notConfirmed': 'Email not confirmed. Open the email from Pawly.', 'err.badLogin': 'Wrong email or password.',
-    'err.wait': 'Wait a minute and try again.', 'err.offline': 'No connection to the server. Retrying…',
+    'err.wait': 'Wait a minute and try again.', 'err.offline': 'No connection to the server. Retrying…', 'err.sessionEnded': 'Your sign-in has ended. Please sign in again.',
     'err.changed': 'This booking has already changed — the list is updated.', 'err.past': 'This date has already passed.', 'err.generic': 'Something went wrong. Check the internet and try again.',
     'client.fallback': 'Pawly client', 'demo.name': 'Demo clinic “Paw”',
 
