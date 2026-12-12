@@ -1,7 +1,7 @@
 // Pawly service worker: makes the app open instantly and work offline.
 // Strategy: serve from cache right away, then refresh the cache from the
 // network in the background so the next launch gets the latest version.
-const CACHE = 'pawly-v42';
+const CACHE = 'pawly-v43';
 const SHELL = [
   './',
   './index.html',
