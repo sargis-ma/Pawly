@@ -503,7 +503,7 @@ function orderCard(o, asSeller){
   }
   return `<div class="card order">
     <div class="row wrap" style="gap:8px"><b class="grow">${asSeller ? `${t('mk.client')}: ${esc(o.client_name)}` : esc(o.shop_name)}</b>${orderPill(o.status)}</div>
-    <div class="muted sm">${new Date(o.created_at).toLocaleString(locale(), {day:'numeric', month:'long', hour:'numeric', minute:'2-digit'})} · ${t(o.payment === 'card' ? 'sh.payCard' : 'sh.payCash')}</div>
+    <div class="muted sm">${fmtDate(new Date(o.created_at), {day:'numeric', month:'long', hour:'numeric', minute:'2-digit'})} · ${t(o.payment === 'card' ? 'sh.payCard' : 'sh.payCash')}</div>
     ${orderSteps(o.status)}
     <div class="olines">${items}</div>
     <div class="sumrow"><span>${t('sh.delivery')}</span><b>${o.delivery_fee ? mkPrice(o.delivery_fee) : t('sh.free')}</b></div>
@@ -605,7 +605,7 @@ function editShop(){
       {k:'address', l:t('co.address'), ph:t('co.addressPh')}, {k:'hours', l:t('co.hours'), ph:t('co.hoursPh')},
       {k:'about', l:t('mk.about'), type:'textarea', ph:t('sh.aboutPh')}, {k:'phone', l:t('mk.phone'), type:'tel', req:1, ph:'+374 …'},
       [{k:'delivery_fee', l:t('sh.deliveryFeeL'), type:'number'}, {k:'free_from', l:t('sh.freeFromL'), type:'number'}], {k:'min_order', l:t('sh.minOrderL'), type:'number'},
-      {k:'districts', l:t('sh.deliveryAreas'), type:'checks', opts:DISTRICTS}],
+      {k:'districts', l:t('sh.deliveryAreas'), type:'checks', opts:DISTRICTS, labels:distLabels()}],
     intro: `<p class="muted" style="margin:-8px 0 16px">${t('co.cardIntro')}</p>`,
     after: f => wirePhoto(f, '🏪'),
     onSubmit: d => { if(!d.kinds.length){ toast(t('co.pickKind')); return false; }

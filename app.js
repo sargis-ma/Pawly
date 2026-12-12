@@ -50,12 +50,12 @@ const addMonths = (s,n) => { const d = new Date(s+'T00:00'); d.setMonth(d.getMon
 const diffDays = (a,b) => Math.round((new Date(b+'T00:00') - new Date(a+'T00:00'))/864e5);
 const cap = s => s ? s[0].toUpperCase()+s.slice(1) : '';
 const num = (n, o) => Number(n).toLocaleString(locale(), o);
-const fmt = (s,opt={month:'short',day:'numeric'}) => s ? new Date(s+'T00:00').toLocaleDateString(locale(),opt) : '';
+const fmt = (s,opt={month:'short',day:'numeric'}) => s ? fmtDate(new Date(s+'T00:00'),opt) : '';
 const fmtLong = s => fmt(s,{month:'short',day:'numeric',year:'numeric'});
-const fmtTime = tm => { if(!tm) return ''; const [h,m] = tm.split(':'); const d = new Date(); d.setHours(+h,+m); return d.toLocaleTimeString(locale(),{hour:'numeric',minute:'2-digit'}); };
+const fmtTime = tm => { if(!tm) return ''; const [h,m] = tm.split(':'); const d = new Date(); d.setHours(+h,+m); return fmtDate(d,{hour:'numeric',minute:'2-digit'}); };
 const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
 const DAY_INDEX = {sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
-const dayName = (key, style='long') => { const s = new Date(2024,0,7+DAY_INDEX[key]).toLocaleDateString(locale(),{weekday:style}); return style==='long' ? cap(s) : s; };
+const dayName = (key, style='long') => { const s = fmtDate(new Date(2024,0,7+DAY_INDEX[key]),{weekday:style}); return style==='long' ? cap(s) : s; };
 function rel(s){ const n = diffDays(todayISO(), s); if(n===0) return t('rel.today'); if(n===1) return t('rel.tomorrow'); if(n===-1) return t('rel.yesterday'); if(n<0) return t('rel.overdue',{n:-n}); if(n<7) return t('rel.inDays',{n}); return fmt(s); }
 function age(b){ if(!b) return ''; const d = new Date(b+'T00:00'), n = new Date(); let m = (n.getFullYear()-d.getFullYear())*12 + n.getMonth()-d.getMonth(); if(n.getDate()<d.getDate()) m--;
   if(m<1) return t('age.underMonth'); if(m<12) return t('age.months',{n:m}); const y = Math.floor(m/12); return [t('age.years',{n:y}), m%12 ? t('age.months',{n:m%12}) : ''].filter(Boolean).join(' '); }
@@ -290,7 +290,7 @@ function vToday(){
   const h = new Date().getHours(), greet = t(h<12 ? 'today.morning' : h<18 ? 'today.afternoon' : 'today.evening'), name = S.settings.ownerName;
   const multi = S.pets.length > 1;
   return `<div class="today">
-  <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
+  <div class="topbar"><div class="grow"><p class="muted sm">${cap(fmtDate(new Date(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${name ? t('today.hello',{greet, name:esc(name)}) : t('today.helloAnon',{greet})}</h1></div>
     ${themeBtn()}
     <button class="iconbtn" onclick="go('schedule')" aria-label="${t('profile.bookings')}">${icon('bell')}${overdueCount() + mkBadge() ? '<i class="ping"></i>' : ''}</button>
     <button class="iconbtn me ${isImg(S.settings.ownerPhoto) ? 'photo' : ''}" onclick="go('profile')" aria-label="${t('nav.profile')}">${isImg(S.settings.ownerPhoto) ? `<img src="${S.settings.ownerPhoto}" alt="">` : name ? esc(name[0].toUpperCase()) : icon('user')}</button></div>
@@ -598,7 +598,7 @@ function normalizePlaces(d){
   const types = [...new Set(places.map(p => p.type))];
   return {...(Array.isArray(d) ? {} : d), types: Object.fromEntries(types.map(k => [k, d.types?.[k] || k])), currency: d.currency || 'AMD', places};
 }
-const districtOf = p => p.district || t('services.noDistrict');
+const districtOf = p => p.district ? distName(p.district) : t('services.noDistrict');
 function fmtDuration(m){ if(!m) return ''; if(m % 1440 === 0) return t('dur.days',{n:m/1440}); const h = Math.floor(m/60), r = m % 60; return [h ? t('dur.h',{n:h}) : '', r ? t('dur.min',{n:r}) : ''].filter(Boolean).join(' '); }
 const toMin = s => { const [h,m] = s.split(':'); return +h*60 + +m; };
 const is247 = p => DAYS.every(d => (p.hours?.[d]||[]).some(([a,b]) => a==='00:00' && b==='24:00'));
@@ -639,7 +639,7 @@ const distPill = p => { const d = placeDist(p); return d == null ? '' : `<span c
 function filteredPlaces(){
   const q = pf.q.trim().toLowerCase();
   return (PL?.places||[]).filter(p => (pf.type==='all' || p.type===pf.type) && (pf.district==='all' || p.district===pf.district) && (!pf.openNow || openState(p).open)
-    && (!q || [p.name, p.address, p.district, p.description, typeLabel(p.type), ...(p.features||[]), ...(p.services||[]).map(s => s.name)].join(' ').toLowerCase().includes(q)))
+    && (!q || [p.name, p.address, p.district, distName(p.district || ''), p.description, typeLabel(p.type), ...(p.features||[]), ...(p.services||[]).map(s => s.name)].join(' ').toLowerCase().includes(q)))
     .sort((a,b) => pf.me ? (placeDist(a) ?? 1e9) - (placeDist(b) ?? 1e9) : (openState(b).open - openState(a).open) || a.name.localeCompare(b.name));
 }
 function setPlaceMode(m){ pf.mode = m; render(); }
@@ -676,7 +676,7 @@ function vServices(){
     <button class="filterbtn ${pf.showFilters?'on':''}" onclick="pf.showFilters=!pf.showFilters;render()" aria-label="${t('services.filters')}" aria-expanded="${!!pf.showFilters}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
   <div class="chips cats">${cat('all','🐾',t('services.allTypes'))}${types.map(k => cat(k, PLACE_ICON[k]||'📍', typeLabel(k))).join('')}</div>
   ${pf.showFilters ? `<div class="row wrap filters">
-    <select class="select" aria-label="${esc(t('services.district'))}" onchange="pf.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${districts.map(d => `<option ${pf.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
+    <select class="select" aria-label="${esc(t('services.district'))}" onchange="pf.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${districts.map(d => `<option value="${esc(d)}" ${pf.district===d?'selected':''}>${esc(distName(d))}</option>`).join('')}</select>
     <button class="chip ${pf.openNow?'on':''}" onclick="pf.openNow=!pf.openNow;render()">${t('services.openNow')}</button>
     <button class="chip ${pf.me?'on':''}" onclick="nearMe()" ${pf.locating?'disabled':''}>${t(pf.locating ? 'services.locating' : pf.me ? 'services.nearMeOn' : 'services.nearMe')}</button>
   </div>` : ''}
@@ -784,7 +784,7 @@ function editOwnerProfile(){
   openForm({ title: t('op.editTitle'), submitLabel: t('common.save'),
     data: {photo: isImg(S.settings.ownerPhoto) ? S.settings.ownerPhoto : '', name: ownerName(), district: S.settings.district || ''},
     fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:'🙂'}, {k:'name', l:t('op.name'), req:1, ph:t('profile.namePh')},
-      {k:'district', l:t('op.district'), type:'select', opts:{'':'—', ...Object.fromEntries(DISTRICTS.map(d => [d, d]))}}],
+      {k:'district', l:t('op.district'), type:'select', opts:{'':'—', ...distLabels()}}],
     after: f => wirePhoto(f, '🙂'),
     onSave: d => {
       const before = S.settings.ownerPhoto;
@@ -799,7 +799,7 @@ function pickDistrict(){   // quick district choice right from the profile heade
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${t('op.district')}">
     <div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">${t('op.district')}</h2><button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
     <p class="muted sm" style="margin:0 0 14px">${t('op.districtHint')}</p>
-    <div class="row wrap" style="gap:8px">${DISTRICTS.map(d => b(d, d)).join('')}${cur ? b('', t('op.noDistrictPick')) : ''}</div></div>`;
+    <div class="row wrap" style="gap:8px">${DISTRICTS.map(d => b(d, distName(d))).join('')}${cur ? b('', t('op.noDistrictPick')) : ''}</div></div>`;
   m.classList.add('open');
 }
 function setDistrict(d){
@@ -819,7 +819,7 @@ function vProfile(){
       <div class="grow oh-id">
         <div class="oh-name">${esc(name || t('op.noName'))}</div>
         <div class="muted sm oh-mail">${esc(M.me?.email || t('op.notSignedIn'))}</div>
-        <button class="oh-dist ${dist ? '' : 'empty'}" onclick="pickDistrict()">${icon(dist ? 'pin' : 'plus',15)}<span>${esc(dist || t('op.addDistrict'))}</span></button>
+        <button class="oh-dist ${dist ? '' : 'empty'}" onclick="pickDistrict()">${icon(dist ? 'pin' : 'plus',15)}<span>${esc(dist ? distName(dist) : t('op.addDistrict'))}</span></button>
       </div>
       <div class="oh-acts">
         <button class="iconbtn sm" onclick="editOwnerProfile()" aria-label="${t('op.edit')}">${icon('pencil',18)}</button>
@@ -1078,7 +1078,7 @@ function applicationForm(){
   openForm({ title: t('ap.formTitle'), submitLabel: t('ap.send'), data: {phone: M.me?.phone || '', districts: S.settings.district ? [S.settings.district] : []},
     intro: `<p class="muted" style="margin:-8px 0 16px">${t('ap.intro')}</p>`,
     fields: [{k:'services', l:t('ap.services'), type:'checks', opts:cats, labels:Object.fromEntries(cats.map(c => [c, catLabel(c)]))},
-      {k:'districts', l:t('ap.districts'), type:'checks', opts:DISTRICTS},
+      {k:'districts', l:t('ap.districts'), type:'checks', opts:DISTRICTS, labels:distLabels()},
       {k:'experience', l:t('ap.experience'), type:'textarea', req:1, ph:t('ap.experiencePh')},
       {k:'phone', l:t('mk.phone'), type:'tel', req:1, ac:'tel', ph:'+374 …'}],
     onSubmit: async d => {
@@ -1123,7 +1123,7 @@ function vExpenses(){
   const byPet = [...S.pets.map(p => [`${SPECIES[p.species]} ${p.name}`, monthSpend(expMonth,p.id)]), [t('exp.sharedRow'), list.filter(e=>!e.petId).reduce((a,e)=>a+(+e.amount||0),0)]].filter(x=>x[1]>0);
   const mx = Math.max(1, ...byCat.map(x=>x[1])), mxp = Math.max(1, ...byPet.map(x=>x[1]));
   const prev = monthSpend(addMonths(expMonth+'-01',-1).slice(0,7));
-  const label = cap(new Date(expMonth+'-01T00:00').toLocaleDateString(locale(),{month:'long',year:'numeric'}));
+  const label = cap(fmtDate(new Date(expMonth+'-01T00:00'),{month:'long',year:'numeric'}));
   const bars = (arr,m) => arr.map(([l,v]) => `<div class="hbar"><span>${esc(l)}</span><div class="track"><span style="width:${v/m*100}%"></span></div><span style="text-align:right">${money(v)}</span></div>`).join('');
   return `${backBtn(t('profile.back'),'profile')}<div class="head"><div><h1>${t('exp.title')}</h1><p class="sub">${t('exp.sub')}</p></div><button class="btn primary" onclick="editExpense()">${t('exp.add')}</button></div>
   <div class="row" style="margin-bottom:16px"><button class="btn sm" onclick="shiftMonth(-1)" aria-label="‹">‹</button><b style="min-width:170px;text-align:center">${label}</b><button class="btn sm" onclick="shiftMonth(1)" aria-label="›">›</button></div>

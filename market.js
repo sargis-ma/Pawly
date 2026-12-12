@@ -417,7 +417,7 @@ function filterSpecs(all){
   return all.filter(s => (MK.cat === 'all' || specCats(s).includes(MK.cat))
       && (MK.district === 'all' || (s.districts || []).includes(MK.district))
       && (!MK.verified || s.verified) && (!MK.min4 || (s.review_count && s.rating >= 4))
-      && (!q || [s.name, s.about, ...(s.districts || []), ...(s.services || []).map(x => x.name), ...specCats(s).map(c => t('cat.' + c))].join(' ').toLowerCase().includes(q)))
+      && (!q || [s.name, s.about, ...(s.districts || []), ...(s.districts || []).map(distName), ...(s.services || []).map(x => x.name), ...specCats(s).map(c => t('cat.' + c))].join(' ').toLowerCase().includes(q)))
     .sort((a,b) => MK.sort === 'cheap' ? (minSvc(a) ?? 1e12) - (minSvc(b) ?? 1e12)
                  : MK.sort === 'popular' ? (b.review_count - a.review_count) || bayes(b) - bayes(a)
                  : bayes(b) - bayes(a));
@@ -435,7 +435,7 @@ function vMasters(){
     <button class="filterbtn ${MK.showFilters?'on':''}" onclick="MK.showFilters=!MK.showFilters;render()" aria-expanded="${MK.showFilters}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
   <div class="chips cats">${cat('all','🐾',t('mk.allCats'))}${Object.keys(SPEC_CATS).map(k => cat(k, SPEC_CATS[k], t('cat.'+k))).join('')}</div>
   ${MK.showFilters ? `<div class="row wrap filters">
-    <select class="select" aria-label="${esc(t('services.district'))}" onchange="MK.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${DISTRICTS.map(d => `<option ${MK.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
+    <select class="select" aria-label="${esc(t('services.district'))}" onchange="MK.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${DISTRICTS.map(d => `<option value="${esc(d)}" ${MK.district===d?'selected':''}>${esc(distName(d))}</option>`).join('')}</select>
     <button class="chip ${MK.verified?'on':''}" onclick="MK.verified=!MK.verified;render()">${t('mk.verifiedOnly')}</button>
     <button class="chip ${MK.min4?'on':''}" onclick="MK.min4=!MK.min4;render()">${t('mk.min4')}</button></div>` : ''}
   <div class="row wrap" style="gap:8px;margin-bottom:12px">${sortChip('best',t('mk.sortBest'))}${sortChip('popular',t('mk.sortPopular'))}${sortChip('cheap',t('mk.sortCheap'))}<span class="grow"></span><span class="muted sm" id="mkCount"></span></div>
@@ -452,7 +452,7 @@ function renderMasterList(){
         ${favBtn('master', s.id, 'corner')}
         <div class="t">${esc(shortName(s.name))} ${s.verified ? verifiedBadge() : ''}</div>
         <div class="sm">${ratingLine(s)}</div>
-        <div class="muted sm">${(s.districts || []).slice(0,2).map(esc).join(', ')}</div></div></div>
+        <div class="muted sm">${(s.districts || []).slice(0,2).map(d => esc(distName(d))).join(', ')}</div></div></div>
       <div class="row wrap" style="gap:6px;margin:12px 0">${specCats(s).map(c => `<span class="pill white">${catLabel(c)}</span>`).join('')}</div>
       ${s.about ? `<p class="sm clamp2" style="margin:0 0 12px">${esc(s.about)}</p>` : ''}
       <div class="row"><b class="grow">${mp != null ? t('services.from',{p:mkPrice(mp)}) : ''}</b><button class="btn primary sm" onclick="event.stopPropagation();openBooking('${s.id}')">${t('mk.book')}</button></div></div>`; }).join('')
@@ -476,7 +476,7 @@ function vMaster(){
   <div class="grid g2">
     <div class="grid">
       <div class="card"><h2>${t('mk.about')}</h2>${s.about ? `<p style="margin:0 0 12px;white-space:pre-line">${esc(s.about)}</p>` : ''}
-        <dl class="kv">${(s.districts || []).length ? `<dt>${t('mk.districts')}</dt><dd>${s.districts.map(esc).join(', ')}</dd>` : ''}<dt>${t('mk.sinceLabel')}</dt><dd>${fmtLong(s.created_at.slice(0,10))}</dd></dl></div>
+        <dl class="kv">${(s.districts || []).length ? `<dt>${t('mk.districts')}</dt><dd>${s.districts.map(d => esc(distName(d))).join(', ')}</dd>` : ''}<dt>${t('mk.sinceLabel')}</dt><dd>${fmtLong(s.created_at.slice(0,10))}</dd></dl></div>
       <div class="card"><h2>${t('mk.services')}</h2><div class="list">${(s.services || []).map(x => `<div class="li"><div class="ic">${SPEC_CATS[x.category] || '🐾'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ` · ⏱ ${fmtDuration(x.duration)}` : ''}</div></div>
         <div style="text-align:right"><b class="price">${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}</b>${mine ? '' : `<div><button class="btn sm" style="margin-top:6px" onclick="openBooking('${s.id}','${x.id}')">${t('mk.choose')}</button></div>`}</div></div>`).join('') || `<p class="muted sm">${t('mk.noServices')}</p>`}</div></div>
     </div>
@@ -592,7 +592,7 @@ function timeOpts(h, date, busy){
   return {'': t(h.days.includes(isoDow(date)) ? 'mk.noFreeTime' : 'mk.closedDay')};
 }
 function hoursText(h){
-  const names = [1,2,3,4,5,6,7].map(d => new Date(2024, 0, d).toLocaleDateString(locale(), {weekday:'short'}));   // 1 Jan 2024 = Monday
+  const names = [1,2,3,4,5,6,7].map(d => fmtDate(new Date(2024, 0, d), {weekday:'short'}));   // 1 Jan 2024 = Monday
   const days = h.days.length === 7 ? t('mk.everyDay') : h.days.slice().sort().map(d => names[d - 1]).join(', ');
   return `${days} · ${fmtTime(h.open_from)}–${fmtTime(h.open_to)}`;
 }
@@ -726,7 +726,7 @@ function editMasterProfile(){
   const me = M.me;
   openForm({ title: t('mk.profileTitle'), submitLabel: t('common.save'), data: {photo: isImg(me.avatar) ? me.avatar : '', name: me.name, about: me.about, phone: me.phone, districts: me.districts || []},
     fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:'🙂'}, {k:'name', l:t('mk.yourName'), req:1}, {k:'about', l:t('mk.about'), type:'textarea', ph:t('mk.aboutPh')},
-      {k:'phone', l:t('mk.phoneHidden'), type:'tel', ph:'+374 …'}, {k:'districts', l:t('mk.districtsPick'), type:'checks', opts:DISTRICTS}],
+      {k:'phone', l:t('mk.phoneHidden'), type:'tel', ph:'+374 …'}, {k:'districts', l:t('mk.districtsPick'), type:'checks', opts:DISTRICTS, labels:distLabels()}],
     after: f => wirePhoto(f, '🙂', 320),
     onSubmit: async d => { try { M.me = await API.updateMe({avatar: d.photo || null, name: d.name, about: d.about, phone: d.phone, districts: d.districts}); mkReset(); toast(t('common.saved')); return true; } catch(e){ toast(errText(e)); return false; } } });
 }
