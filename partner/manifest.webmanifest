@@ -1,7 +1,7 @@
 {
-  "name": "Pawly Partner — записи клиники",
+  "name": "Pawly Partner",
   "short_name": "Pawly Partner",
-  "description": "Рабочее место клиники и груминг-салона: записи из Pawly.",
+  "description": "Bookings from Pawly for vet clinics and grooming salons.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -13,6 +13,5 @@
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ],
-  "lang": "ru"
+  ]
 }
