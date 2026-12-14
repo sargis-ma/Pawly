@@ -505,3 +505,28 @@ button.ad-stat{cursor:pointer}
 .ad-code-form{margin-top:12px}
 .ad-code-form input{font-size:22px;letter-spacing:4px;max-width:220px}
 .ad-journal summary{cursor:pointer;list-style:none}
+
+/* ---------- shop: filters in a sheet (only search + «Фильтры» stay on screen) ---------- */
+.shopbar{gap:8px 10px;margin:-4px 0 12px;min-height:22px;flex-wrap:wrap;align-items:center}
+.shopbar #shopCount{flex:none;white-space:nowrap;margin-left:auto}
+.fpills{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.fpill{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:6px 10px 6px 12px;min-height:34px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}
+.fpill span{opacity:.75;font-size:11px}
+.fsheet{padding:22px 22px 0}
+.fsheet .fhead{margin-bottom:4px}.fsheet .fhead h2{margin:0}
+.fsec{padding:14px 0 4px}
+.fsec + .fsec{border-top:1px solid var(--line)}
+.fsec-t{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px}
+.fchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.fchips .chip{min-height:38px;padding:8px 14px;box-shadow:none;background:var(--surface2);border:0}
+.fchips .chip.on{background:var(--accent);color:var(--accent-ink)}
+.ffoot{position:sticky;bottom:0;display:flex;gap:10px;background:var(--surface);padding:14px 0 calc(18px + env(safe-area-inset-bottom));margin-top:6px;border-top:1px solid var(--line)}
+.ffoot .btn{padding:10px 16px;font-size:15px}
+.ffoot .btn.primary{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ffoot .btn:disabled{opacity:.45;cursor:default}
+@media (max-width:760px){
+  #modal:has(.fsheet){align-items:flex-end;padding:0}
+  .fsheet{width:100%;border-radius:26px 26px 0 0;max-height:88vh}
+}
+/* small phones: the filter button turns into a round icon so the search field keeps its room */
+@media (max-width:420px){.search .shopfb{width:46px;padding:0;justify-content:center}.search .shopfb span{display:none}}

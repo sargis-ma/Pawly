@@ -327,17 +327,41 @@ function vShop(){
   const all = mkNeed('products', () => API.listProducts()), shops = mkNeed('shops', () => API.listShops());
   if(!all || !shops) return head + loadingCard();
   if(all.error || shops.error) return head + errorCard();
-  const chip2 = (on, act, label) => `<button class="chip ${on?'on':''}" onclick="${act};render()">${label}</button>`;
-  const cat = (k, ic, label) => `<button class="chip cat ${SF.cat===k?'on':''}" onclick="SF.cat='${k}';render()" aria-pressed="${SF.cat===k}"><span class="ci">${ic}</span>${esc(label)}</button>`;
+  const nF = shopFilterCount();
+  // Only the essentials stay on screen: search + «Фильтры». Pet / category / sort / sale live in a sheet;
+  // the filters that are on show as small removable pills so it's always clear why the list is shorter.
+  const pills = [
+    SF.pet !== 'all' && [`${SHOP_PETS[SF.pet]} ${t('sp.' + SF.pet)}`, `SF.pet='all'`],
+    SF.cat !== 'all' && [`${SHOP_CATS[SF.cat] || ''} ${t('sc.' + SF.cat)}`, `SF.cat='all'`],
+    SF.sort !== 'popular' && [t(SORT_KEYS[SF.sort]), `SF.sort='popular'`],
+    SF.sale && [t('sh.sale'), `SF.sale=false`],
+  ].filter(Boolean);
   return head + `
-  <div class="search">${icon('search')}<input id="shopSearch" type="search" placeholder="${esc(t('sh.search'))}" value="${esc(SF.q)}" oninput="SF.q=this.value;renderShopList()" autocomplete="off"></div>
-  <div class="chips pets">${Object.keys(SHOP_PETS).map(k => chip2(SF.pet===k, `SF.pet='${k}'`, `${SHOP_PETS[k]} ${t('sp.'+k)}`)).join('')}</div>
-  <div class="chips cats">${cat('all','✨',t('sh.allCats'))}${Object.keys(SHOP_CATS).map(k => cat(k, SHOP_CATS[k], t('sc.'+k))).join('')}</div>
-  <div class="row wrap" style="gap:8px;margin-bottom:12px">${[['popular','sh.sortPopular'],['cheap','sh.sortCheap'],['dear','sh.sortDear'],['new','sh.sortNew']].map(([k,l]) => chip2(SF.sort===k, `SF.sort='${k}'`, t(l))).join('')}
-    ${chip2(SF.sale, 'SF.sale=!SF.sale', t('sh.sale'))}<span class="grow"></span><span class="muted sm" id="shopCount"></span></div>
+  <div class="search">${icon('search')}<input id="shopSearch" type="search" placeholder="${esc(t('sh.search'))}" value="${esc(SF.q)}" oninput="SF.q=this.value;renderShopList()" autocomplete="off">
+    <button class="filterbtn shopfb" onclick="openShopFilters()" aria-haspopup="dialog" aria-label="${esc(t('services.filters'))}${nF ? ` (${nF})` : ''}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
+  <div class="row shopbar">${pills.length ? `<div class="fpills">${pills.map(([l, act]) => `<button class="fpill" onclick="${act};render()" aria-label="${esc(t('sh.fRemove'))}: ${esc(l)}">${esc(l)}<span aria-hidden="true">✕</span></button>`).join('')}</div>` : ''}<span class="muted sm" id="shopCount"></span></div>
   <div class="prodgrid" id="shopList"></div>
 `;
 }
+const SORT_KEYS = {popular:'sh.sortPopular', cheap:'sh.sortCheap', dear:'sh.sortDear', new:'sh.sortNew'};
+function shopFilterCount(){ return (SF.pet !== 'all') + (SF.cat !== 'all') + (SF.sort !== 'popular') + SF.sale; }
+/** Filter sheet: each tap applies at once (the list behind updates), «Показать N» just closes it. */
+function openShopFilters(){
+  const m = document.getElementById('modal'), old = m.querySelector('.fsheet'), top = old ? old.scrollTop : 0;
+  const n = Array.isArray(M.products) ? filterProducts(M.products).length : 0;
+  const chip = (on, act, label) => `<button class="chip ${on?'on':''}" onclick="${act};shopFilterTap()" aria-pressed="${on}">${label}</button>`;
+  const sec = (title, body) => `<div class="fsec"><div class="fsec-t">${title}</div><div class="fchips">${body}</div></div>`;
+  m.innerHTML = `<div class="sheet fsheet" role="dialog" aria-modal="true" aria-label="${esc(t('services.filters'))}">
+    <div class="row fhead"><h2 class="grow">${t('services.filters')}</h2><button class="iconbtn sm" onclick="closeModal()" aria-label="${esc(t('common.cancel'))}">✕</button></div>
+    ${sec(t('sh.fPet'), Object.keys(SHOP_PETS).map(k => chip(SF.pet===k, `SF.pet='${k}'`, `${SHOP_PETS[k]} ${esc(t('sp.'+k))}`)).join(''))}
+    ${sec(t('sh.fCat'), chip(SF.cat==='all', `SF.cat='all'`, `✨ ${esc(t('sh.allCats'))}`) + Object.keys(SHOP_CATS).map(k => chip(SF.cat===k, `SF.cat='${k}'`, `${SHOP_CATS[k]} ${esc(t('sc.'+k))}`)).join(''))}
+    ${sec(t('sh.fSort'), Object.keys(SORT_KEYS).map(k => chip(SF.sort===k, `SF.sort='${k}'`, esc(t(SORT_KEYS[k])))).join('') + chip(SF.sale, 'SF.sale=!SF.sale', esc(t('sh.sale'))))}
+    <div class="ffoot"><button class="btn" onclick="Object.assign(SF,{pet:'all',cat:'all',sort:'popular',sale:false});shopFilterTap()" ${shopFilterCount() ? '' : 'disabled'}>${t('sh.fReset')}</button>
+      <button class="btn primary grow" onclick="closeModal()">${t('sh.fShow', {c: t('sh.count', {n})})}</button></div></div>`;
+  m.classList.add('open');
+  const sh = m.querySelector('.fsheet'); if(sh) sh.scrollTop = top;
+}
+function shopFilterTap(){ render(); openShopFilters(); }
 function productCard(p){
   const s = shopById(p.shop_id), inCart = CART.filter(l => l.id === p.id).reduce((a,l) => a + l.qty, 0), out = p.stock === 0;
   return `<div class="prod" role="button" tabindex="0" onclick="go('product','${p.id}')" onkeydown="if(event.key==='Enter')go('product','${p.id}')">
