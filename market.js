@@ -213,7 +213,12 @@ const SupaAPI = {
     if(this.sb) return;
     await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
     this.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+    // The session can end without «Выйти» here: signed out of this account on another device,
+    // or the login could not be renewed. Then every call goes out as a signed-out visitor,
+    // so the app must stop showing the account (mkSessionEnded). Our own sign-out is not news.
+    this.sb.auth.onAuthStateChange?.(ev => { if(ev === 'SIGNED_OUT' && !this.leaving) setTimeout(mkSessionEnded, 0); });
   },
+  async leave(fn){ this.leaving = true; try { return await fn(); } finally { this.leaving = false; } },
   async uid(){ await this.init(); const {data} = await this.sb.auth.getSession(); return data.session?.user?.id || null; },
   ok({data, error}){ if(error) throw error; return data; },
   async session(){
@@ -245,7 +250,7 @@ const SupaAPI = {
     await this.init(); const {error} = await this.sb.auth.resend({type:'signup', email: email.trim(), options:{emailRedirectTo: APP_URL}});
     if(error) throw new Error(/rate|seconds/i.test(error.message) ? 'rate' : error.message);
   },
-  async signOut(){ await this.init(); await this.sb.auth.signOut(); },
+  async signOut(){ await this.init(); await this.leave(() => this.sb.auth.signOut()); },
   // cloud copy of the pet data (supabase/cloud_data.sql); see sync.js
   async loadData(){
     const id = await this.uid(); if(!id) return null;
@@ -299,7 +304,7 @@ const SupaAPI = {
     const id = await this.uid(); if(!id) return null;
     return this.ok(await this.sb.from('master_applications').select('*').eq('user_id', id).order('created_at', {ascending:false}).limit(1).maybeSingle());
   },
-  async deleteAccount(){ await this.init(); this.ok(await this.sb.rpc('delete_my_account')); await this.sb.auth.signOut(); },
+  async deleteAccount(){ await this.init(); this.ok(await this.sb.rpc('delete_my_account')); await this.leave(() => this.sb.auth.signOut()); },
   async names(ids){
     ids = [...new Set(ids.filter(Boolean))]; if(!ids.length) return {};
     return Object.fromEntries(this.ok(await this.sb.from('profiles').select('id,name,avatar,role').in('id', ids)).map(p => [p.id, p]));
@@ -367,6 +372,17 @@ function mkNeed(key, fn, sub){
   return null;
 }
 function mkReset(){ M.specs = null; M.spec = {}; M.my = null; M.inc = null; }
+// The account's session ended on its own (see SupaAPI.init): forget the signed-in state on screen,
+// so nothing more is sent as a signed-out visitor, and ask to sign in again. Pet data stays on
+// this phone; syncPull() keeps accounts apart if someone else signs in next.
+function mkSessionEnded(){
+  if(!LIVE || !M.me) return;
+  M.me = null; mkReset();
+  if(typeof shReset === 'function') shReset();
+  if(typeof AD !== 'undefined'){ AD.who = null; AD.is = false; AD.checked = false; AD.mfa = null; adReset(); }
+  toast(t('mk.sessionEnded'));
+  render();
+}
 async function mkInit(){
   const h = new URLSearchParams(location.hash.slice(1)), linkError = h.get('error_code') || h.get('error'), fromLink = h.has('access_token'), recovery = h.get('type') === 'recovery';
   try { M.me = await API.session() || null; } catch(e){ console.error(e); M.me = null; }

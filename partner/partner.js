@@ -50,11 +50,17 @@ const Live = {
     if(this.sb) return;
     await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
     this.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{storageKey:'pawly-partner-auth'}});
+    // The sign-in can end without «Выйти» here (signed out on another device, or it could not be renewed).
+    // Then every call goes out as a signed-out visitor, so the screen must go back to the login (sessionEnded).
+    this.sb.auth.onAuthStateChange?.(ev => { if(ev === 'SIGNED_OUT' && !this.leaving) setTimeout(sessionEnded, 0); });
   },
+  async leave(fn){ this.leaving = true; try { return await fn(); } finally { this.leaving = false; } },
   ok({data, error}){ if(error) throw error; return data; },
   async session(){
     await this.init(); const {data:{session}} = await this.sb.auth.getSession(); if(!session) return null;
-    const p = this.ok(await this.sb.from('profiles').select('*').eq('id', session.user.id).single());
+    const p = this.ok(await this.sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
+    // a sign-in kept on this computer for an account that no longer exists: forget it, show the login
+    if(!p){ await this.leave(() => this.sb.auth.signOut({scope: 'local'})); return null; }
     const shop = p.role === 'company' ? this.ok(await this.sb.from('shops').select('*').eq('owner_id', p.id).maybeSingle()) : null;
     return {id: p.id, role: p.role, email: session.user.email, name: shop?.name || p.name, shop};
   },
@@ -67,7 +73,7 @@ const Live = {
     await this.init(); const {error} = await this.sb.auth.resetPasswordForEmail(email.trim(), {redirectTo: OWNER_APP});
     if(error) throw new Error(/rate|seconds/i.test(error.message) ? t('err.wait') : error.message);
   },
-  async signOut(){ await this.init(); this.stop(); await this.sb.auth.signOut(); },
+  async signOut(){ await this.init(); this.stop(); await this.leave(() => this.sb.auth.signOut()); },
   async bookings(){
     const me = P.me.id;
     const bs = this.ok(await this.sb.from('bookings').select('*').eq('specialist_id', me).gte('date', addDays(today(), -90)).order('date').order('time').limit(1000));
@@ -181,14 +187,29 @@ const P = {me: undefined, bookings: null, services: null, view: 'today', day: to
   realtime: false, lastSync: null, error: null, known: null, alerts: [], drawer: false};
 
 async function refresh(){
+  if(!P.me) return;
   try {
     const list = await API.bookings();
     const fresh = P.known ? list.filter(b => b.status === 'requested' && !P.known.has(b.id)) : [];
     P.known = new Set(list.map(b => b.id));
     P.bookings = list; P.lastSync = new Date(); P.error = null;
     if(fresh.length) alertNew(fresh);
-  } catch(e){ console.error(e); P.error = t('err.offline'); }
+  } catch(e){ if(await sessionGone(e)) return; console.error(e); P.error = t('err.offline'); }
   render();
+}
+// «permission denied for table …» is what the database answers a signed-out visitor: the sign-in ended
+// while Partner was open. Then go back to the login (no error report); with a live sign-in it is a real problem.
+async function sessionGone(e){
+  if(DEMO || !/permission denied/.test(e?.message || '')) return false;
+  const {data} = await API.sb.auth.getSession().catch(() => ({data: {}}));
+  if(data?.session) return false;
+  sessionEnded(); return true;
+}
+function sessionEnded(){
+  if(DEMO || !P.me) return;
+  API.stop(); clearInterval(P.poll); stopTitle();
+  P.me = null; P.bookings = null; P.services = null; P.known = null; P.sel = null;
+  toast(t('err.sessionEnded')); render();
 }
 async function loadServices(){
   try { P.services = await API.services(); } catch(e){ console.error(e); P.services = []; }
