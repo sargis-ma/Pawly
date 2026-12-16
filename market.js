@@ -425,7 +425,7 @@ function hideDemo(){ try { localStorage.setItem('pawly-demo-hidden', '1'); } cat
 const demoNote = () => LIVE || demoHidden() ? '' : `<div class="demo-note demo-line" role="note" title="${esc(t('mk.demoNote'))}"><span class="grow">🧪 ${t('mk.demoShort')}</span><button class="demo-x" onclick="hideDemo()" aria-label="${t('mk.hide')}">✕</button></div>`;
 const modeSeg = () => seg([['places', t('mk.places')], ['masters', t('mk.masters')]], MK.mode, 'setMkMode');
 function setMkMode(m){ MK.mode = m; render(); }
-const STATUS_PILL = {requested:'warn', accepted:'ok', declined:'bad', cancelled:'', completed:'ok'};
+const STATUS_PILL = {requested:'warn', accepted:'ok', declined:'bad', cancelled:'', completed:'ok', no_show:'bad'};
 const statusPill = s => `<span class="pill ${STATUS_PILL[s]}">${t('st.' + s)}</span>`;
 const loadingCard = () => `<div class="card empty">${t('mk.loading')}</div>`;
 const errorCard = () => `<div class="card empty"><div class="e">⚠️</div><p>${t('mk.error')}</p><button class="btn" onclick="mkReset();render()">${t('common.tryAgain')}</button></div>`;
