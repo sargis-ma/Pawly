@@ -434,6 +434,29 @@ test('Другая клиника не меняет чужое фото', 'criti
 ok, r = try_sql(None, "select photo, address from public.shop_cards where owner_id=%s", (clinic,))
 test('Хозяева видят фото и адрес клиники в каталоге', 'high', ok and len(r) == 1 and r[0][0] == IMG and r[0][1] == 'Абовяна 10', str(r)[:200])
 
+# ---------- lunch break and days off (days_off.sql) ----------
+owner_o = signup('o@test.am', {'name': 'Olga', 'phone': '+37491000011'})
+tue = monday + datetime.timedelta(days=1); wed = monday + datetime.timedelta(days=2)
+ok, r = try_sql(clinic3, "update public.work_hours set break_from='13:00', break_to='14:00', days_off=%s::jsonb where provider_id=%s",
+                ('[{"from": "%s", "to": "%s", "note": "Ремонт"}]' % (tue, tue), clinic3))
+test('Клиника задаёт перерыв и выходной день', 'high', ok and r == 1, str(r))
+ok, r = try_sql(owner_o, "select public.create_booking(%s,'Бим','dog',%s,'13:30','')", (svc3, wed))
+test('Нельзя записаться в перерыв', 'high', not ok and 'closed time' in str(r), str(r))
+ok, r = try_sql(owner_o, "select public.create_booking(%s,'Бим','dog',%s,'10:00','')", (svc3, tue))
+test('Нельзя записаться в отмеченный выходной', 'high', not ok and 'closed day' in str(r), str(r))
+ok, r = try_sql(owner_o, "select public.create_booking(%s,'Бим','dog',%s,'14:00','')", (svc3, wed))
+test('Сразу после перерыва запись проходит', 'critical', ok, '' if ok else r)
+ok, r = try_sql(clinic3, "update public.work_hours set break_from='08:00', break_to='09:30' where provider_id=%s", (clinic3,))
+test('Перерыв вне часов работы не сохраняется', 'low', not ok, str(r))
+ok, r = try_sql(clinic3, "update public.work_hours set days_off='[{\"from\": \"2027-01-05\", \"to\": \"2027-01-01\"}]'::jsonb where provider_id=%s", (clinic3,))
+test('Выходной «по» раньше «с» не сохраняется', 'low', not ok, str(r))
+ok, r = try_sql(clinic3, "update public.work_hours set days_off='[{\"from\": \"x\", \"to\": \"y\"}]'::jsonb where provider_id=%s", (clinic3,))
+test('Мусор вместо дат не сохраняется', 'medium', not ok, str(r))
+ok, r = try_sql(clinic2, "update public.work_hours set days_off='[]'::jsonb where provider_id=%s", (clinic3,))
+test('Чужая клиника не меняет чужие выходные', 'high', not ok or r == 0, str(r))
+ok, r = try_sql(None, "select break_from, days_off from public.work_hours where provider_id=%s", (clinic3,))
+test('Перерыв и выходные видны хозяевам', 'medium', ok and r[0][0] == '13:00' and len(r[0][1]) == 1, str(r))
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]

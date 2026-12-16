@@ -278,3 +278,14 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 .pf-pick-acts{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .pf-pick-acts .btn{box-shadow:0 1px 4px rgba(20,25,45,.18)}
 @media (max-width:560px){.pf-main{flex-wrap:wrap}.pf-main .grow{flex:1 1 calc(100% - 80px)}.pf-acts{width:100%;justify-items:start;grid-auto-flow:column;justify-content:start}.pf-pics{flex-direction:column}.pf-pick.wide{max-height:none}}
+
+/* days off and holidays, lunch break */
+.off-card{align-items:flex-start}.off-card .grow{flex:1;min-width:0}
+.off-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.off-list li{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line2)}
+.off-list li:last-child{border-bottom:0}
+.btn.icon.sm{width:28px;height:28px;padding:0}
+.callout.off{background:var(--surface2);color:var(--text);border-color:var(--line);cursor:default;flex-wrap:wrap}
+.callout.off span{margin-left:0;font-weight:400}
+.wcol.off{background:repeating-linear-gradient(135deg,var(--surface) 0 10px,var(--surface2) 10px 20px)}
+.off-hint{grid-column:1/-1;margin:0 0 6px}
