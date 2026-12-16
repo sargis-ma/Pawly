@@ -74,6 +74,14 @@ const PL = {
     'th.client': 'Клиент', 'th.pets': 'Питомцы', 'th.visits': 'Визиты', 'th.last': 'Последний / ближайший',
     'cl.missed': {one: '{n} неявка', few: '{n} неявки', many: '{n} неявок', other: '{n} неявки'}, 'cl.emptyT': 'Клиентов пока нет', 'cl.emptyS': 'Они появятся после первой записи.',
     'cl.none': 'Никого не нашли', 'cl.again': 'Записать снова', 'cl.phoneTag': 'по телефону',
+    'stf.card': 'Сотрудники', 'stf.none': 'Пока никого. Добавьте врачей или мастеров: у каждого будет свой календарь, а клиенты в Pawly смогут выбрать специалиста.',
+    'stf.add': 'Добавить', 'stf.title': 'Сотрудник', 'stf.newTitle': 'Новый сотрудник', 'stf.name': 'Имя', 'stf.role': 'Должность', 'stf.rolePh': 'Например, ветеринар',
+    'stf.days': 'Рабочие дни', 'stf.svc': 'Какие услуги делает', 'stf.allSvc': 'Все услуги', 'stf.vac': 'Отпуск', 'stf.vacFrom': 'С', 'stf.vacTo': 'По', 'stf.vacHint': 'Оставьте пустым, если отпуска нет.',
+    'stf.del': 'Удалить', 'stf.delConfirm': 'Удалить сотрудника? Его записи останутся, но без сотрудника.', 'stf.deleted': 'Сотрудник удалён',
+    'stf.all': 'Все', 'stf.unassigned': 'Без сотрудника', 'stf.who': 'Специалист', 'stf.noOne': '— не назначен —', 'stf.any': 'Любой свободный',
+    'stf.moved': 'Запись передана: {name}', 'stf.off': 'В этот день сотрудник не работает.', 'stf.cap': 'по сотрудникам ({n})',
+    'stf.capHint': 'Когда есть сотрудники, одновременно принимают столько клиентов, сколько сотрудников свободно.', 'stf.onVac': 'в отпуске до {d}',
+    'stf.needName': 'Укажите имя', 'stf.needSvc': 'Выберите хотя бы одну услугу', 'stf.dayAll': 'все дни клиники', 'stf.svcN': {one: '{n} услуга', few: '{n} услуги', many: '{n} услуг', other: '{n} услуги'},
     'hr.card': 'Часы работы', 'hr.change': 'Изменить', 'hr.set': 'Указать',
 
     pet: 'Питомец', moved: 'перенесена', 'dot.title': 'Новая, ещё не открыта',
@@ -168,6 +176,14 @@ const PL = {
     'th.client': 'Հաճախորդ', 'th.pets': 'Կենդանիներ', 'th.visits': 'Այցեր', 'th.last': 'Վերջին / մոտակա',
     'cl.missed': {one: '{n} բացակայություն', other: '{n} բացակայություն'}, 'cl.emptyT': 'Հաճախորդներ դեռ չկան', 'cl.emptyS': 'Կհայտնվեն առաջին գրանցումից հետո։',
     'cl.none': 'Ոչ ոք չգտնվեց', 'cl.again': 'Կրկին գրանցել', 'cl.phoneTag': 'հեռախոսով',
+    'stf.card': 'Աշխատակիցներ', 'stf.none': 'Դեռ ոչ ոք։ Ավելացրեք բժիշկներին կամ վարպետներին․ յուրաքանչյուրը կունենա իր օրացույցը, իսկ Pawly-ում հաճախորդները կկարողանան ընտրել մասնագետին։',
+    'stf.add': 'Ավելացնել', 'stf.title': 'Աշխատակից', 'stf.newTitle': 'Նոր աշխատակից', 'stf.name': 'Անուն', 'stf.role': 'Պաշտոն', 'stf.rolePh': 'Օրինակ՝ անասնաբույժ',
+    'stf.days': 'Աշխատանքային օրեր', 'stf.svc': 'Ինչ ծառայություններ է մատուցում', 'stf.allSvc': 'Բոլոր ծառայությունները', 'stf.vac': 'Արձակուրդ', 'stf.vacFrom': 'Սկսած', 'stf.vacTo': 'Մինչև', 'stf.vacHint': 'Թողեք դատարկ, եթե արձակուրդ չկա։',
+    'stf.del': 'Հեռացնել', 'stf.delConfirm': 'Հեռացնե՞լ աշխատակցին։ Նրա գրանցումները կմնան, բայց առանց աշխատակցի։', 'stf.deleted': 'Աշխատակիցը հեռացված է',
+    'stf.all': 'Բոլորը', 'stf.unassigned': 'Առանց աշխատակցի', 'stf.who': 'Մասնագետ', 'stf.noOne': '— նշանակված չէ —', 'stf.any': 'Ցանկացած ազատ',
+    'stf.moved': 'Գրանցումը փոխանցվեց՝ {name}', 'stf.off': 'Այս օրը աշխատակիցը չի աշխատում։', 'stf.cap': 'ըստ աշխատակիցների ({n})',
+    'stf.capHint': 'Երբ կան աշխատակիցներ, միաժամանակ ընդունում են այնքան հաճախորդ, որքան աշխատակից ազատ է։', 'stf.onVac': 'արձակուրդում է մինչև {d}',
+    'stf.needName': 'Նշեք անունը', 'stf.needSvc': 'Ընտրեք գոնե մեկ ծառայություն', 'stf.dayAll': 'կլինիկայի բոլոր օրերը', 'stf.svcN': {one: '{n} ծառայություն', other: '{n} ծառայություն'},
     'hr.card': 'Աշխատանքային ժամեր', 'hr.change': 'Փոխել', 'hr.set': 'Նշել',
 
     pet: 'Կենդանի', moved: 'տեղափոխված', 'dot.title': 'Նոր է, դեռ չի բացվել',
@@ -262,6 +278,14 @@ const PL = {
     'th.client': 'Client', 'th.pets': 'Pets', 'th.visits': 'Visits', 'th.last': 'Last / next',
     'cl.missed': {one: '{n} no-show', other: '{n} no-shows'}, 'cl.emptyT': 'No clients yet', 'cl.emptyS': 'They appear after the first booking.',
     'cl.none': 'Nobody found', 'cl.again': 'Book again', 'cl.phoneTag': 'by phone',
+    'stf.card': 'Staff', 'stf.none': 'No one yet. Add your vets or groomers: each gets their own calendar, and clients in Pawly can pick who they see.',
+    'stf.add': 'Add', 'stf.title': 'Staff member', 'stf.newTitle': 'New staff member', 'stf.name': 'Name', 'stf.role': 'Role', 'stf.rolePh': 'For example, vet',
+    'stf.days': 'Working days', 'stf.svc': 'Services they do', 'stf.allSvc': 'All services', 'stf.vac': 'Vacation', 'stf.vacFrom': 'From', 'stf.vacTo': 'To', 'stf.vacHint': 'Leave empty if there is no vacation.',
+    'stf.del': 'Delete', 'stf.delConfirm': 'Delete this staff member? Their bookings stay, without a staff member.', 'stf.deleted': 'Staff member deleted',
+    'stf.all': 'All', 'stf.unassigned': 'Unassigned', 'stf.who': 'Specialist', 'stf.noOne': '— not assigned —', 'stf.any': 'Anyone free',
+    'stf.moved': 'Booking moved to {name}', 'stf.off': 'This staff member does not work that day.', 'stf.cap': 'by staff ({n})',
+    'stf.capHint': 'With staff added, as many clients can come at once as there are free staff members.', 'stf.onVac': 'on vacation until {d}',
+    'stf.needName': 'Enter a name', 'stf.needSvc': 'Pick at least one service', 'stf.dayAll': 'all clinic days', 'stf.svcN': {one: '{n} service', other: '{n} services'},
     'hr.card': 'Opening hours', 'hr.change': 'Change', 'hr.set': 'Set',
 
     pet: 'Pet', moved: 'moved', 'dot.title': 'New, not opened yet',
@@ -297,6 +321,7 @@ const PL = {
 /* Demo data in each language (the demo clinic, its clients and their pets). */
 const PL_DEMO = {
   ru: {
+    staff: [['Ани Мартиросян','Ветеринар'],['Гаяне Петросян','Грумер']],
     clients: ['Анна Петросян','Давид Саргсян','Мария Акопян','Арам Григорян','Елена Ованнисян','Тигран Манукян','Нарине Арутюнян','Лилит Карапетян'],
     pets: [['Луна','Золотистый ретривер','Курица','Боится фена'],['Мило','Табби','','Кастрирован'],['Бублик','Мопс','','Храпит, одышка при жаре'],['Симба','Мейн-кун'],['Рокки','Джек-рассел-терьер'],['Ника','Карликовый'],['Тоша','Шпиц','Говядина'],['Персик','Британская короткошёрстная','','Нервничает в переноске']],
     svc: ['Осмотр терапевта','Вакцинация (комплексная)','Комплексный груминг','Стрижка когтей','УЗИ брюшной полости','Чипирование'],
@@ -304,6 +329,7 @@ const PL_DEMO = {
     moved: 'Перенесли на 12:00 — в 11:00 занят мастер.'
   },
   hy: {
+    staff: [['Անի Մարտիրոսյան','Անասնաբույժ'],['Գայանե Պետրոսյան','Գրումեր']],
     clients: ['Աննա Պետրոսյան','Դավիթ Սարգսյան','Մարիա Հակոբյան','Արամ Գրիգորյան','Ելենա Հովհաննիսյան','Տիգրան Մանուկյան','Նարինե Հարությունյան','Լիլիթ Կարապետյան'],
     pets: [['Լունա','Ոսկեգույն ռետրիվեր','Հավի միս','Վախենում է ֆենից'],['Միլո','Թաբի','','Ամորձատված է'],['Բուբլիկ','Մոպս','','Խռմփացնում է, շոգին՝ հևոց'],['Սիմբա','Մեյն-քուն'],['Ռոքի','Ջեք-ռասել-տերիեր'],['Նիկա','Թզուկ'],['Տոշա','Շպից','Տավարի միս'],['Դեղձիկ','Բրիտանական կարճամազ','','Նյարդայնանում է տեղափոխման պայուսակում']],
     svc: ['Թերապևտի զննում','Պատվաստում (համալիր)','Համալիր գրումինգ','Եղունգների կտրում','Որովայնի ՈւՁՀ','Չիպավորում'],
@@ -311,6 +337,7 @@ const PL_DEMO = {
     moved: 'Տեղափոխեցինք 12:00․ 11:00-ին վարպետը զբաղված է։'
   },
   en: {
+    staff: [['Ani Martirosyan','Vet'],['Gayane Petrosyan','Groomer']],
     clients: ['Anna Petrosyan','David Sargsyan','Maria Hakobyan','Aram Grigoryan','Elena Hovhannisyan','Tigran Manukyan','Narine Harutyunyan','Lilit Karapetyan'],
     pets: [['Luna','Golden Retriever','Chicken','Scared of the hair dryer'],['Milo','Tabby','','Neutered'],['Bublik','Pug','','Snores, short of breath in the heat'],['Simba','Maine Coon'],['Rocky','Jack Russell Terrier'],['Nika','Dwarf'],['Tosha','Pomeranian','Beef'],['Peach','British Shorthair','','Nervous in the carrier']],
     svc: ['General check-up','Vaccination (combined)','Full grooming','Nail trim','Abdominal ultrasound','Microchipping'],
