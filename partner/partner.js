@@ -90,6 +90,8 @@ const Live = {
   },
   async deleteService(id){ this.ok(await this.sb.from('services').delete().eq('id', id)); },
   async hours(){ return this.ok(await this.sb.from('work_hours').select('*').eq('provider_id', P.me.id).maybeSingle()); },
+  async profile(){ return this.ok(await this.sb.from('shops').select('*').eq('owner_id', P.me.id).maybeSingle()); },
+  async saveProfile(f){ this.ok(await this.sb.from('shops').update(f).eq('owner_id', P.me.id)); },
   async saveHours(h){ this.ok(await this.sb.from('work_hours').upsert({...h, provider_id: P.me.id})); },
   async answer(id, status, note){ this.ok(await this.sb.rpc('partner_answer', {p_booking: id, p_status: status, p_note: note || ''})); },
   async reschedule(id, date, time, note){ this.ok(await this.sb.rpc('partner_reschedule', {p_booking: id, p_date: date, p_time: time, p_note: note || ''})); },
@@ -109,7 +111,7 @@ const DEMO_KEY = 'pawly-partner-demo-v1';
 const Demo = {
   db(){
     let d; try { d = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch(e){}
-    if(!d || d.day !== today() || d.lang !== LANG){ const h = d?.hours; d = this.seed(); if(h) d.hours = h; this.save(d); }
+    if(!d || d.day !== today() || d.lang !== LANG){ const h = d?.hours, pf = d?.profile; d = this.seed(); if(h) d.hours = h; if(pf) d.profile = pf; this.save(d); }
     return d;
   },
   save(d){ localStorage.setItem(DEMO_KEY, JSON.stringify(d)); },
@@ -161,6 +163,8 @@ const Demo = {
   async deleteService(id){ const d = this.db(); d.svc = d.svc.filter(x => x.id !== id); this.save(d); },
   async hours(){ return this.db().hours || null; },
   async saveHours(h){ const d = this.db(); d.hours = h; this.save(d); },
+  async profile(){ const d = this.db(); return {id: 'demo-shop', name: t('demo.name'), kinds: ['vet', 'grooming'], is_listed: true, about: '', logo: null, photo: null, phone: '', address: '', ...d.profile}; },
+  async saveProfile(f){ const d = this.db(); d.profile = {...d.profile, ...f}; this.save(d); },
   upd(id, f){ const d = this.db(), b = d.bookings.find(x => x.id === id); Object.assign(b, f(b)); this.save(d); },
   async answer(id, status, note){ this.upd(id, b => ({status, partner_note: note || '', seen_at: b.seen_at || new Date().toISOString()})); },
   async reschedule(id, date, time, note){ this.upd(id, b => ({prev_date: b.prev_date || b.date, prev_time: b.prev_time || b.time, date, time, status: 'accepted', partner_note: note || '', seen_at: b.seen_at || new Date().toISOString()})); },
@@ -215,6 +219,7 @@ function sessionEnded(){
 async function loadServices(){
   try { P.services = await API.services(); } catch(e){ console.error(e); P.services = []; }
   try { P.hours = await API.hours(); } catch(e){ console.warn('no work hours', e); P.hours = null; }   // null: not set or work_hours.sql not run yet
+  try { P.profile = await API.profile(); } catch(e){ console.warn('no company card', e); P.profile = null; }
   render();
 }
 
@@ -406,6 +411,79 @@ function openService(id){
       <div class="dlg-actions">${id ? `<button type="button" class="btn danger ghost" style="margin-right:auto" onclick="removeService('${id}')">${t('del')}</button>` : ''}<button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary">${t('save')}</button></div>
     </form>`);
 }
+/* ---------- company card in Pawly: logo, photo, address, phone, description ---------- */
+const isImg = v => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '');
+function profileCard(){
+  const pf = P.profile; if(!pf) return '';
+  const miss = [['logo', isImg(pf.logo)], ['photo', isImg(pf.photo)], ['address', pf.address], ['phone', pf.phone], ['about', pf.about]].filter(x => !x[1]).map(x => t('pf.' + x[0]));
+  return `<div class="pf-card">
+    ${isImg(pf.photo) ? `<div class="pf-cover"><img src="${pf.photo}" alt=""></div>` : ''}
+    <div class="pf-main">${pfLogo(pf.logo)}<div class="grow"><b>${esc(pf.name || P.me.name)}</b>
+      <p class="muted sm">${t('pf.sub')}</p>
+      ${pf.address ? `<div class="sm">📍 ${esc(pf.address)}</div>` : ''}${pf.phone ? `<div class="sm">📞 ${esc(pf.phone)}</div>` : ''}
+      ${pf.about ? `<p class="pf-about sm">${esc(pf.about)}</p>` : ''}
+      ${miss.length ? `<p class="sm pf-miss">${esc(t('pf.missing', {list: miss.join(', ')}))}</p>` : ''}
+      ${pf.is_listed === false ? `<p class="sm pf-miss">${t('pf.hidden')}</p>` : ''}</div>
+      <div class="pf-acts"><button class="btn ${miss.length > 2 ? 'primary' : ''}" onclick="openProfile()">${miss.length > 2 ? t('pf.fill') : t('pf.edit')}</button>
+        ${!DEMO && pf.id && pf.is_listed !== false ? `<a class="btn ghost sm" href="${OWNER_APP}?store=${encodeURIComponent(pf.id)}" target="_blank" rel="noopener">${t('pf.open')}</a>` : ''}</div></div></div>`;
+}
+const pfLogo = v => isImg(v) ? `<span class="pf-logo"><img src="${v}" alt=""></span>` : `<span class="pf-logo none">🏥</span>`;
+// the picture is made smaller on this computer: a square logo (256 px) and a 16:9 photo (up to 1280 px)
+function shrinkImage(file, w, h){
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const r = Math.min(img.width / w, img.height / h), sw = w * r, sh = h * r, k = Math.min(1, img.width / w, img.height / h);
+      const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      let q = .85, out = c.toDataURL('image/jpeg', q);
+      while(out.length > 300000 && q > .4){ q -= .1; out = c.toDataURL('image/jpeg', q); }
+      ok(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('bad image')); };
+    img.src = url;
+  });
+}
+const PF_DRAFT = {}, cap = v => v.charAt(0).toUpperCase() + v.slice(1);
+function openProfile(){
+  const pf = P.profile || {};
+  PF_DRAFT.logo = pf.logo || null; PF_DRAFT.photo = pf.photo || null;
+  openModal(`<h2>${t('pf.title')}</h2>
+    <form onsubmit="event.preventDefault();submitProfile(this)">
+      <div class="pf-pics">
+        <div class="fld"><span>${cap(t('pf.logo'))}</span><div class="pf-pick" id="pfLogo"></div></div>
+        <div class="fld grow"><span>${cap(t('pf.photo'))} <i>${t('pf.photoHint')}</i></span><div class="pf-pick wide" id="pfPhoto"></div></div>
+      </div>
+      <label class="fld"><span>${t('pf.name')} <i>${t('pf.nameHint')}</i></span><input value="${esc(pf.name || P.me.name)}" disabled></label>
+      <label class="fld"><span>${cap(t('pf.address'))}</span><input name="address" value="${esc(pf.address || '')}" maxlength="200" placeholder="${esc(t('pf.addressPh'))}"></label>
+      <label class="fld"><span>${cap(t('pf.phone'))}</span><input name="phone" type="tel" value="${esc(pf.phone || '')}" maxlength="30" placeholder="+374 …" inputmode="tel"></label>
+      <label class="fld"><span>${cap(t('pf.about'))}</span><textarea name="about" rows="5" maxlength="2000" placeholder="${esc(t('pf.aboutPh'))}">${esc(pf.about || '')}</textarea></label>
+      <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary">${t('save')}</button></div>
+    </form>`);
+  pfPics();
+}
+function pfPics(){
+  const box = (id, key, w, h) => {
+    const el = document.getElementById(id); if(!el) return;
+    const v = PF_DRAFT[key];
+    el.innerHTML = `${isImg(v) ? `<img src="${v}" alt="">` : `<span class="muted sm">${key === 'logo' ? '🏥' : '🖼'}</span>`}
+      <div class="pf-pick-acts"><label class="btn sm">${t('pf.pick')}<input type="file" accept="image/*" hidden></label>${isImg(v) ? `<button type="button" class="btn sm">${t('pf.remove')}</button>` : ''}</div>`;
+    el.querySelector('input').onchange = e => { const f = e.target.files[0]; if(f) shrinkImage(f, w, h).then(d => { PF_DRAFT[key] = d; pfPics(); }).catch(() => toast(t('pf.photoErr'), 'err')); };
+    const rm = el.querySelector('button'); if(rm) rm.onclick = () => { PF_DRAFT[key] = null; pfPics(); };
+  };
+  box('pfLogo', 'logo', 256, 256); box('pfPhoto', 'photo', 1280, 720);
+}
+async function submitProfile(f){
+  const pf = P.profile || {}, next = {address: f.address.value.trim(), phone: f.phone.value.trim(), about: f.about.value.trim(), logo: PF_DRAFT.logo, photo: PF_DRAFT.photo};
+  const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => (v ?? '') !== (pf[k] ?? '')));
+  if(!Object.keys(changed).length){ closeModal(); return; }
+  const btn = f.querySelector('button.primary'); btn.disabled = true;
+  try { await API.saveProfile(changed); Object.assign(P.profile, changed); toast(t('pf.saved'), 'ok'); closeModal(); render(); }
+  catch(e){ console.error(e); btn.disabled = false; toast(t('err.generic'), 'err'); }
+}
+
 const DOW = () => t('dow');
 const HOURS_DEFAULT = {days: [1,2,3,4,5,6], open_from: '09:00', open_to: '19:00', slot_minutes: 30, capacity: 1};
 const hoursLine = h => h ? t('hr.line', {days: h.days.length === 7 ? t('hr.daily') : h.days.slice().sort().map(d => DOW()[d - 1]).join(', '), from: h.open_from, to: h.open_to, step: h.slot_minutes, cap: h.capacity}) : t('hr.none');
@@ -483,6 +561,7 @@ function vWeek(){
 function vServices(){
   const list = P.services;
   return `<div class="pane-head"><div><h1>${t('sv.head')}</h1><p class="muted">${t('sv.sub')}</p></div><button class="btn primary" onclick="openService()">${t('sv.add')}</button></div>
+    ${profileCard()}
     <div class="hours-card"><div><b>🕘 ${t('hr.card')}</b><p class="muted">${esc(hoursLine(P.hours))}</p></div><button class="btn" onclick="openHours()">${P.hours ? t('hr.change') : t('hr.set')}</button></div>
     ${!list ? `<div class="loading">${t('sv.loading')}</div>` : list.length ? `<div class="table svc"><div class="thead"><span>${t('th.svc')}</span><span>${t('th.cat')}</span><span>${t('th.dur')}</span><span>${t('th.price')}</span></div>${list.map(s => `<button class="row" onclick="openService('${s.id}')"><span class="r-main"><b>${esc(s.name)}</b></span><span>${esc(catName(s.category))}</span><span>${esc(minutes(s.duration) || '—')}</span><span class="num">${s.price == null ? `<span class="muted">${t('sv.onRequest')}</span>` : money(s.price)}</span></button>`).join('')}</div>`
       : empty('🩺', t('sv.emptyT'), t('sv.emptyS'))}`;

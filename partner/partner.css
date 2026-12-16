@@ -259,3 +259,22 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 .lang-pills{display:flex;justify-content:center;gap:4px;margin:14px 0 0;padding:3px;border-radius:10px;background:var(--surface2);border:1px solid var(--line2)}
 .lang-pills button{flex:1;height:30px;border:0;border-radius:7px;background:none;color:var(--muted);font-weight:600;font-size:13px;cursor:pointer}
 .lang-pills button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(20,25,45,.12)}
+
+/* company card in Pawly (Services tab) */
+.pf-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:0 0 16px;overflow:hidden}
+.pf-cover{aspect-ratio:16/5;max-height:200px;width:100%;background:var(--surface2)}.pf-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-main{display:flex;gap:14px;align-items:flex-start;padding:14px 18px}
+.pf-main .grow{flex:1;min-width:0}.pf-main p{margin:4px 0}
+.pf-logo{flex:none;width:56px;height:56px;border-radius:12px;overflow:hidden;border:1px solid var(--line);display:grid;place-items:center;background:var(--surface2);font-size:26px}
+.pf-logo img{width:100%;height:100%;object-fit:cover}
+.pf-about{white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--text)}
+.pf-miss{color:var(--muted)}
+.pf-acts{display:grid;gap:6px;justify-items:end}
+.pf-pics{display:flex;gap:14px;align-items:flex-start}.pf-pics .grow{flex:1;min-width:0}
+.pf-pick{position:relative;width:110px;height:110px;border:1px dashed #C9CEDA;border-radius:12px;display:grid;place-items:center;overflow:hidden;background:var(--surface2)}
+.pf-pick.wide{width:100%;height:auto;aspect-ratio:16/9;max-height:170px}
+.pf-pick>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pf-pick>span{font-size:28px}
+.pf-pick-acts{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.pf-pick-acts .btn{box-shadow:0 1px 4px rgba(20,25,45,.18)}
+@media (max-width:560px){.pf-main{flex-wrap:wrap}.pf-main .grow{flex:1 1 calc(100% - 80px)}.pf-acts{width:100%;justify-items:start;grid-auto-flow:column;justify-content:start}.pf-pics{flex-direction:column}.pf-pick.wide{max-height:none}}

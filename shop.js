@@ -210,9 +210,11 @@ function demoShops(d){
 }
 
 /* ---------------- Supabase backend ---------------- */
+const SHOP_LIST_COLS = 'id,owner_id,name,about,logo,phone,districts,delivery_fee,free_from,min_order,verified,is_listed,created_at,kinds,address,hours,rating,review_count';
 const shopErr = e => { const m = String(e?.message || e); return new Error(/clients only/i.test(m) ? 'clientsOnly' : /stock/i.test(m) ? 'stock' : /minimum/i.test(m) ? 'minOrder' : /own shop/i.test(m) ? 'own' : /not available/i.test(m) ? 'gone' : m); };
 Object.assign(SupaAPI, {
-  async listShops(){ await this.init(); return this.ok(await this.sb.from('shop_cards').select('*').eq('is_listed', true)); },
+  // the big photo is loaded only on the company's own page (keeps the catalog light)
+  async listShops(){ await this.init(); return this.ok(await this.sb.from('shop_cards').select(SHOP_LIST_COLS).eq('is_listed', true)); },
   async listProducts(){
     await this.init(); const ids = new Set((await this.listShops()).map(s => s.id));
     return this.ok(await this.sb.from('products').select('*').eq('is_active', true)).filter(p => ids.has(p.shop_id));
@@ -433,6 +435,7 @@ function vStore(){
   if(s.error || s.missing) return back + errorCard();
   const items = (Array.isArray(all) ? all : []).filter(p => p.shop_id === s.id), svcs = s.services || [];
   return `${back}${demoNote()}
+  ${isImg(s.photo) ? `<div class="store-cover"><img src="${s.photo}" alt=""></div>` : ''}
   <div class="card mhero tone-lav">${shopLogo(s, 'xl')}<div class="grow">${favBtn('company', s.id, 'corner')}<h1 style="margin:0">${esc(s.name)}</h1>${s.verified ? verifiedBadge() : ''}
     <div class="row wrap" style="gap:6px;margin-top:8px">${kindPills(s)}</div>
     <div class="row wrap" style="gap:8px;margin-top:8px">${s.review_count ? `${stars(s.rating,'lg')}<b>${rate1(s.rating)}</b><span class="muted">${t('mk.reviews',{n:s.review_count})}</span>` : `<span class="muted">${t('mk.noReviews')}</span>`}</div>

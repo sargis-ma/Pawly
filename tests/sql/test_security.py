@@ -421,6 +421,19 @@ test('«Через час» по-армянски', 'medium', len(rows) == 1 and
 rows = [x[0] for x in q("select body from public.push_due() where endpoint='https://push.test/owner-b' and key like 'b|%%'")]
 test('«Через час» по-русски остался', 'medium', len(rows) >= 1 and rows[0].startswith('Через час'), str(rows))
 
+# ---------- company card: logo, photo, address, phone, description (partner_profile.sql) ----------
+IMG = 'data:image/jpeg;base64,' + 'QUJD' * 50
+ok, r = try_sql(clinic, "update public.shops set photo=%s, logo=%s, address='Абовяна 10', phone='+37410000000', about='Клиника' where owner_id=%s", (IMG, IMG, clinic))
+test('Клиника заполняет карточку (фото, логотип, адрес, телефон, описание)', 'high', ok and r == 1, str(r))
+ok, r = try_sql(clinic, "update public.shops set photo='javascript:alert(1)' where owner_id=%s", (clinic,))
+test('В фото компании можно положить только картинку', 'medium', not ok, str(r))
+ok, r = try_sql(clinic, "update public.shops set logo='<img onerror=x>' where owner_id=%s", (clinic,))
+test('В логотип можно положить только картинку', 'medium', not ok, str(r))
+ok, r = try_sql(clinic2, "update public.shops set photo=%s where owner_id=%s", (IMG, clinic))
+test('Другая клиника не меняет чужое фото', 'critical', ok and r == 0, str(r))
+ok, r = try_sql(None, "select photo, address from public.shop_cards where owner_id=%s", (clinic,))
+test('Хозяева видят фото и адрес клиники в каталоге', 'high', ok and len(r) == 1 and r[0][0] == IMG and r[0][1] == 'Абовяна 10', str(r)[:200])
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]
