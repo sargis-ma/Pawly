@@ -74,6 +74,12 @@ const PL = {
     'th.client': 'Клиент', 'th.pets': 'Питомцы', 'th.visits': 'Визиты', 'th.last': 'Последний / ближайший',
     'cl.missed': {one: '{n} неявка', few: '{n} неявки', many: '{n} неявок', other: '{n} неявки'}, 'cl.emptyT': 'Клиентов пока нет', 'cl.emptyS': 'Они появятся после первой записи.',
     'cl.none': 'Никого не нашли', 'cl.again': 'Записать снова', 'cl.phoneTag': 'по телефону',
+    'tab.stats': 'Статистика', 'sx.sub': 'Считается по вашим записям: через Pawly и по телефону.', 'sx.week': 'Неделя', 'sx.month': 'Месяц', 'sx.thisMonth': 'Этот месяц',
+    'sx.prev': 'Назад', 'sx.next': 'Вперёд', 'sx.total': 'Записей', 'sx.done': 'Визиты состоялись', 'sx.revenue': 'Выручка', 'sx.revenueHint': 'по состоявшимся визитам',
+    'sx.lost': 'Отмены и неявки', 'sx.newCl': 'Новые клиенты', 'sx.phone': 'по телефону: {n}', 'sx.vsWeek': '{d} к прошлой неделе', 'sx.vsMonth': '{d} к прошлому месяцу', 'sx.same': 'как на прошлой неделе', 'sx.sameM': 'как в прошлом месяце',
+    'sx.perDay': 'Записи по дням', 'sx.popular': 'Популярные услуги', 'th.count': 'Записей', 'th.rev': 'Выручка', 'sx.cancel': 'Отмены', 'sx.declined': 'Отклонили вы',
+    'sx.cancelled': 'Отменены', 'sx.noShow': 'Не пришли', 'sx.ofTotal': '{p}% от записей', 'sx.staff': 'По сотрудникам', 'sx.emptyT': 'За этот период записей нет',
+    'sx.emptyS': 'Выберите другой период.', 'sx.busiest': 'Самые загруженные часы', 'sx.max': 'макс. {n}',
     'stf.card': 'Сотрудники', 'stf.none': 'Пока никого. Добавьте врачей или мастеров: у каждого будет свой календарь, а клиенты в Pawly смогут выбрать специалиста.',
     'stf.add': 'Добавить', 'stf.title': 'Сотрудник', 'stf.newTitle': 'Новый сотрудник', 'stf.name': 'Имя', 'stf.role': 'Должность', 'stf.rolePh': 'Например, ветеринар',
     'stf.days': 'Рабочие дни', 'stf.svc': 'Какие услуги делает', 'stf.allSvc': 'Все услуги', 'stf.vac': 'Отпуск', 'stf.vacFrom': 'С', 'stf.vacTo': 'По', 'stf.vacHint': 'Оставьте пустым, если отпуска нет.',
@@ -176,6 +182,12 @@ const PL = {
     'th.client': 'Հաճախորդ', 'th.pets': 'Կենդանիներ', 'th.visits': 'Այցեր', 'th.last': 'Վերջին / մոտակա',
     'cl.missed': {one: '{n} բացակայություն', other: '{n} բացակայություն'}, 'cl.emptyT': 'Հաճախորդներ դեռ չկան', 'cl.emptyS': 'Կհայտնվեն առաջին գրանցումից հետո։',
     'cl.none': 'Ոչ ոք չգտնվեց', 'cl.again': 'Կրկին գրանցել', 'cl.phoneTag': 'հեռախոսով',
+    'tab.stats': 'Վիճակագրություն', 'sx.sub': 'Հաշվվում է ձեր գրանցումներով՝ Pawly-ով և հեռախոսով։', 'sx.week': 'Շաբաթ', 'sx.month': 'Ամիս', 'sx.thisMonth': 'Այս ամիս',
+    'sx.prev': 'Նախորդ', 'sx.next': 'Հաջորդ', 'sx.total': 'Գրանցումներ', 'sx.done': 'Կայացած այցեր', 'sx.revenue': 'Եկամուտ', 'sx.revenueHint': 'կայացած այցերից',
+    'sx.lost': 'Չեղարկումներ և բացակայություններ', 'sx.newCl': 'Նոր հաճախորդներ', 'sx.phone': 'հեռախոսով՝ {n}', 'sx.vsWeek': '{d} նախորդ շաբաթվա համեմատ', 'sx.vsMonth': '{d} նախորդ ամսվա համեմատ', 'sx.same': 'ինչպես նախորդ շաբաթ', 'sx.sameM': 'ինչպես նախորդ ամիս',
+    'sx.perDay': 'Գրանցումներն ըստ օրերի', 'sx.popular': 'Հայտնի ծառայություններ', 'th.count': 'Քանակ', 'th.rev': 'Եկամուտ', 'sx.cancel': 'Չեղարկումներ', 'sx.declined': 'Մերժել եք դուք',
+    'sx.cancelled': 'Չեղարկված', 'sx.noShow': 'Չեն եկել', 'sx.ofTotal': 'գրանցումների {p}%', 'sx.staff': 'Ըստ աշխատակիցների', 'sx.emptyT': 'Այս ժամանակահատվածում գրանցումներ չկան',
+    'sx.emptyS': 'Ընտրեք այլ ժամանակահատված։', 'sx.busiest': 'Ամենածանրաբեռնված ժամերը', 'sx.max': 'առավելագույնը՝ {n}',
     'stf.card': 'Աշխատակիցներ', 'stf.none': 'Դեռ ոչ ոք։ Ավելացրեք բժիշկներին կամ վարպետներին․ յուրաքանչյուրը կունենա իր օրացույցը, իսկ Pawly-ում հաճախորդները կկարողանան ընտրել մասնագետին։',
     'stf.add': 'Ավելացնել', 'stf.title': 'Աշխատակից', 'stf.newTitle': 'Նոր աշխատակից', 'stf.name': 'Անուն', 'stf.role': 'Պաշտոն', 'stf.rolePh': 'Օրինակ՝ անասնաբույժ',
     'stf.days': 'Աշխատանքային օրեր', 'stf.svc': 'Ինչ ծառայություններ է մատուցում', 'stf.allSvc': 'Բոլոր ծառայությունները', 'stf.vac': 'Արձակուրդ', 'stf.vacFrom': 'Սկսած', 'stf.vacTo': 'Մինչև', 'stf.vacHint': 'Թողեք դատարկ, եթե արձակուրդ չկա։',
@@ -278,6 +290,12 @@ const PL = {
     'th.client': 'Client', 'th.pets': 'Pets', 'th.visits': 'Visits', 'th.last': 'Last / next',
     'cl.missed': {one: '{n} no-show', other: '{n} no-shows'}, 'cl.emptyT': 'No clients yet', 'cl.emptyS': 'They appear after the first booking.',
     'cl.none': 'Nobody found', 'cl.again': 'Book again', 'cl.phoneTag': 'by phone',
+    'tab.stats': 'Stats', 'sx.sub': 'Counted from your bookings: through Pawly and by phone.', 'sx.week': 'Week', 'sx.month': 'Month', 'sx.thisMonth': 'This month',
+    'sx.prev': 'Back', 'sx.next': 'Forward', 'sx.total': 'Bookings', 'sx.done': 'Visits done', 'sx.revenue': 'Revenue', 'sx.revenueHint': 'from completed visits',
+    'sx.lost': 'Cancellations and no-shows', 'sx.newCl': 'New clients', 'sx.phone': 'by phone: {n}', 'sx.vsWeek': '{d} vs last week', 'sx.vsMonth': '{d} vs last month', 'sx.same': 'same as last week', 'sx.sameM': 'same as last month',
+    'sx.perDay': 'Bookings per day', 'sx.popular': 'Popular services', 'th.count': 'Bookings', 'th.rev': 'Revenue', 'sx.cancel': 'Cancellations', 'sx.declined': 'Declined by you',
+    'sx.cancelled': 'Cancelled', 'sx.noShow': 'No-show', 'sx.ofTotal': '{p}% of bookings', 'sx.staff': 'By staff', 'sx.emptyT': 'No bookings in this period',
+    'sx.emptyS': 'Pick another period.', 'sx.busiest': 'Busiest hours', 'sx.max': 'max {n}',
     'stf.card': 'Staff', 'stf.none': 'No one yet. Add your vets or groomers: each gets their own calendar, and clients in Pawly can pick who they see.',
     'stf.add': 'Add', 'stf.title': 'Staff member', 'stf.newTitle': 'New staff member', 'stf.name': 'Name', 'stf.role': 'Role', 'stf.rolePh': 'For example, vet',
     'stf.days': 'Working days', 'stf.svc': 'Services they do', 'stf.allSvc': 'All services', 'stf.vac': 'Vacation', 'stf.vacFrom': 'From', 'stf.vacTo': 'To', 'stf.vacHint': 'Leave empty if there is no vacation.',
@@ -372,6 +390,7 @@ function t(key, p = {}){
 /* ---------- dates ---------- */
 const HY_DATE = {
   m: ['հունվարի','փետրվարի','մարտի','ապրիլի','մայիսի','հունիսի','հուլիսի','օգոստոսի','սեպտեմբերի','հոկտեմբերի','նոյեմբերի','դեկտեմբերի'],
+  mn: ['հունվար','փետրվար','մարտ','ապրիլ','մայիս','հունիս','հուլիս','օգոստոս','սեպտեմբեր','հոկտեմբեր','նոյեմբեր','դեկտեմբեր'],
   ms: ['հնվ','փտվ','մրտ','ապր','մյս','հնս','հլս','օգս','սեպ','հոկ','նոյ','դեկ'],
   wd: ['կիրակի','երկուշաբթի','երեքշաբթի','չորեքշաբթի','հինգշաբթի','ուրբաթ','շաբաթ'],
   ws: ['կիր','երկ','երք','չրք','հնգ','ուրբ','շբթ']
@@ -381,6 +400,7 @@ function fmtDate(d, o = {}){
   if(LANG !== 'hy') return d.toLocaleDateString(locale(), o);
   const H = HY_DATE, wd = o.weekday ? (o.weekday === 'long' ? H.wd : H.ws)[d.getDay()] : '';
   if(!o.day && !o.month) return wd;
+  if(!o.day) return `${H.mn[d.getMonth()]}${o.year ? ` ${d.getFullYear()} թ.` : ''}`;   // a month on its own: «դեկտեմբեր 2026 թ.»
   const date = o.month === 'long' ? `${H.m[d.getMonth()]} ${d.getDate()}` : `${d.getDate()} ${H.ms[d.getMonth()]}`;
   return [wd, date + (o.year ? `, ${d.getFullYear()} թ.` : '')].filter(Boolean).join(', ');
 }

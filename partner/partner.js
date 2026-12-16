@@ -230,7 +230,7 @@ const Demo = {
 const API = DEMO ? Demo : Live;
 
 /* ---------- state ---------- */
-const P = {openId: new URLSearchParams(location.search).get('b'), me: undefined, bookings: null, services: null, view: 'today', day: today(), weekStart: mondayOf(today()), sel: null, filter: 'all', staffF: 'all', staff: [],
+const P = {openId: new URLSearchParams(location.search).get('b'), me: undefined, bookings: null, services: null, view: 'today', day: today(), weekStart: mondayOf(today()), sel: null, filter: 'all', staffF: 'all', staff: [], sxPer: 'month', sxStart: null,
   realtime: false, lastSync: null, error: null, known: null, alerts: [], drawer: false};
 
 async function refresh(){
@@ -242,7 +242,7 @@ async function refresh(){
     P.known = new Set(list.map(b => b.id));
     P.bookings = list; P.lastSync = new Date(); P.error = null;
     if(fresh.length) alertNew(fresh);
-    if(P.openId && byId(P.openId)){ const id = P.openId; P.openId = null; if(location.search.includes('b=')) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]b=[^&]*/, '').replace(/^&/, '?')); P.view = ['services', 'clients'].includes(P.view) ? 'today' : P.view; P.day = byId(id).date; select(id); return; }
+    if(P.openId && byId(P.openId)){ const id = P.openId; P.openId = null; if(location.search.includes('b=')) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]b=[^&]*/, '').replace(/^&/, '?')); P.view = ['services', 'clients', 'stats'].includes(P.view) ? 'today' : P.view; P.day = byId(id).date; select(id); return; }
   } catch(e){ if(await sessionGone(e)) return; console.error(e); P.error = t('err.offline'); }
   render();
 }
@@ -739,6 +739,78 @@ async function removeService(id){
   try { await API.deleteService(id); toast(t('sv.deleted'), 'ok'); closeModal(); loadServices(); } catch(e){ toast(t('sv.delErr'), 'err'); }
 }
 
+/* ---------- stats: week / month, popular services, cancellations (from the loaded bookings) ---------- */
+const monthStart = d => d.slice(0, 8) + '01';
+const monthEnd = d => { const x = parse(monthStart(d)); x.setMonth(x.getMonth() + 1, 0); return iso(x); };
+const sxRange = (start = P.sxStart) => P.sxPer === 'week' ? [start, addDays(start, 6)] : [start, monthEnd(start)];
+const sxPrevStart = (start = P.sxStart) => P.sxPer === 'week' ? addDays(start, -7) : monthStart(addDays(start, -1));
+function shiftStats(n){
+  if(!n) P.sxStart = P.sxPer === 'week' ? mondayOf(today()) : monthStart(today());
+  else P.sxStart = P.sxPer === 'week' ? addDays(P.sxStart, 7 * n) : (n < 0 ? sxPrevStart() : addDays(monthEnd(P.sxStart), 1));
+  render();
+}
+function setStatsPer(per){ P.sxPer = per; shiftStats(0); }
+// everything that counts as a booking in a period: not declined by the clinic
+function sxSum(from, to){
+  const list = all().filter(b => b.date >= from && b.date <= to), real = list.filter(b => b.status !== 'declined');
+  const n = s => list.filter(b => b.status === s).length, done = real.filter(b => b.status === 'completed');
+  return {list, real, done: done.length, revenue: done.reduce((a, b) => a + (b.price || 0), 0), declined: n('declined'), cancelled: n('cancelled'), noShow: n('no_show'),
+    phone: real.filter(b => b.manual).length};
+}
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+// change against the previous period as a plain difference («+3 к прошлой неделе»): percentages explode on small numbers
+function delta(cur, prev){
+  const d = cur - prev, w = P.sxPer === 'week';
+  if(!d) return prev ? `<small class="dl">${t(w ? 'sx.same' : 'sx.sameM')}</small>` : '';
+  return `<small class="dl ${d > 0 ? 'up' : 'down'}">${esc(t(w ? 'sx.vsWeek' : 'sx.vsMonth', {d: (d > 0 ? '+' : '−') + Math.abs(d)}))}</small>`;
+}
+function vStats(){
+  if(!P.sxStart) P.sxStart = P.sxPer === 'week' ? mondayOf(today()) : monthStart(today());
+  const [from, to] = sxRange(), [pf, pt] = sxRange(sxPrevStart()), cur = sxSum(from, to), prev = sxSum(pf, pt);
+  const thisStart = P.sxPer === 'week' ? mondayOf(today()) : monthStart(today());
+  const title = P.sxPer === 'week' ? `${fmt(from, {day: 'numeric', month: 'short'})} — ${fmt(to, {day: 'numeric', month: 'short', year: 'numeric'})}`
+    : fmt(from, {month: 'long', year: 'numeric'}).replace(/^./, c => c.toUpperCase());
+  // a client is new in this period when their first booking ever falls into it
+  const first = {}; all().filter(b => b.status !== 'declined').forEach(b => { const k = clientKey(b); if(!first[k] || b.date < first[k]) first[k] = b.date; });
+  const newCl = Object.values(first).filter(d => d >= from && d <= to).length;
+  const lost = cur.cancelled + cur.noShow;
+  const tile = (label, value, sub) => `<div class="kpi"><span>${label}</span><b>${value}</b>${sub || ''}</div>`;
+  const seg = (k, l) => `<button class="seg ${P.sxPer === k ? 'on' : ''}" onclick="setStatsPer('${k}')">${l}</button>`;
+  const head = `<div class="pane-head"><div class="daynav"><button class="btn icon" onclick="shiftStats(-1)" aria-label="${t('sx.prev')}">‹</button><button class="btn" onclick="shiftStats(0)" ${P.sxStart === thisStart ? 'disabled' : ''}>${P.sxPer === 'week' ? t('wk.this') : t('sx.thisMonth')}</button><button class="btn icon" onclick="shiftStats(1)" aria-label="${t('sx.next')}">›</button><h1>${esc(title)}</h1></div>
+      <div class="segs">${seg('week', t('sx.week'))}${seg('month', t('sx.month'))}</div></div>`;
+  if(!cur.list.length) return head + empty('📊', t('sx.emptyT'), t('sx.emptyS'));
+  // bookings per day (one series: no legend; the exact number is in the tooltip)
+  const days = []; for(let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+  const live = cur.real.filter(b => b.status !== 'cancelled'), per = days.map(d => live.filter(b => b.date === d).length), max = Math.max(1, ...per);
+  const xl = (d, i) => P.sxPer === 'week' ? esc(fmt(d, {weekday: 'short'})) : [0, 4, 9, 14, 19, 24, 29].includes(i) ? parse(d).getDate() : '';
+  const chart = `<section class="sx-card"><h3>${t('sx.perDay')} <span class="muted sm">${esc(t('sx.max', {n: max}))}</span></h3>
+    <div class="bars ${P.sxPer}" role="img" aria-label="${esc(t('sx.perDay'))}">${days.map((d, i) => `<button class="bar ${d === today() ? 'now' : ''}" onclick="openDay('${d}')" data-tip="${esc(fmt(d, {weekday: 'short', day: 'numeric', month: 'short'}))}: ${esc(t('wk.n', {n: per[i]}))}" aria-label="${esc(fmt(d, {day: 'numeric', month: 'long'}))}: ${esc(t('wk.n', {n: per[i]}))}"><i style="height:${per[i] ? Math.max(4, per[i] / max * 100) : 0}%"></i></button>`).join('')}</div>
+    <div class="bars-x ${P.sxPer}">${days.map((d, i) => `<span>${xl(d, i)}</span>`).join('')}</div></section>`;
+  // popular services
+  const by = {}; live.forEach(b => { const k = b.service_name || '—'; by[k] = by[k] || {n: 0, rev: 0}; by[k].n++; if(b.status === 'completed') by[k].rev += b.price || 0; });
+  const svc = Object.entries(by).sort((a, b) => b[1].n - a[1].n || b[1].rev - a[1].rev).slice(0, 8), top = svc[0]?.[1].n || 1;
+  const popular = `<section class="sx-card"><h3>${t('sx.popular')}</h3>
+    <div class="sx-table"><div class="sx-row th"><span>${t('th.svc')}</span><span>${t('th.count')}</span><span>${t('th.rev')}</span></div>
+    ${svc.map(([name, v]) => `<div class="sx-row"><span class="sx-name">${esc(name)}<i style="width:${v.n / top * 100}%"></i></span><span class="num">${v.n}</span><span class="num">${v.rev ? money(v.rev) : '—'}</span></div>`).join('')}</div></section>`;
+  // cancellations
+  const total = cur.list.length;
+  const cancel = `<section class="sx-card"><h3>${t('sx.cancel')}</h3><ul class="sx-list">
+    ${[['sx.cancelled', cur.cancelled], ['sx.noShow', cur.noShow], ['sx.declined', cur.declined]].map(([k, n]) => `<li><span>${t(k)}</span><b>${n}</b><small class="muted">${n ? esc(t('sx.ofTotal', {p: pct(n, total)})) : ''}</small></li>`).join('')}</ul></section>`;
+  // busiest hours
+  const hrs = {}; live.forEach(b => { if(b.time) { const h = b.time.slice(0, 2) + ':00'; hrs[h] = (hrs[h] || 0) + 1; } });
+  const busy = Object.entries(hrs).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
+  const hours = busy.length ? `<section class="sx-card"><h3>${t('sx.busiest')}</h3><ul class="sx-list">${busy.map(([h, n]) => `<li><span>${h}–${String(+h.slice(0, 2) + 1).padStart(2, '0')}:00</span><b>${n}</b><small></small></li>`).join('')}</ul></section>` : '';
+  const st = staffList();
+  const staffSec = st.length ? `<section class="sx-card"><h3>${t('sx.staff')}</h3><ul class="sx-list">${st.map(x => { const mine = live.filter(b => b.staff_id === x.id); return `<li><span>${esc(x.name)}</span><b>${mine.length}</b><small class="muted">${mine.filter(b => b.status === 'completed').reduce((a, b) => a + (b.price || 0), 0) ? money(mine.filter(b => b.status === 'completed').reduce((a, b) => a + (b.price || 0), 0)) : ''}</small></li>`; }).join('')}</ul></section>` : '';
+  return head + `<div class="kpis">
+      ${tile(t('sx.total'), cur.real.length, delta(cur.real.length, prev.real.length) + (cur.phone ? `<small class="muted">${esc(t('sx.phone', {n: cur.phone}))}</small>` : ''))}
+      ${tile(t('sx.done'), cur.done, delta(cur.done, prev.done))}
+      ${tile(t('sx.revenue'), money(cur.revenue), `<small class="muted">${t('sx.revenueHint')}</small>`)}
+      ${tile(t('sx.lost'), lost, `<small class="muted">${lost ? esc(t('sx.ofTotal', {p: pct(lost, cur.real.length)})) : ''}</small>`)}
+      ${tile(t('sx.newCl'), newCl, '')}
+    </div>${chart}<div class="sx-grid">${popular}${cancel}${hours}${staffSec}</div>`;
+}
+
 /* ---------- views ---------- */
 const pill = s => `<span class="pill ${STATUS[s]}">${t('st.' + s)}</span>`;
 const petLine = b => { const [e, l] = sp(b.pet_species), i = b.pet_info || {}; return `${e} <b>${esc(b.pet_name || t('pet'))}</b><span class="muted"> · ${esc(i.breed || l)}${i.birthday ? ', ' + ageText(i.birthday) : ''}</span>`; };
@@ -848,12 +920,12 @@ function render(){
   const reqN = requests().length, newN = unseen().length;
   const tab = (v, l, n) => `<button class="tab ${P.view === v ? 'on' : ''}" onclick="go('${v}')">${l}${n ? ` <span class="badge ${v === 'requests' && newN ? 'hot' : ''}">${n}</span>` : ''}</button>`;
   const needsNotif = !prefs.askedNotif && 'Notification' in window && Notification.permission === 'default';
-  const single = ['services', 'clients'].includes(P.view);   // no booking details pane on these tabs
-  const body = !P.bookings ? `<div class="loading">${t('loadingB')}</div>` : {today: vToday, week: vWeek, requests: vRequests, clients: vClients, services: vServices}[P.view]();
+  const single = ['services', 'clients', 'stats'].includes(P.view);   // no booking details pane on these tabs
+  const body = !P.bookings ? `<div class="loading">${t('loadingB')}</div>` : {today: vToday, week: vWeek, requests: vRequests, clients: vClients, stats: vStats, services: vServices}[P.view]();
   const scroll = app.querySelector('.list-pane')?.scrollTop || 0;
   app.innerHTML = `<header class="top">
       <div class="brand"><img class="logo-mark" src="icon-192.png" alt=""><span>Pawly <b>Partner</b></span></div>
-      <nav class="tabs">${tab('today', t('tab.day'))}${tab('week', t('tab.week'))}${tab('requests', t('tab.req'), reqN)}${tab('clients', t('tab.cl'))}${tab('services', t('tab.svc'))}</nav>
+      <nav class="tabs">${tab('today', t('tab.day'))}${tab('week', t('tab.week'))}${tab('requests', t('tab.req'), reqN)}${tab('clients', t('tab.cl'))}${tab('stats', t('tab.stats'))}${tab('services', t('tab.svc'))}</nav>
       <div class="top-right">
         <span id="sync"></span>
         ${langSelect('top-btn lang-sel')}
