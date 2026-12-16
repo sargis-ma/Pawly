@@ -489,6 +489,62 @@ test('Хозяин не видит заметки клиники о своих �
 ok, r = try_sql(clinic2, "insert into public.visit_notes(booking_id, provider_id, note) values (%s,%s,'x')", (mb, clinic2))
 test('Нельзя написать заметку к чужой записи', 'high', not ok, str(r))
 
+# ---------- staff with own calendars (staff.sql) ----------
+clinic4 = signup('clinic4@test.am', {'name': 'Vet4'})
+q("select public.admin_make_partner('clinic4@test.am', 'Клиника 4', array['vet','grooming'])")
+svc4a = q("insert into services(specialist_id, category, name) values (%s,'vet','Приём') returning id", (clinic4,))[0][0]
+svc4b = q("insert into services(specialist_id, category, name) values (%s,'grooming','Стрижка') returning id", (clinic4,))[0][0]
+try_sql(clinic4, "insert into public.work_hours(provider_id, days, open_from, open_to, slot_minutes, capacity) values (%s, '{1,2,3,4,5}', '09:00', '18:00', 30, 5)", (clinic4,))
+ok, r = try_sql(clinic4, "insert into public.staff(provider_id, name, title, service_ids) values (%s,'Анна','Врач',%s::uuid[]) returning id", (clinic4, [svc4a]))
+test('Клиника добавляет сотрудника', 'high', ok, '' if ok else r)
+st_a = r[0][0] if ok else None
+ok, r = try_sql(clinic4, "insert into public.staff(provider_id, name, title, days, service_ids) values (%s,'Арам','Грумер','{1}',%s::uuid[]) returning id", (clinic4, [svc4b]))
+st_b = r[0][0] if ok else None
+ok, r = try_sql(clinic2, "insert into public.staff(provider_id, name) values (%s,'X')", (clinic4,))
+test('Нельзя добавить сотрудника в чужую клинику', 'critical', not ok, str(r))
+ok, r = try_sql(clinic2, "update public.staff set name='X' where id=%s", (st_a,))
+test('Чужая клиника не меняет сотрудника', 'critical', ok and r == 0, str(r))
+ok, r = try_sql(owner_o, "insert into public.staff(provider_id, name) values (%s,'X')", (owner_o,))
+test('Хозяин не может завести «сотрудников»', 'high', not ok, str(r))
+ok, r = try_sql(None, "select name from public.staff where provider_id=%s order by name", (clinic4,))
+test('Сотрудники клиники видны в Pawly', 'medium', ok and [x[0] for x in r] == ['Анна', 'Арам'], str(r))
+ok, r = try_sql(clinic4, "update public.staff set days_off='[{\"from\": \"x\", \"to\": \"y\"}]'::jsonb where id=%s", (st_a,))
+test('Неверный отпуск сотрудника не сохраняется', 'low', not ok, str(r))
+s1, s2, s3, s4 = [signup('st%d@test.am' % i, {'name': 'S%d' % i}) for i in range(1, 5)]
+ok, r = try_sql(s1, "select public.create_booking(%s,'Бим','dog',%s,'10:00','',%s)", (svc4a, monday, st_a))
+test('Хозяин записывается к выбранному сотруднику', 'high', ok and q("select staff_id from bookings where id=%s", (r[0][0],))[0][0] == st_a, str(r))
+ok, r = try_sql(s2, "select public.create_booking(%s,'Бим','dog',%s,'10:00','',%s)", (svc4a, monday, st_a))
+test('К занятому сотруднику на то же время не записаться', 'high', not ok and 'slot taken' in str(r), str(r))
+ok, r = try_sql(s2, "select public.create_booking(%s,'Бим','dog',%s,'10:00','')", (svc4a, monday))
+test('Приём делает только Анна: «любой» на её занятое время не проходит', 'high', not ok and 'slot taken' in str(r), str(r))
+ok, r = try_sql(s2, "select public.create_booking(%s,'Бим','dog',%s,'10:00','')", (svc4b, monday))
+test('«Любой свободный» ставит запись свободному сотруднику', 'high', ok and q("select staff_id from bookings where id=%s", (r[0][0],))[0][0] == st_b, str(r))
+ok, r = try_sql(s3, "select public.create_booking(%s,'Бим','dog',%s,'10:00','')", (svc4b, tue))
+test('Сотрудник не работает в этот день: записи нет', 'medium', not ok and 'slot taken' in str(r), str(r))
+ok, r = try_sql(s3, "select public.create_booking(%s,'Бим','dog',%s,'10:00','',%s)", (svc4a, monday, st_b))
+test('Нельзя записаться к сотруднику на чужую для него услугу', 'medium', not ok, str(r))
+ok, r = try_sql(s3, "select public.create_booking(%s,'Бим','dog',%s,'11:00','',%s)", (svc4a, monday, st_a))
+ok2, r2 = try_sql(None, "select count(*) from public.staff_busy(%s, %s) where staff_id=%s and slot='11:00'", (clinic4, monday, st_a))
+test('Занятое время сотрудника видно в Pawly', 'medium', ok and ok2 and r2[0][0] == 1, str(r) + str(r2))
+q("update staff set days_off=%s::jsonb where id=%s", ('[{"from": "%s", "to": "%s"}]' % (wed, wed), st_a))
+ok, r = try_sql(s4, "select public.create_booking(%s,'Бим','dog',%s,'10:00','',%s)", (svc4a, wed, st_a))
+test('В отпуск сотрудника к нему не записаться', 'high', not ok and 'slot taken' in str(r), str(r))
+other_staff = q("insert into staff(provider_id, name) values (%s,'Чужой') returning id", (clinic3,))[0][0]
+ok, r = try_sql(s4, "select public.create_booking(%s,'Бим','dog',%s,'12:00','',%s)", (svc4a, monday, other_staff))
+test('Нельзя указать сотрудника другой клиники', 'high', not ok and 'bad staff' in str(r), str(r))
+q("delete from staff where id=%s", (other_staff,))
+ok, r = try_sql(clinic4, "select public.partner_add_booking(%s,%s,'12:00','Ашот','','','dog','',%s)", (svc4a, monday, st_a))
+test('Клиника записывает по телефону к сотруднику', 'medium', ok and q("select staff_id from bookings where id=%s", (r[0][0],))[0][0] == st_a, str(r))
+pb = r[0][0] if ok else None
+ok, r = try_sql(clinic4, "select public.partner_set_staff(%s,%s)", (pb, st_b))
+test('Клиника передаёт запись другому сотруднику', 'medium', ok and q("select staff_id from bookings where id=%s", (pb,))[0][0] == st_b, str(r))
+ok, r = try_sql(clinic2, "select public.partner_set_staff(%s,null)", (pb,))
+test('Чужая клиника не трогает сотрудника записи', 'critical', not ok, str(r))
+ok, r = try_sql(clinic3, "select public.partner_add_booking(%s,%s,'12:00','X','','','dog','',%s)", (svc3, monday, st_a))
+test('Нельзя записать к сотруднику другой клиники', 'high', not ok, str(r))
+q("delete from staff where id=%s", (st_b,))
+test('Удалённый сотрудник: записи остаются', 'high', q("select count(*) from bookings where id=%s and staff_id is null", (pb,))[0][0] == 1)
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]

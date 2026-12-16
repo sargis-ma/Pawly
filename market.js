@@ -138,6 +138,8 @@ const LocalAPI = {
   },
   async myBookings(){ return this.bookingsFor('client_id', 'specialist_id'); },
   async workHours(id){ return (this.db().hours || {})[id] || null; },
+  async staff(){ return []; },
+  async staffBusy(){ return []; },
   async busySlots(id, date){
     const n = {}; this.db().bookings.filter(b => b.specialist_id === id && b.date === date && ACTIVE.includes(b.status)).forEach(b => { n[b.time] = (n[b.time] || 0) + 1; });
     return n;
@@ -324,7 +326,7 @@ const SupaAPI = {
   async deleteService(id){ await this.init(); this.ok(await this.sb.from('services').delete().eq('id', id)); },
   async createBooking(b){
     await this.init();
-    const {data:bid, error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment});
+    const {data:bid, error} = await this.sb.rpc('create_booking', {p_service:b.service_id, p_pet_name:b.pet_name, p_pet_species:b.pet_species, p_date:b.date, p_time:b.time, p_comment:b.comment, ...(b.staff_id ? {p_staff:b.staff_id} : {})});
     if(error) throw new Error(/clients only/i.test(error.message) ? 'clientsOnly' : /yourself/i.test(error.message) ? 'self'
       : /too many/i.test(error.message) ? 'tooMany' : /not available/i.test(error.message) ? 'unavailable' : /too far/i.test(error.message) ? 'tooFar'
       : /slot taken/i.test(error.message) ? 'slotTaken' : /closed/i.test(error.message) ? 'closed' : /time passed/i.test(error.message) ? 'timePassed' : error.message);
@@ -337,11 +339,19 @@ const SupaAPI = {
     const others = bs.map(b => b[otherField]), nm = await this.names(others);
     const contacts = others.length ? this.ok(await this.sb.from('contacts').select('*').in('id', [...new Set(others)])) : [];
     const rv = bs.length ? this.ok(await this.sb.from('reviews').select('*').in('booking_id', bs.map(b => b.id))) : [];
-    return bs.map(b => ({...b, other_id:b[otherField], other_role:nm[b[otherField]]?.role, other_name:displayName(nm[b[otherField]]), other_avatar:nm[b[otherField]]?.avatar || '',
+    const sIds = [...new Set(bs.map(b => b.staff_id).filter(Boolean))];
+    const staff = sIds.length ? (await this.sb.from('staff').select('id,name').in('id', sIds)).data || [] : [];
+    return bs.map(b => ({...b, staff_name: staff.find(x => x.id === b.staff_id)?.name || '', other_id:b[otherField], other_role:nm[b[otherField]]?.role, other_name:displayName(nm[b[otherField]]), other_avatar:nm[b[otherField]]?.avatar || '',
       other_phone: contacts.find(c => c.id === b[otherField])?.phone || '', review: rv.find(r => r.booking_id === b.id) || null}));
   },
   async myBookings(){ return this.bookingsFor('client_id', 'specialist_id'); },
   async workHours(id){ await this.init(); return this.ok(await this.sb.from('work_hours').select('*').eq('provider_id', id).maybeSingle()); },
+  // staff with own calendars (supabase/staff.sql); [] when the clinic has none or the SQL is not run yet
+  async staff(id){
+    await this.init(); const {data, error} = await this.sb.from('staff').select('id,name,title,days,service_ids,days_off').eq('provider_id', id).eq('active', true).order('sort').order('created_at');
+    return error ? [] : data;
+  },
+  async staffBusy(id, date){ await this.init(); return this.ok(await this.sb.rpc('staff_busy', {p_provider: id, p_date: date})) || []; },
   async busySlots(id, date){
     await this.init(); const rows = this.ok(await this.sb.rpc('busy_slots', {p_provider: id, p_date: date}));
     return Object.fromEntries((rows || []).map(r => [r.slot, r.n]));
@@ -607,6 +617,30 @@ function freeSlots(h, date, busy){
   }
   return out;
 }
+// with staff (supabase/staff.sql): a time is free when someone who does the service (or the chosen one) is free,
+// the same rule as the database. A booking made before staff were added takes one person.
+const staffWorks = (x, date) => (!x.days || x.days.includes(isoDow(date))) && !(x.days_off || []).some(p => date >= p.from && date <= p.to);
+function staffFree(h, date, staff, rows, svc, who){
+  if(h && dayOff(h, date)) return [];
+  const working = staff.filter(x => staffWorks(x, date)), now = new Date(), nowHM = hm(now.getHours() * 60 + now.getMinutes()), out = [];
+  const [a, b, step] = h ? [mins(h.open_from), mins(h.open_to), h.slot_minutes] : [7 * 60, 21 * 60 + 1, 30];
+  for(let m = a; m < b; m += step){
+    const v = hm(m);
+    if(date === todayISO() && v <= nowHM) continue;
+    if(h && inBreak(h, v)) continue;
+    const at = rows.filter(r => r.slot === v), taken = new Set(at.map(r => r.staff_id)), loose = at.filter(r => !r.staff_id).length;
+    if(working.filter(x => !taken.has(x.id)).length - loose <= 0) continue;
+    if(!working.some(x => !taken.has(x.id) && (!x.service_ids?.length || x.service_ids.includes(svc)) && (!who || x.id === who))) continue;
+    out.push(v);
+  }
+  return out;
+}
+function staffTimeOpts(h, date, staff, rows, svc, who){
+  const free = staffFree(h, date, staff, rows, svc, who);
+  if(free.length) return Object.fromEntries(free.map(v => [v, fmtTime(v)]));
+  const st = who && staff.find(x => x.id === who);
+  return {'': t(h && dayOff(h, date) ? 'mk.closedDay' : st && !staffWorks(st, date) ? 'mk.staffOff' : 'mk.noFreeTime')};
+}
 // options for the time select: free slots, or one empty option saying why there are none
 function timeOpts(h, date, busy){
   if(!h) return Object.fromEntries(Array.from({length:29}, (_,i) => { const v = hm(7*60 + i*30); return [v, fmtTime(v)]; }));
@@ -635,27 +669,33 @@ async function openBooking(specId, svcId, prov){
   if(!s?.services?.length) return toast(t('mk.noServices'));
   const pets = S.pets.length ? Object.fromEntries(S.pets.map(p => [p.id, `${SPECIES[p.species]} ${p.name}`])) : null;
   // free times: inside the provider's working hours (if set) and not already taken
-  const hours = await API.workHours(s.id).catch(() => null);
+  const [hours, staff] = await Promise.all([API.workHours(s.id).catch(() => null), API.staff(s.id).catch(() => [])]);
+  const svc0 = svcId || s.services[0].id;
+  // with staff the free time depends on the service and the chosen specialist
+  const optsFor = async (date, svc, who) => staff.length ? staffTimeOpts(hours, date, staff, await API.staffBusy(s.id, date).catch(() => []), svc, who)
+    : timeOpts(hours, date, hours ? await API.busySlots(s.id, date).catch(() => ({})) : {});
+  const staffOpts = svc => ({'': t('mk.anyStaff'), ...Object.fromEntries(staff.filter(x => !x.service_ids?.length || x.service_ids.includes(svc)).map(x => [x.id, x.title ? `${x.name} · ${x.title}` : x.name]))});
   let day = addDays(todayISO(), 1);
-  if(hours) for(let i = 0; i < 21; i++){ const d = addDays(todayISO(), i), free = freeSlots(hours, d, await API.busySlots(s.id, d).catch(() => ({}))); if(free.length){ day = d; break; } }
-  const times = timeOpts(hours, day, hours ? await API.busySlots(s.id, day).catch(() => ({})) : {});
+  if(hours || staff.length) for(let i = 0; i < 21; i++){ const d = addDays(todayISO(), i); if(Object.keys(await optsFor(d, svc0, '')).some(Boolean)){ day = d; break; } }
+  const times = await optsFor(day, svc0, '');
   openForm({ title: t('mk.bookTitle', {name: esc(prov ? s.name : shortName(s.name))}), submitLabel: t('mk.sendRequest'),
-    data: {service: svcId || s.services[0].id, date: day, time: hours ? Object.keys(times)[0] : '10:00', pet: S.pets[0]?.id || ''},
+    data: {service: svc0, date: day, time: hours || staff.length ? Object.keys(times)[0] : '10:00', pet: S.pets[0]?.id || '', staff: ''},
     fields: [{k:'service', l:t('mk.service'), type:'select', opts: Object.fromEntries(s.services.map(x => [x.id, `${SPEC_CATS[x.category] || ''} ${x.name} — ${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}`]))},
+      ...(staff.length ? [{k:'staff', l:t('mk.staff'), type:'select', opts:staffOpts(svc0)}] : []),
       pets ? {k:'pet', l:t('form.pet'), type:'select', opts:pets} : {k:'petName', l:t('mk.petName'), req:1},
       [{k:'date', l:t('form.date'), type:'date', req:1}, {k:'time', l:t('mk.time'), type:'select', opts:times, req:1}],
       {k:'comment', l:t('mk.comment'), type:'textarea', ph:t('mk.commentPh')}],
     intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>${hours ? `<p class="sm" style="margin:-8px 0 16px">🕘 ${esc(hoursText(hours))}${offText(hours) ? `<br>🌴 ${esc(offText(hours))}` : ''}</p>` : ''}`,
     after: f => {
       f.date.min = todayISO(); f.date.max = addDays(todayISO(), 90);
-      if(hours) f.date.onchange = async () => {
-        const opts = timeOpts(hours, f.date.value, await API.busySlots(s.id, f.date.value).catch(() => ({})));
-        f.time.innerHTML = Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-      };
+      const fill = (el, opts, keep) => { const cur = el.value; el.innerHTML = Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(''); if(keep && cur in opts) el.value = cur; };
+      const upd = async () => fill(f.time, await optsFor(f.date.value, f.service.value, f.staff?.value || ''), true);
+      if(hours || staff.length) f.date.onchange = upd;
+      if(staff.length){ f.staff.onchange = upd; f.service.onchange = () => { fill(f.staff, staffOpts(f.service.value), true); upd(); }; }
     },
     onSubmit: async d => {
       const p = pet(d.pet);
-      const ok = await mkRun(() => API.createBooking({specialist_id: s.id, service_id: d.service, pet_name: p ? p.name : d.petName, pet_species: p ? p.species : '', pet_info: petInfo(p), date: d.date, time: d.time, comment: d.comment}), t('mk.requestSent'));
+      const ok = await mkRun(() => API.createBooking({specialist_id: s.id, service_id: d.service, pet_name: p ? p.name : d.petName, pet_species: p ? p.species : '', pet_info: petInfo(p), date: d.date, time: d.time, comment: d.comment, staff_id: d.staff || null}), t('mk.requestSent'));
       if(ok){ setTimeout(() => go('schedule'), 0); if(!LIVE) setTimeout(() => { M.my = null; if(view === 'schedule') render(); }, 4600); }
       return ok;
     }});
@@ -693,7 +733,7 @@ function bookingRow(b, asMaster){
   }
   return `<div class="li booking"><div ${asMaster || b.other_role === 'company' ? '' : `onclick="go('master','${b.other_id}')" style="cursor:pointer"`}>${specAvatar({name:b.other_name, avatar:b.other_avatar})}</div><div class="grow">
     <div class="row wrap" style="gap:8px"><b>${esc(b.service_name)}</b>${statusPill(b.status)}</div>
-    <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)} · ${when}${b.pet_name ? ` · ${SPECIES[b.pet_species] || '🐾'} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
+    <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)}${b.staff_name ? ` (${esc(b.staff_name)})` : ''} · ${when}${b.pet_name ? ` · ${SPECIES[b.pet_species] || '🐾'} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
     ${b.prev_date && ACTIVE.includes(b.status) ? `<div class="sm" style="margin-top:4px;color:var(--warn)">↻ ${t('mk.moved', {when: `${fmt(b.prev_date, {day:'numeric', month:'short'})}${b.prev_time ? ', ' + fmtTime(b.prev_time) : ''}`})}</div>` : ''}
     ${b.partner_note && !asMaster ? `<div class="sm" style="margin-top:4px">🏥 ${esc(b.partner_note)}</div>` : ''}
     ${b.comment ? `<div class="sm" style="margin-top:4px">💬 ${esc(b.comment)}</div>` : ''}

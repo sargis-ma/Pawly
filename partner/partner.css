@@ -314,3 +314,23 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 .table.cl .tag{align-self:flex-start;margin-left:0;margin-top:3px}
 .hist button{flex-wrap:wrap;row-gap:4px}
 .hist .grow{min-width:110px}
+
+/* staff with own calendars */
+.staff-f{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px;scrollbar-width:none}
+.staff-f::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:500;color:var(--text);cursor:pointer;white-space:nowrap}
+.chip b{color:var(--muted);font-weight:600;margin-left:2px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}.chip.on b{color:rgba(255,255,255,.8)}
+.who{color:var(--accent);font-weight:500}
+.staff-card{align-items:flex-start}
+.staff-list{list-style:none;margin:8px 0 0;padding:0;display:grid}
+.staff-list button{display:grid;gap:2px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line2);padding:8px 0;cursor:pointer;font:inherit;color:inherit}
+.staff-list li:first-child button{border-top:0}
+.staff-list .muted{font-size:13px}
+.svc-pick{display:grid;gap:6px;max-height:180px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.svc-pick label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.svc-pick input{width:auto;margin:0;accent-color:var(--accent)}
+.d-staff{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-6px 0 14px;font-size:14px}
+.d-staff span{color:var(--muted);white-space:nowrap}
+.d-staff select{max-width:60%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font:inherit;color:inherit}
+.dlg-actions .grow{flex:1}

@@ -98,8 +98,20 @@ const Live = {
   },
   async addBooking(f){
     return this.ok(await this.sb.rpc('partner_add_booking', {p_service: f.service_id, p_date: f.date, p_time: f.time, p_name: f.name, p_phone: f.phone,
-      p_pet_name: f.pet_name, p_pet_species: f.pet_species, p_note: f.note}));
+      p_pet_name: f.pet_name, p_pet_species: f.pet_species, p_note: f.note, ...(f.staff_id ? {p_staff: f.staff_id} : {})}));
   },
+  // staff with own calendars (supabase/staff.sql)
+  async staff(){
+    const {data, error} = await this.sb.from('staff').select('*').eq('provider_id', P.me.id).order('sort').order('created_at');
+    if(error){ console.warn('staff', error.message); return []; }   // staff.sql not run yet
+    return data;
+  },
+  async saveStaff(x){
+    const {id, ...f} = x;
+    this.ok(id ? await this.sb.from('staff').update(f).eq('id', id) : await this.sb.from('staff').insert({...f, provider_id: P.me.id}));
+  },
+  async deleteStaff(id){ this.ok(await this.sb.from('staff').delete().eq('id', id)); },
+  async setStaff(id, staff){ this.ok(await this.sb.rpc('partner_set_staff', {p_booking: id, p_staff: staff || null})); },
   async services(){ return this.ok(await this.sb.from('services').select('*').eq('specialist_id', P.me.id).order('created_at')); },
   async saveService(s){
     const row = {category: s.category, name: s.name, price: s.price, duration: s.duration, specialist_id: P.me.id};
@@ -128,7 +140,7 @@ const DEMO_KEY = 'pawly-partner-demo-v1';
 const Demo = {
   db(){
     let d; try { d = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch(e){}
-    if(!d || d.day !== today() || d.lang !== LANG){ const h = d?.hours, pf = d?.profile; d = this.seed(); if(h) d.hours = h; if(pf) d.profile = pf; this.save(d); }
+    if(!d || d.day !== today() || d.lang !== LANG){ const h = d?.hours, pf = d?.profile, st = d?.lang === LANG ? d?.staff : null; d = this.seed(); if(h) d.hours = h; if(pf) d.profile = pf; if(st) d.staff = st; this.save(d); }
     return d;
   },
   save(d){ localStorage.setItem(DEMO_KEY, JSON.stringify(d)); },
@@ -147,12 +159,13 @@ const Demo = {
       pet(6, 'dog', {sex:'Male', birthday: addDays(t0, -700), weight: 3.1})];
     const svc = [['s1','vet',0,5000,30],['s2','vet',1,8000,20],['s3','grooming',2,15000,120],['s4','grooming',3,2000,15],['s5','vet',4,12000,40],['s6','vet',5,10000,20]]
       .map(([id, category, n, price, duration]) => ({id, category, name: T.svc[n], price, duration}));
+    const staff = T.staff.map(([name, title], i) => ({id: 'st' + (i + 1), name, title, days: null, service_ids: i ? ['s3', 's4'] : ['s1', 's2', 's5', 's6'], days_off: [], active: true, sort: i}));
     const bookings = []; let n = 0;
     const add = (ci, pi, si, dayOff, time, status, extra = {}) => {
       const s = svc[si], [pn, ps, info] = pets[pi];
       bookings.push({id: 'b' + (++n), client_id: 'c' + ci, client_name: clients[ci][0], client_phone: clients[ci][1], service_id: s.id, service_name: s.name, price: s.price,
         pet_name: pn, pet_species: ps, pet_info: info, date: addDays(t0, dayOff), time, comment: '', status, partner_note: '', prev_date: null, prev_time: null,
-        created_at: at(extra.h ?? 30), seen_at: status === 'requested' && !extra.seen ? null : at(1), ...extra});
+        created_at: at(extra.h ?? 30), seen_at: status === 'requested' && !extra.seen ? null : at(1), staff_id: s.category === 'grooming' ? 'st2' : 'st1', ...extra});
     };
     add(0, 0, 2, 0, '10:00', 'accepted', {h: 50});
     add(1, 1, 1, 0, '11:30', 'accepted', {h: 40, comment: T.c1});
@@ -168,7 +181,7 @@ const Demo = {
     add(4, 4, 1, -7, '12:00', 'completed', {h: 200});
     add(0, 0, 0, -30, '10:00', 'completed', {h: 800});
     add(0, 0, 3, -60, '10:00', 'completed', {h: 1500});
-    return {day: t0, lang: LANG, svc, bookings, next: 0};
+    return {day: t0, lang: LANG, svc, staff, bookings, next: 0};
   },
   async session(){ return {id: 'demo', role: 'company', email: 'demo@pawly.am', name: t('demo.name'), demo: true}; },
   async signIn(){ return this.session(); },
@@ -188,11 +201,15 @@ const Demo = {
   async markSeen(id){ this.upd(id, b => ({seen_at: b.seen_at || new Date().toISOString()})); },
   async notes(){ return this.db().notes || {}; },
   async saveNote(id, note){ const d = this.db(); d.notes = {...d.notes, [id]: note}; if(!note) delete d.notes[id]; this.save(d); },
+  async staff(){ return this.db().staff || []; },
+  async saveStaff(x){ const d = this.db(); d.staff = d.staff || []; if(x.id) Object.assign(d.staff.find(y => y.id === x.id), x); else d.staff.push({...x, id: 'st' + Date.now(), active: true, sort: d.staff.length}); this.save(d); },
+  async deleteStaff(id){ const d = this.db(); d.staff = d.staff.filter(x => x.id !== id); d.bookings.forEach(b => { if(b.staff_id === id) b.staff_id = null; }); this.save(d); },
+  async setStaff(id, staff){ this.upd(id, () => ({staff_id: staff || null})); },
   async addBooking(f){
     const d = this.db(), s = d.svc.find(x => x.id === f.service_id), id = 'm' + Date.now();
     d.bookings.push({id, client_id: null, manual: true, client_name: f.name, client_phone: f.phone, manual_name: f.name, manual_phone: f.phone, service_id: s.id, service_name: s.name, price: s.price,
       pet_name: f.pet_name, pet_species: f.pet_species, pet_info: {}, date: f.date, time: f.time, comment: f.note, status: 'accepted', partner_note: '', prev_date: null, prev_time: null,
-      created_at: new Date().toISOString(), seen_at: new Date().toISOString()});
+      created_at: new Date().toISOString(), seen_at: new Date().toISOString(), staff_id: f.staff_id || pickStaff(f.service_id, f.date, f.time) || null});
     this.save(d); return id;
   },
   // a new booking "arrives" shortly after opening the demo, so the alert can be seen and heard
@@ -204,7 +221,7 @@ const Demo = {
       const T = PL_DEMO[LANG];
       d.bookings.push({id: 'b-new', client_id: 'c7', client_name: T.clients[7], client_phone: '+374 00 000 108', service_id: 's1', service_name: T.svc[0], price: 5000,
         pet_name: T.pets[7][0], pet_species: 'cat', pet_info: {breed: T.pets[7][1], sex: 'Female', birthday: addDays(today(), -1200), weight: 4.6, notes: T.pets[7][3]},
-        date: addDays(today(), 1), time: '15:00', comment: T.c4, status: 'requested', partner_note: '', created_at: new Date().toISOString(), seen_at: null});
+        date: addDays(today(), 1), time: '15:00', comment: T.c4, status: 'requested', partner_note: '', created_at: new Date().toISOString(), seen_at: null, staff_id: d.staff?.[0]?.id || null});
       this.save(d); onChange();
     }, 7000);
   },
@@ -213,14 +230,14 @@ const Demo = {
 const API = DEMO ? Demo : Live;
 
 /* ---------- state ---------- */
-const P = {openId: new URLSearchParams(location.search).get('b'), me: undefined, bookings: null, services: null, view: 'today', day: today(), weekStart: mondayOf(today()), sel: null, filter: 'all',
+const P = {openId: new URLSearchParams(location.search).get('b'), me: undefined, bookings: null, services: null, view: 'today', day: today(), weekStart: mondayOf(today()), sel: null, filter: 'all', staffF: 'all', staff: [],
   realtime: false, lastSync: null, error: null, known: null, alerts: [], drawer: false};
 
 async function refresh(){
   if(!P.me) return;
   try {
-    const [list, notes] = await Promise.all([API.bookings(), API.notes().catch(() => ({}))]);
-    P.notes = notes;
+    const [list, notes, staff] = await Promise.all([API.bookings(), API.notes().catch(() => ({})), API.staff().catch(() => [])]);
+    P.notes = notes; P.staff = staff;
     const fresh = P.known ? list.filter(b => b.status === 'requested' && !P.known.has(b.id)) : [];
     P.known = new Set(list.map(b => b.id));
     P.bookings = list; P.lastSync = new Date(); P.error = null;
@@ -392,9 +409,10 @@ function openAdd(pre = {}){
         <label class="fld"><span>${t('ad.phone')}</span><input name="phone" type="tel" maxlength="30" inputmode="tel" placeholder="+374 …" value="${esc(pre.phone || '')}"></label></div>
       <div class="two"><label class="fld"><span>${t('ad.pet')}</span><input name="pet" maxlength="60" value="${esc(pre.pet || '')}"></label>
         <label class="fld"><span>${t('ad.species')}</span><select name="species">${Object.keys(SPECIES).map(k => `<option value="${k}" ${k === (pre.species || 'dog') ? 'selected' : ''}>${SPECIES[k]} ${t('sp.' + k)}</option>`).join('')}</select></label></div>
+      ${staffList().length ? `<label class="fld"><span>${t('stf.who')}</span>${staffSelect('staff', pre.staff || (P.staffF !== 'all' && P.staffF !== 'none' ? P.staffF : ''), t('stf.any'), 'markBusy(this.form)')}</label>` : ''}
       <label class="fld"><span>${t('ad.svc')}</span><select name="service">${P.services.map(x => `<option value="${x.id}">${esc(x.name)}${x.price != null ? ' · ' + money(x.price) : ''}</option>`).join('')}</select></label>
       <label class="fld"><span>${t('rs.date')}</span><input type="date" name="date" value="${day}" required onchange="markBusy(this.form)"></label>
-      <div class="fld"><span>${t('rs.time')}</span><div class="slots" id="slots">${slotButtons(day, '', 'new')}</div></div>
+      <div class="fld"><span>${t('rs.time')}</span><div class="slots" id="slots">${slotButtons(day, '', 'new', staffList().length && P.staffF !== 'all' && P.staffF !== 'none' ? (pre.staff || P.staffF) : pre.staff)}</div></div>
       <input type="hidden" name="time" value="">
       <label class="fld"><span>${t('ad.note')} <i>${t('optional')}</i></span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
       <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary">${t('save')}</button></div>
@@ -405,7 +423,7 @@ async function submitAdd(_, f){
   const btn = f.querySelector('button.primary'); btn.disabled = true;
   try {
     const id = await API.addBooking({service_id: f.service.value, date: f.date.value, time: f.time.value, name: f.name.value.trim(), phone: f.phone.value.trim(),
-      pet_name: f.pet.value.trim(), pet_species: f.species.value, note: f.note.value.trim()});
+      pet_name: f.pet.value.trim(), pet_species: f.species.value, note: f.note.value.trim(), staff_id: f.staff?.value || null});
     toast(t('ad.ok'), 'ok'); closeModal(); P.day = f.date.value; P.view = 'today'; await refresh(); if(id && byId(id)) select(id);
   } catch(e){ console.error(e); btn.disabled = false; toast(/bad date/i.test(e.message) ? t('err.past') : t('err.generic'), 'err'); }
 }
@@ -457,8 +475,8 @@ function openReschedule(id){
     <p class="muted">${esc(b.pet_name)} · ${esc(b.service_name)} · ${t('rs.now')} ${esc(dayLabel(b.date))}, ${esc(b.time)}</p>
     <form onsubmit="event.preventDefault();submitReschedule('${b.id}',this)">
       <label class="fld"><span>${t('rs.date')}</span><input type="date" name="date" value="${day0}" min="${today()}" required onchange="markBusy(this.form)"></label>
-      <div class="fld"><span>${t('rs.time')}</span><div class="slots" id="slots">${slotButtons(day0, b.time, b.id)}</div></div>
-      <input type="hidden" name="time" value="${esc(b.time)}">
+      <div class="fld"><span>${t('rs.time')}</span><div class="slots" id="slots">${slotButtons(day0, b.time, b.id, b.staff_id)}</div></div>
+      <input type="hidden" name="time" value="${esc(b.time)}"><input type="hidden" name="staff" value="${esc(b.staff_id || '')}">
       <label class="fld"><span>${t('rs.note')} <i>${t('optional')}</i></span><textarea name="note" rows="2" maxlength="500" placeholder="${esc(t('rs.notePh'))}"></textarea></label>
       <p class="hint">${t('rs.hint')}</p>
       <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary" autofocus>${t('rs.btn')}</button></div>
@@ -471,6 +489,67 @@ function daySlots(){
   for(let m = a; m < b; m += h.slot_minutes){ const v = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if(!inBreak(h, v)) out.push(v); }
   return out;
 }
+/* ---------- staff with own calendars (supabase/staff.sql) ---------- */
+const staffList = () => (P.staff || []).filter(x => x.active !== false);
+const staffById = id => (P.staff || []).find(x => x.id === id);
+const dowOf = d => (parse(d).getDay() + 6) % 7 + 1;
+const staffWorks = (x, d) => (!x.days || x.days.includes(dowOf(d))) && !(x.days_off || []).some(p => d >= p.from && d <= p.to);
+const staffDoes = (x, svc) => !x.service_ids?.length || x.service_ids.includes(svc);
+const staffMatch = b => !staffList().length || P.staffF === 'all' || (P.staffF === 'none' ? !staffById(b.staff_id) : b.staff_id === P.staffF);
+const liveAt = (d, time, skip) => all().filter(b => b.date === d && b.time === time && b.id !== skip && ['requested', 'accepted'].includes(b.status));
+// the same choice the database makes: a free staff member who does the service, with the fewest bookings that day
+function pickStaff(svc, d, time){
+  const busy = new Set(liveAt(d, time).map(b => b.staff_id)), load = id => onDay(d).filter(b => b.staff_id === id && ['requested', 'accepted'].includes(b.status)).length;
+  return staffList().filter(x => staffWorks(x, d) && staffDoes(x, svc) && !busy.has(x.id)).sort((a, b) => load(a.id) - load(b.id))[0]?.id || null;
+}
+function staffChips(list){
+  const st = staffList(); if(!st.length) return '';
+  if(P.staffF !== 'all' && P.staffF !== 'none' && !st.some(x => x.id === P.staffF)) P.staffF = 'all';
+  const live = list.filter(b => b.status !== 'cancelled'), loose = live.filter(b => !staffById(b.staff_id)).length;
+  const c = (k, l, n) => `<button class="chip ${P.staffF === k ? 'on' : ''}" onclick="P.staffF='${k}';render()">${esc(l)} <b>${n}</b></button>`;
+  return `<div class="staff-f" role="group" aria-label="${esc(t('stf.card'))}">${c('all', t('stf.all'), live.length)}${st.map(x => c(x.id, x.name, live.filter(b => b.staff_id === x.id).length)).join('')}${loose ? c('none', t('stf.unassigned'), loose) : ''}</div>`;
+}
+const staffLine = x => [x.title, x.days ? x.days.slice().sort().map(d => DOW()[d - 1]).join(', ') : t('stf.dayAll'),
+  x.service_ids?.length ? t('stf.svcN', {n: x.service_ids.length}) : t('stf.allSvc'),
+  (x.days_off || []).filter(p => p.to >= today() && p.from <= addDays(today(), 30)).map(p => t('stf.onVac', {d: fmt(p.to, {day: 'numeric', month: 'short'})}))[0]].filter(Boolean).join(' · ');
+function staffCard(){
+  const st = staffList();
+  return `<div class="hours-card staff-card"><div class="grow"><b>👥 ${t('stf.card')}</b>
+      ${st.length ? `<ul class="staff-list">${st.map(x => `<li><button onclick="openStaff('${x.id}')"><b>${esc(x.name)}</b><span class="muted">${esc(staffLine(x))}</span></button></li>`).join('')}</ul>` : `<p class="muted">${t('stf.none')}</p>`}</div>
+    <button class="btn" onclick="openStaff()">${t('stf.add')}</button></div>`;
+}
+function openStaff(id){
+  if(!P.services){ loadServices().then(() => openStaff(id)); return; }
+  const x = id ? staffById(id) : null, days = x?.days || P.hours?.days || [1,2,3,4,5,6,7], vac = (x?.days_off || []).find(p => p.to >= today()) || {};
+  openModal(`<h2>${x ? t('stf.title') : t('stf.newTitle')}</h2>
+    <form onsubmit="event.preventDefault();submitStaff(${x ? `'${x.id}'` : 'null'},this)">
+      <div class="two"><label class="fld"><span>${t('stf.name')}</span><input name="name" maxlength="60" required autofocus value="${esc(x?.name || '')}"></label>
+        <label class="fld"><span>${t('stf.role')} <i>${t('optional')}</i></span><input name="title" maxlength="60" placeholder="${esc(t('stf.rolePh'))}" value="${esc(x?.title || '')}"></label></div>
+      <div class="fld"><span>${t('stf.days')}</span><div class="days">${DOW().map((d, i) => `<label class="day"><input type="checkbox" name="d${i + 1}" ${days.includes(i + 1) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></div>
+      ${P.services.length ? `<div class="fld"><span>${t('stf.svc')}</span><div class="svc-pick">${P.services.map(v => `<label><input type="checkbox" name="svc" value="${v.id}" ${!x?.service_ids?.length || x.service_ids.includes(v.id) ? 'checked' : ''}> ${esc(v.name)}</label>`).join('')}</div></div>` : ''}
+      <div class="fld"><span>${t('stf.vac')} <i>${t('optional')}</i></span><div class="two"><input type="date" name="vfrom" aria-label="${esc(t('stf.vacFrom'))}" value="${vac.from || ''}" min="${today()}" onchange="if(!this.form.vto.value||this.form.vto.value<this.value)this.form.vto.value=this.value"><input type="date" name="vto" aria-label="${esc(t('stf.vacTo'))}" value="${vac.to || ''}" min="${today()}"></div><p class="hint">${t('stf.vacHint')}</p></div>
+      <div class="dlg-actions">${x ? `<button type="button" class="btn danger ghost" onclick="removeStaff('${x.id}')">${t('stf.del')}</button>` : ''}<span class="grow"></span><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary">${t('save')}</button></div>
+    </form>`);
+}
+async function submitStaff(id, f){
+  const name = f.name.value.trim(); if(!name) return toast(t('stf.needName'), 'err');
+  const days = [1,2,3,4,5,6,7].filter(d => f['d' + d].checked); if(!days.length) return toast(t('hr.needDay'), 'err');
+  const svc = [...f.querySelectorAll('[name=svc]')], picked = svc.filter(c => c.checked).map(c => c.value);
+  if(svc.length && !picked.length) return toast(t('stf.needSvc'), 'err');
+  const from = f.vfrom.value, to = f.vto.value || from;
+  if(from && to < from) return toast(t('off.bad'), 'err');
+  const clinicDays = (P.hours?.days || [1,2,3,4,5,6,7]).slice().sort().join();
+  const x = {id, name, title: f.title.value.trim(), days: days.join() === clinicDays ? null : days, service_ids: picked.length === svc.length ? [] : picked, days_off: from ? [{from, to}] : []};
+  if(!id) delete x.id;
+  try { await API.saveStaff(x); P.staff = await API.staff(); toast(t('saved'), 'ok'); closeModal(); render(); }
+  catch(e){ console.error(e); toast(t('err.generic'), 'err'); }
+}
+async function removeStaff(id){
+  if(!confirm(t('stf.delConfirm'))) return;
+  try { await API.deleteStaff(id); toast(t('stf.deleted'), 'ok'); closeModal(); await refresh(); } catch(e){ console.error(e); toast(t('err.generic'), 'err'); }
+}
+const setStaff = (id, v) => run(() => API.setStaff(id, v), t('stf.moved', {name: staffById(v)?.name || t('stf.unassigned')}));
+const staffSelect = (name, cur, first, onchange, short) => `<select name="${name}" ${onchange ? `onchange="${onchange}"` : ''}><option value="">${esc(first)}</option>${staffList().concat(cur && !staffList().some(x => x.id === cur) && staffById(cur) ? [staffById(cur)] : []).map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}${x.title && !short ? ' · ' + esc(x.title) : ''}</option>`).join('')}</select>`;
 /* ---------- lunch break and days off (supabase/days_off.sql) ---------- */
 const inBreak = (h, v) => !!(h?.break_from && v >= h.break_from && v < h.break_to);
 const offPeriods = () => (P.hours?.days_off || []).slice().sort((a, b) => a.from.localeCompare(b.from));
@@ -506,12 +585,13 @@ async function submitOff(f){
   if(await saveOff([...offPeriods(), x], t('saved')) && clash) setTimeout(() => toast(t('off.clash', {n: clash}), 'err'), 1200);
 }
 const removeOff = (from, to) => saveOff(offPeriods().filter(x => !(x.from === from && x.to === to)), t('saved'));
-function slotButtons(day, cur, id){
-  const busy = new Set(onDay(day).filter(x => x.id !== id && ['requested','accepted'].includes(x.status)).map(x => x.time));
-  return (closedOn(day) ? `<p class="hint off-hint">🌴 ${t('off.dayNote')}</p>` : '') + daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? esc(t('rs.busy')) : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
+function slotButtons(day, cur, id, staff){
+  const st = staff && staffById(staff);
+  const busy = new Set(onDay(day).filter(x => x.id !== id && ['requested','accepted'].includes(x.status) && (!st || x.staff_id === st.id)).map(x => x.time));
+  return (closedOn(day) ? `<p class="hint off-hint">🌴 ${t('off.dayNote')}</p>` : '') + (st && !staffWorks(st, day) ? `<p class="hint off-hint">🌴 ${t('stf.off')}</p>` : '') + daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? esc(t('rs.busy')) : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
 }
 function pickSlot(el, s){ el.form.time.value = s; el.parentNode.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === el)); }
-function markBusy(form){ const id = form.getAttribute('onsubmit').match(/'([^']+)'/)[1]; $('#slots').innerHTML = slotButtons(form.date.value, form.time.value, id); }
+function markBusy(form){ const id = form.getAttribute('onsubmit').match(/'([^']+)'/)[1]; $('#slots').innerHTML = slotButtons(form.date.value, form.time.value, id, form.staff?.value); }
 function submitReschedule(id, f){
   const b = byId(id);
   if(f.date.value === b.date && f.time.value === b.time) return toast(t('rs.same'), 'err');
@@ -622,7 +702,7 @@ async function submitProfile(f){
 
 const DOW = () => t('dow');
 const HOURS_DEFAULT = {days: [1,2,3,4,5,6], open_from: '09:00', open_to: '19:00', slot_minutes: 30, capacity: 1};
-const hoursLine = h => h ? t('hr.line', {days: h.days.length === 7 ? t('hr.daily') : h.days.slice().sort().map(d => DOW()[d - 1]).join(', '), from: h.open_from, to: h.open_to, step: h.slot_minutes, cap: h.capacity}) + (h.break_from ? ' · ' + t('hr.breakLine', {from: h.break_from, to: h.break_to}) : '') : t('hr.none');
+const hoursLine = h => h ? t('hr.line', {days: h.days.length === 7 ? t('hr.daily') : h.days.slice().sort().map(d => DOW()[d - 1]).join(', '), from: h.open_from, to: h.open_to, step: h.slot_minutes, cap: staffList().length ? t('stf.cap', {n: staffList().length}) : h.capacity}) + (h.break_from ? ' · ' + t('hr.breakLine', {from: h.break_from, to: h.break_to}) : '') : t('hr.none');
 function openHours(){
   const h = P.hours || HOURS_DEFAULT, times = Array.from({length: 49}, (_, i) => `${String(i / 2 | 0).padStart(2, '0')}:${i % 2 ? '30' : '00'}`).slice(0, 48).concat('24:00');
   const sel = (name, val, list) => `<select name="${name}">${list.map(v => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
@@ -635,7 +715,7 @@ function openHours(){
         <label class="fld"><span>${t('hr.breakTo')}</span>${sel('break_to', h.break_to || '14:00', times.slice(1))}</label></div>
       <div class="two"><label class="fld"><span>${t('hr.step')}</span>${sel('slot_minutes', h.slot_minutes, [10,15,20,30,45,60,90,120])}</label>
         <label class="fld"><span>${t('hr.cap')}</span>${sel('capacity', h.capacity, [1,2,3,4,5,6,8,10])}</label></div>
-      <p class="hint">${t('hr.capHint')}</p>
+      <p class="hint">${staffList().length ? t('stf.capHint') : t('hr.capHint')}</p>
       <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary">${t('save')}</button></div>
     </form>`);
 }
@@ -666,7 +746,7 @@ function row(b, opts = {}){
   const isNew = b.status === 'requested', fresh = isNew && !b.seen_at;
   return `<button class="row ${STATUS[b.status]} ${P.sel === b.id ? 'sel' : ''} ${fresh ? 'fresh' : ''}" onclick="select('${b.id}')">
     <span class="r-time">${opts.date ? `<small>${esc(dayLabel(b.date))}</small>` : ''}${esc(b.time || '—')}</span>
-    <span class="r-main"><span class="r-pet">${petLine(b)}</span><span class="r-svc">${esc(b.service_name)}${b.prev_date ? ` · <span class="moved">${t('moved')}</span>` : ''}</span></span>
+    <span class="r-main"><span class="r-pet">${petLine(b)}</span><span class="r-svc">${esc(b.service_name)}${staffList().length && staffById(b.staff_id) ? ` · <span class="who">${esc(staffById(b.staff_id).name)}</span>` : ''}${b.prev_date ? ` · <span class="moved">${t('moved')}</span>` : ''}</span></span>
     <span class="r-owner">${esc(b.client_name)}<small>${esc(b.client_phone || '')}</small></span>
     <span class="r-st">${fresh ? `<span class="dot" title="${esc(t('dot.title'))}"></span>` : ''}${pill(b.status)}${isNew && opts.ago !== false ? `<small>${esc(ago(b.created_at))}</small>` : ''}</span>
   </button>`;
@@ -677,8 +757,8 @@ function vRequests(){
     ${list.length ? `<div class="table">${list.map(b => row(b, {date: true})).join('')}</div>` : empty('✓', t('rq.emptyT'), t('rq.emptyS'))}`;
 }
 function vToday(){
-  const d = P.day, list = onDay(d).filter(b => P.filter === 'all' || (P.filter === 'new' ? b.status === 'requested' : b.status === P.filter));
-  const dayAll = onDay(d), cnt = s => dayAll.filter(b => b.status === s).length;
+  const d = P.day, dayAll = onDay(d).filter(staffMatch), list = dayAll.filter(b => P.filter === 'all' || (P.filter === 'new' ? b.status === 'requested' : b.status === P.filter));
+  const cnt = s => dayAll.filter(b => b.status === s).length, who = staffById(P.staffF);
   const reqOther = requests().filter(b => b.date !== d);
   const f = (k, l, n) => `<button class="seg ${P.filter === k ? 'on' : ''}" onclick="P.filter='${k}';render()">${l}${n != null ? ` <b>${n}</b>` : ''}</button>`;
   return `<div class="pane-head">
@@ -687,6 +767,8 @@ function vToday(){
       <button class="btn primary" onclick="openAdd({date: '${d >= today() ? d : today()}'})">${t('ad.btn')}</button>
       <div class="segs">${f('all', t('f.all'), dayAll.length)}${f('new', t('f.new'), cnt('requested'))}${f('accepted', t('f.accepted'), cnt('accepted'))}${f('completed', t('f.completed'), cnt('completed'))}</div>
     </div>
+    ${staffChips(onDay(d))}
+    ${who && !staffWorks(who, d) && !(P.hours && closedOn(d)) ? `<div class="callout off">🌴 <b>${esc(who.name)}</b> <span class="muted">${t('stf.off')}</span></div>` : ''}
     ${P.hours && closedOn(d) ? `<div class="callout off">🌴 <b>${t('off.today')}</b>${offOn(d)?.note ? ` · ${esc(offOn(d).note)}` : ''} <span class="muted">${t('off.dayNote')}</span></div>` : ''}
     ${reqOther.length && d === today() ? `<div class="callout" onclick="go('requests')"><b>${t('dy.other', {n: reqOther.length})}</b> ${t('dy.otherTail')} <span>${t('dy.open')}</span></div>` : ''}
     ${list.length ? `<div class="table"><div class="thead"><span>${t('th.time')}</span><span>${t('th.petSvc')}</span><span>${t('th.owner')}</span><span>${t('th.status')}</span></div>${list.map(b => row(b, {ago: false})).join('')}</div>`
@@ -697,7 +779,8 @@ function vWeek(){
   const title = `${fmt(days[0], {day: 'numeric', month: 'short'})} — ${fmt(end, {day: 'numeric', month: 'short', year: 'numeric'})}`;
   return `<div class="pane-head"><div class="daynav"><button class="btn icon" onclick="shiftWeek(-1)" aria-label="${t('wk.prev')}">‹</button><button class="btn" onclick="shiftWeek(0)" ${P.weekStart === mondayOf(today()) ? 'disabled' : ''}>${t('wk.this')}</button><button class="btn icon" onclick="shiftWeek(1)" aria-label="${t('wk.next')}">›</button><h1>${esc(title)}</h1></div>
       <div class="legend"><span class="lg new">${t('st.requested')}</span><span class="lg ok">${t('st.accepted')}</span><span class="lg done">${t('st.completed')}</span></div></div>
-    <div class="week">${days.map(d => { const list = onDay(d).filter(b => b.status !== 'cancelled'); return `<div class="wcol ${d === today() ? 'today' : ''} ${d < today() ? 'past' : ''} ${P.hours && closedOn(d) ? 'off' : ''}">
+    ${staffChips(days.flatMap(onDay))}
+    <div class="week">${days.map(d => { const list = onDay(d).filter(b => b.status !== 'cancelled' && staffMatch(b)); return `<div class="wcol ${d === today() ? 'today' : ''} ${d < today() ? 'past' : ''} ${P.hours && closedOn(d) ? 'off' : ''}">
       <button class="whead" onclick="openDay('${d}')"><span>${esc(fmt(d, {weekday: 'short'}))}</span><b>${parse(d).getDate()}</b><small>${P.hours && closedOn(d) ? '🌴 ' + t('off.today') + (list.length ? ' · ' + list.length : '') : list.length ? t('wk.n', {n: list.length}) : '—'}</small></button>
       <div class="wlist">${list.map(b => `<button class="chipb ${STATUS[b.status]} ${P.sel === b.id ? 'sel' : ''} ${b.status === 'requested' && !b.seen_at ? 'fresh' : ''}" onclick="select('${b.id}')"><b>${esc(b.time)}</b> ${sp(b.pet_species)[0]} ${esc(b.pet_name)}<small>${esc(b.service_name)}</small></button>`).join('')}</div></div>`; }).join('')}</div>`;
 }
@@ -707,6 +790,7 @@ function vServices(){
     ${profileCard()}
     <div class="hours-card"><div><b>🕘 ${t('hr.card')}</b><p class="muted">${esc(hoursLine(P.hours))}</p></div><button class="btn" onclick="openHours()">${P.hours ? t('hr.change') : t('hr.set')}</button></div>
     ${offCard()}
+    ${staffCard()}
     ${!list ? `<div class="loading">${t('sv.loading')}</div>` : list.length ? `<div class="table svc"><div class="thead"><span>${t('th.svc')}</span><span>${t('th.cat')}</span><span>${t('th.dur')}</span><span>${t('th.price')}</span></div>${list.map(s => `<button class="row" onclick="openService('${s.id}')"><span class="r-main"><b>${esc(s.name)}</b></span><span>${esc(catName(s.category))}</span><span>${esc(minutes(s.duration) || '—')}</span><span class="num">${s.price == null ? `<span class="muted">${t('sv.onRequest')}</span>` : money(s.price)}</span></button>`).join('')}</div>`
       : empty('🩺', t('sv.emptyT'), t('sv.emptyS'))}`;
 }
@@ -729,6 +813,7 @@ function vDetail(){
     <div class="d-when"><b>${esc(dayLabel(b.date))}, ${esc(b.time || '—')}</b><span>${esc(fmt(b.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</span>
       ${b.prev_date ? `<span class="moved">${esc(t('dt.movedFrom', {when: `${dayLow(b.prev_date)}, ${b.prev_time || ''}`}))}</span>` : ''}</div>
     <div class="d-svc"><span>${esc(b.service_name)}</span><b>${money(b.price)}</b></div>
+    ${staffList().length || staffById(b.staff_id) ? `<label class="d-staff"><span>👤 ${t('stf.who')}</span>${staffSelect('dstaff', b.staff_id || '', t('stf.noOne'), `setStaff('${b.id}',this.value)`, true)}</label>` : ''}
     ${acts ? `<div class="d-acts">${acts}</div>` : ''}
     ${b.partner_note ? `<div class="note mine"><small>${t('dt.yourNote')}</small>${esc(b.partner_note)}</div>` : ''}
     ${b.comment ? `<div class="note"><small>${b.manual ? t('ad.note') : t('dt.ownerNote')}</small>${esc(b.comment)}</div>` : ''}
