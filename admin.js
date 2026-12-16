@@ -280,4 +280,4 @@ function adUsers(){
 
 // a push about a new master application opens «Заявки» (sw.js → postMessage, or ?admin when Pawly was closed)
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.open === 'admin'){ AD.tab = 'apps'; adReset(); go('admin'); } });
-if(new URLSearchParams(location.search).has('admin')){ view = 'admin'; AD.tab = 'apps'; history.replaceState(null, '', location.pathname); render(); }
+if(new URLSearchParams(location.search).has('admin')){ view = 'admin'; AD.tab = 'apps'; history.replaceState(history.state, '', location.pathname); render(); }
