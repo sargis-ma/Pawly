@@ -457,6 +457,38 @@ test('Чужая клиника не меняет чужие выходные', 
 ok, r = try_sql(None, "select break_from, days_off from public.work_hours where provider_id=%s", (clinic3,))
 test('Перерыв и выходные видны хозяевам', 'medium', ok and r[0][0] == '13:00' and len(r[0][1]) == 1, str(r))
 
+# ---------- clients: booking by phone, no-show, visit notes (partner_clients.sql) ----------
+ok, r = try_sql(clinic3, "select public.partner_add_booking(%s,%s,'11:00','Ашот','+37491555555','Джек','dog','звонил')", (svc3, wed))
+test('Клиника записывает клиента по телефону', 'high', ok, '' if ok else r)
+mb = r[0][0] if ok else None
+row = q("select client_id, status, manual_name, manual_phone from bookings where id=%s", (mb,)) if mb else []
+test('Запись по телефону подтверждена и без аккаунта', 'medium', row and row[0][0] is None and row[0][1] == 'accepted' and row[0][2] == 'Ашот', str(row))
+ok, r = try_sql(None, "select slot, n from public.busy_slots(%s, %s)", (clinic3, wed))
+test('Запись по телефону занимает время в Pawly', 'high', ok and ('11:00', 1) in r, str(r))
+ok, r = try_sql(clinic2, "select public.partner_add_booking(%s,%s,'12:00','X','','','dog','')", (svc3, wed))
+test('Чужая клиника не записывает на чужую услугу', 'critical', not ok, str(r))
+ok, r = try_sql(owner_o, "select public.partner_add_booking(%s,%s,'12:00','X','','','dog','')", (svc3, wed))
+test('Хозяин не может создать запись «по телефону»', 'critical', not ok, str(r))
+ok, r = try_sql(clinic3, "select public.partner_add_booking(%s,%s,'12:00','  ','','','dog','')", (svc3, wed))
+test('Без имени клиента запись по телефону не создаётся', 'low', not ok, str(r))
+ok, r = try_sql(clinic3, "select public.partner_answer(%s,'no_show','')", (mb,))
+test('Неявку на будущую запись отметить нельзя', 'medium', not ok, str(r))
+q("update bookings set date=%s where id=%s", (yesterday, mb))
+ok, r = try_sql(clinic3, "select public.partner_answer(%s,'no_show','')", (mb,))
+test('Клиника отмечает «не пришли»', 'high', ok and q("select status from bookings where id=%s", (mb,))[0][0] == 'no_show', str(r))
+ok, r = try_sql(clinic3, "select public.partner_answer(%s,'completed','')", (mb,))
+test('Отметку «не пришли» можно исправить на «пришли»', 'medium', ok, str(r))
+ok, r = try_sql(clinic3, "insert into public.visit_notes(booking_id, provider_id, note) values (%s,%s,'Аллергия на курицу')", (mb, clinic3))
+test('Клиника пишет заметку о визите', 'high', ok, str(r))
+ok, r = try_sql(clinic2, "select note from public.visit_notes where booking_id=%s", (mb,))
+test('Чужая клиника не видит заметку', 'critical', ok and r == [], str(r))
+own_bk = q("select id from bookings where client_id=%s limit 1", (owner_o,))[0][0]
+ok, r = try_sql(clinic3, "insert into public.visit_notes(booking_id, provider_id, note) values (%s,%s,'x')", (own_bk, clinic3))
+ok2, r2 = try_sql(owner_o, "select count(*) from public.visit_notes")
+test('Хозяин не видит заметки клиники о своих визитах', 'critical', ok2 and r2[0][0] == 0, str(r2))
+ok, r = try_sql(clinic2, "insert into public.visit_notes(booking_id, provider_id, note) values (%s,%s,'x')", (mb, clinic2))
+test('Нельзя написать заметку к чужой записи', 'high', not ok, str(r))
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]

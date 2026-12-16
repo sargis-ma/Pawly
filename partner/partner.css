@@ -178,7 +178,7 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 .hist{list-style:none;margin:0;padding:0;display:grid}
 .hist button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0;border:0;border-bottom:1px solid var(--line2);background:none;cursor:pointer;text-align:left}
 .hist li:last-child button{border-bottom:0}
-.hist span:first-child{color:var(--muted);width:92px;flex:none;white-space:nowrap}
+.hist span:first-child{color:var(--muted);min-width:92px;flex:none;white-space:nowrap}
 .grow{flex:1;min-width:0}
 
 /* dialogs */
@@ -289,3 +289,28 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 .callout.off span{margin-left:0;font-weight:400}
 .wcol.off{background:repeating-linear-gradient(135deg,var(--surface) 0 10px,var(--surface2) 10px 20px)}
 .off-hint{grid-column:1/-1;margin:0 0 6px}
+
+/* clients: no-show, visit notes, booking by phone, client list */
+.pill.miss{background:#F3E8FF;color:#6B3FA0}
+.row.miss{color:var(--muted)}
+.chipb.miss{opacity:.6;border-left-color:#B08BD8;background:#F6F0FC}
+.tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:var(--surface2);border:1px solid var(--line);font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+.owner .tag{margin:4px 0 0}
+.vnote textarea{width:100%;padding:8px 10px;border:1px solid #D3D7E0;border-radius:8px;resize:vertical;font:inherit;margin-bottom:8px}
+.vnote h3 .sm{font-weight:400}
+.hist-note{margin:0 0 6px 102px;font-size:12.5px;color:var(--text);white-space:pre-line}
+.cl-search{width:100%;max-width:420px;padding:9px 12px;border:1px solid #D3D7E0;border-radius:8px;margin:0 0 12px;font:inherit}
+.table.cl .thead,.table.cl .row{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 110px 140px}
+.table.cl .r-main{display:flex;flex-direction:column;gap:2px}.table.cl .r-main small{font-size:12px}
+.cl-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}.cl-head h2{margin:0 0 4px}
+@media (max-width:760px){
+  .table.svc .row,.table.cl .row{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+  .table.svc .row>span:nth-child(2),.table.svc .row>span:nth-child(3),.table.cl .row>span:nth-child(2){grid-column:1;font-size:12.5px;color:var(--muted)}
+  .table.svc .row>span:nth-child(4),.table.cl .row>span:nth-child(3){grid-column:2;grid-row:1}
+  .table.cl .row>span:nth-child(4){grid-column:1;font-size:12.5px}
+  .hist-note{margin-left:0}
+  .cl-head{flex-direction:column}
+}
+.table.cl .tag{align-self:flex-start;margin-left:0;margin-top:3px}
+.hist button{flex-wrap:wrap;row-gap:4px}
+.hist .grow{min-width:110px}

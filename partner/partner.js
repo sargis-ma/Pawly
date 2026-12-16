@@ -30,7 +30,7 @@ const prefs = Object.assign({sound: true}, loadPrefs());
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 const SPECIES = {dog:'🐕', cat:'🐈', bird:'🦜', rabbit:'🐇', fish:'🐠', reptile:'🦎', rodent:'🐹', other:'🐾'};
 const sp = k => SPECIES[k] ? [SPECIES[k], t('sp.' + k)] : [SPECIES.other, t('sp.other')];
-const STATUS = {requested:'new', accepted:'ok', declined:'no', cancelled:'off', completed:'done'};
+const STATUS = {requested:'new', accepted:'ok', declined:'no', cancelled:'off', completed:'done', no_show:'miss'};
 const CAT_IC = {vet:'🩺', grooming:'✂️', hotel:'🏨', training:'🎓', visits:'🏠', other:'🐾'};
 const catName = k => CAT_IC[k] ? `${CAT_IC[k]} ${t('cat.' + k)}` : k;
 const DURATIONS = [10,15,20,30,45,60,90,120,180,240];
@@ -76,12 +76,29 @@ const Live = {
   async signOut(){ await this.init(); this.stop(); await this.leave(() => this.sb.auth.signOut()); },
   async bookings(){
     const me = P.me.id;
-    const bs = this.ok(await this.sb.from('bookings').select('*').eq('specialist_id', me).gte('date', addDays(today(), -90)).order('date').order('time').limit(1000));
-    const ids = [...new Set(bs.map(b => b.client_id))];
+    const bs = this.ok(await this.sb.from('bookings').select('*').eq('specialist_id', me).gte('date', addDays(today(), -730)).order('date').order('time').limit(3000));
+    const ids = [...new Set(bs.map(b => b.client_id).filter(Boolean))];
     const [names, phones] = ids.length ? await Promise.all([
       this.sb.from('profiles').select('id,name').in('id', ids).then(r => this.ok(r)),
       this.sb.from('contacts').select('id,phone').in('id', ids).then(r => this.ok(r))]) : [[], []];
-    return bs.map(b => ({...b, pet_info: b.pet_info || {}, client_name: names.find(n => n.id === b.client_id)?.name || t('client.fallback'), client_phone: phones.find(c => c.id === b.client_id)?.phone || ''}));
+    // a booking by phone (supabase/partner_clients.sql) has no Pawly account: name and phone are in the booking
+    // (no client and no name: the owner deleted their Pawly account)
+    return bs.map(b => ({...b, pet_info: b.pet_info || {}, manual: !b.client_id && !!b.manual_name,
+      client_name: b.client_id ? names.find(n => n.id === b.client_id)?.name || t('client.fallback') : b.manual_name || t('client.fallback'),
+      client_phone: b.client_id ? phones.find(c => c.id === b.client_id)?.phone || '' : b.manual_phone}));
+  },
+  async notes(){
+    const {data, error} = await this.sb.from('visit_notes').select('booking_id,note').eq('provider_id', P.me.id).limit(5000);
+    if(error){ console.warn('visit notes', error.message); return {}; }   // partner_clients.sql not run yet
+    return Object.fromEntries(data.map(n => [n.booking_id, n.note]));
+  },
+  async saveNote(id, note){
+    this.ok(note ? await this.sb.from('visit_notes').upsert({booking_id: id, provider_id: P.me.id, note, updated_at: new Date().toISOString()})
+                 : await this.sb.from('visit_notes').delete().eq('booking_id', id));
+  },
+  async addBooking(f){
+    return this.ok(await this.sb.rpc('partner_add_booking', {p_service: f.service_id, p_date: f.date, p_time: f.time, p_name: f.name, p_phone: f.phone,
+      p_pet_name: f.pet_name, p_pet_species: f.pet_species, p_note: f.note}));
   },
   async services(){ return this.ok(await this.sb.from('services').select('*').eq('specialist_id', P.me.id).order('created_at')); },
   async saveService(s){
@@ -169,6 +186,15 @@ const Demo = {
   async answer(id, status, note){ this.upd(id, b => ({status, partner_note: note || '', seen_at: b.seen_at || new Date().toISOString()})); },
   async reschedule(id, date, time, note){ this.upd(id, b => ({prev_date: b.prev_date || b.date, prev_time: b.prev_time || b.time, date, time, status: 'accepted', partner_note: note || '', seen_at: b.seen_at || new Date().toISOString()})); },
   async markSeen(id){ this.upd(id, b => ({seen_at: b.seen_at || new Date().toISOString()})); },
+  async notes(){ return this.db().notes || {}; },
+  async saveNote(id, note){ const d = this.db(); d.notes = {...d.notes, [id]: note}; if(!note) delete d.notes[id]; this.save(d); },
+  async addBooking(f){
+    const d = this.db(), s = d.svc.find(x => x.id === f.service_id), id = 'm' + Date.now();
+    d.bookings.push({id, client_id: null, manual: true, client_name: f.name, client_phone: f.phone, manual_name: f.name, manual_phone: f.phone, service_id: s.id, service_name: s.name, price: s.price,
+      pet_name: f.pet_name, pet_species: f.pet_species, pet_info: {}, date: f.date, time: f.time, comment: f.note, status: 'accepted', partner_note: '', prev_date: null, prev_time: null,
+      created_at: new Date().toISOString(), seen_at: new Date().toISOString()});
+    this.save(d); return id;
+  },
   // a new booking "arrives" shortly after opening the demo, so the alert can be seen and heard
   listen(onChange){
     P.realtime = true;
@@ -193,12 +219,13 @@ const P = {openId: new URLSearchParams(location.search).get('b'), me: undefined,
 async function refresh(){
   if(!P.me) return;
   try {
-    const list = await API.bookings();
+    const [list, notes] = await Promise.all([API.bookings(), API.notes().catch(() => ({}))]);
+    P.notes = notes;
     const fresh = P.known ? list.filter(b => b.status === 'requested' && !P.known.has(b.id)) : [];
     P.known = new Set(list.map(b => b.id));
     P.bookings = list; P.lastSync = new Date(); P.error = null;
     if(fresh.length) alertNew(fresh);
-    if(P.openId && byId(P.openId)){ const id = P.openId; P.openId = null; if(location.search.includes('b=')) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]b=[^&]*/, '').replace(/^&/, '?')); P.view = P.view === 'services' ? 'today' : P.view; P.day = byId(id).date; select(id); return; }
+    if(P.openId && byId(P.openId)){ const id = P.openId; P.openId = null; if(location.search.includes('b=')) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]b=[^&]*/, '').replace(/^&/, '?')); P.view = ['services', 'clients'].includes(P.view) ? 'today' : P.view; P.day = byId(id).date; select(id); return; }
   } catch(e){ if(await sessionGone(e)) return; console.error(e); P.error = t('err.offline'); }
   render();
 }
@@ -260,7 +287,9 @@ const all = () => P.bookings || [];
 const unseen = () => all().filter(b => b.status === 'requested' && !b.seen_at);
 const requests = () => all().filter(b => b.status === 'requested' && b.date >= today()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 const onDay = d => all().filter(b => b.date === d && b.status !== 'declined').sort((a, b) => a.time.localeCompare(b.time));
-const visits = b => all().filter(x => x.client_id === b.client_id && x.pet_name === b.pet_name && x.id !== b.id).sort((a, c) => (c.date + c.time).localeCompare(a.date + a.time));
+// one client: a Pawly account, or (booked by phone) the same phone number / name
+const clientKey = b => b.client_id || (b.manual ? 'm:' + (String(b.client_phone || '').replace(/\D/g, '') || String(b.client_name || '').trim().toLowerCase()) : 'gone:' + b.id);
+const visits = b => all().filter(x => clientKey(x) === clientKey(b) && x.pet_name === b.pet_name && x.id !== b.id).sort((a, c) => (c.date + c.time).localeCompare(a.date + a.time));
 const byId = id => all().find(b => b.id === id);
 
 /* ---------- actions ---------- */
@@ -342,7 +371,79 @@ async function pushLeave(){
   try { await Live.sb.rpc('push_unsubscribe', {p_endpoint: sub.endpoint, p_auth: sub.keys.auth}); } catch(e){ console.warn('push unsubscribe failed', e); }
 }
 // a click on a push notification: open that booking
-if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data?.open; if(!id) return; if(byId(id)){ P.day = byId(id).date; if(P.view === 'services') P.view = 'today'; select(id); } else { P.openId = id; refresh(); } });
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data?.open; if(!id) return; if(byId(id)){ P.day = byId(id).date; if(['services', 'clients'].includes(P.view)) P.view = 'today'; select(id); } else { P.openId = id; refresh(); } });
+
+/* ---------- clients: no-show, visit notes, booking by phone, client list (supabase/partner_clients.sql) ---------- */
+const noShow = id => run(() => API.answer(id, 'no_show', byId(id)?.partner_note || ''), t('ok.noShow'));
+async function saveNote(id){
+  const v = document.getElementById('vnote').value.trim();
+  try { await API.saveNote(id, v); P.notes = {...P.notes, [id]: v}; if(!v) delete P.notes[id]; toast(t('dt.noteSaved'), 'ok'); render(); }
+  catch(e){ console.error(e); toast(t('err.generic'), 'err'); }
+}
+function openAdd(pre = {}){
+  if(!P.services) loadServices().then(() => openAdd(pre));
+  if(!P.services) return;
+  if(!P.services.length) return toast(t('ad.noSvc'), 'err');
+  const day = pre.date || today();
+  openModal(`<h2>${t('ad.title')}</h2>
+    <p class="muted">${t('ad.intro')}</p>
+    <form onsubmit="event.preventDefault();submitAdd('new',this)">
+      <div class="two"><label class="fld"><span>${t('ad.name')}</span><input name="name" maxlength="60" required autofocus value="${esc(pre.name || '')}"></label>
+        <label class="fld"><span>${t('ad.phone')}</span><input name="phone" type="tel" maxlength="30" inputmode="tel" placeholder="+374 …" value="${esc(pre.phone || '')}"></label></div>
+      <div class="two"><label class="fld"><span>${t('ad.pet')}</span><input name="pet" maxlength="60" value="${esc(pre.pet || '')}"></label>
+        <label class="fld"><span>${t('ad.species')}</span><select name="species">${Object.keys(SPECIES).map(k => `<option value="${k}" ${k === (pre.species || 'dog') ? 'selected' : ''}>${SPECIES[k]} ${t('sp.' + k)}</option>`).join('')}</select></label></div>
+      <label class="fld"><span>${t('ad.svc')}</span><select name="service">${P.services.map(x => `<option value="${x.id}">${esc(x.name)}${x.price != null ? ' · ' + money(x.price) : ''}</option>`).join('')}</select></label>
+      <label class="fld"><span>${t('rs.date')}</span><input type="date" name="date" value="${day}" required onchange="markBusy(this.form)"></label>
+      <div class="fld"><span>${t('rs.time')}</span><div class="slots" id="slots">${slotButtons(day, '', 'new')}</div></div>
+      <input type="hidden" name="time" value="">
+      <label class="fld"><span>${t('ad.note')} <i>${t('optional')}</i></span><textarea name="note" rows="2" maxlength="1000"></textarea></label>
+      <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary">${t('save')}</button></div>
+    </form>`);
+}
+async function submitAdd(_, f){
+  if(!f.time.value) return toast(t('ad.needTime'), 'err');
+  const btn = f.querySelector('button.primary'); btn.disabled = true;
+  try {
+    const id = await API.addBooking({service_id: f.service.value, date: f.date.value, time: f.time.value, name: f.name.value.trim(), phone: f.phone.value.trim(),
+      pet_name: f.pet.value.trim(), pet_species: f.species.value, note: f.note.value.trim()});
+    toast(t('ad.ok'), 'ok'); closeModal(); P.day = f.date.value; P.view = 'today'; await refresh(); if(id && byId(id)) select(id);
+  } catch(e){ console.error(e); btn.disabled = false; toast(/bad date/i.test(e.message) ? t('err.past') : t('err.generic'), 'err'); }
+}
+function clientList(){
+  const m = new Map();
+  for(const b of all()){
+    const k = clientKey(b), c = m.get(k) || {key: k, name: b.client_name, phone: b.client_phone, manual: b.manual, pets: new Map(), visits: 0, missed: 0, last: '', next: ''};
+    if(b.client_phone) c.phone = b.client_phone;
+    if(b.pet_name) c.pets.set(b.pet_name, b.pet_species);
+    if(b.status === 'completed'){ c.visits++; if(b.date > c.last) c.last = b.date; }
+    if(b.status === 'no_show') c.missed++;
+    if(['requested', 'accepted'].includes(b.status) && b.date >= today() && (!c.next || b.date < c.next)) c.next = b.date;
+    m.set(k, c);
+  }
+  return [...m.values()].sort((a, b) => (b.next || b.last).localeCompare(a.next || a.last) || a.name.localeCompare(b.name));
+}
+function vClients(){
+  const q = (P.cq || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  const list = clientList(), shown = list.filter(c => !q || c.name.toLowerCase().includes(q) || [...c.pets.keys()].some(p => p.toLowerCase().includes(q)) || (qd.length > 2 && c.phone.replace(/\D/g, '').includes(qd)));
+  return `<div class="pane-head"><div><h1>${t('cl.title')}</h1><p class="muted">${t('cl.sub')}</p></div><button class="btn primary" onclick="openAdd()">${t('ad.btn')}</button></div>
+    ${list.length ? `<input class="cl-search" type="search" placeholder="${esc(t('cl.search'))}" value="${esc(P.cq || '')}" oninput="P.cq=this.value;clearTimeout(P.cqT);P.cqT=setTimeout(()=>{render();const i=document.querySelector('.cl-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">` : ''}
+    ${!list.length ? empty('👥', t('cl.emptyT'), t('cl.emptyS')) : !shown.length ? empty('🔍', t('cl.none'), '') : `<div class="table cl"><div class="thead"><span>${t('th.client')}</span><span>${t('th.pets')}</span><span>${t('th.visits')}</span><span>${t('th.last')}</span></div>
+      ${shown.map(c => `<button class="row" onclick="openClient(${esc(JSON.stringify(c.key))})"><span class="r-main"><b>${esc(c.name)}</b>${c.manual ? ` <span class="tag">${t('cl.phoneTag')}</span>` : ''}<small class="muted">${esc(c.phone || '')}</small></span>
+        <span>${[...c.pets].map(([n, s]) => `${sp(s)[0]} ${esc(n)}`).join(', ') || '—'}</span>
+        <span>${c.visits}${c.missed ? ` <span class="pill miss">${t('cl.missed', {n: c.missed})}</span>` : ''}</span>
+        <span>${c.next ? `<b>${esc(dayLabel(c.next))}</b>` : c.last ? esc(fmt(c.last, {day: 'numeric', month: 'short', year: 'numeric'})) : '—'}</span></button>`).join('')}</div>`}`;
+}
+function openClient(key){
+  const c = clientList().find(x => x.key === key); if(!c) return;
+  const bs = all().filter(b => clientKey(b) === key).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const pets = [...c.pets.keys()];
+  openModal(`<div class="cl-head"><div><h2>${esc(c.name)}</h2>${c.phone ? `<a href="${telHref(c.phone)}">${esc(c.phone)}</a>` : `<span class="muted">${t('dt.noPhone')}</span>`}
+      ${c.missed ? ` <span class="pill miss">${t('cl.missed', {n: c.missed})}</span>` : ''}</div>
+      <button class="btn primary" onclick="openAdd(${esc(JSON.stringify({name: c.name, phone: c.phone, pet: pets[0] || '', species: c.pets.get(pets[0]) || 'dog'}))})">${t('cl.again')}</button></div>
+    ${pets.concat(bs.some(b => !b.pet_name) ? [''] : []).map(p => { const list = bs.filter(b => b.pet_name === p); return `<section class="d-card"><h3>${sp(c.pets.get(p))[0]} ${esc(p || t('pet'))}</h3>
+      <ul class="hist">${list.map(h => `<li><button onclick="closeModal();P.view='today';P.day='${h.date}';select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button>${P.notes?.[h.id] ? `<p class="hist-note">📝 ${esc(P.notes[h.id])}</p>` : ''}</li>`).join('')}</ul></section>`; }).join('')}
+    <div class="dlg-actions"><button class="btn" onclick="closeModal()">${t('close')}</button></div>`);
+}
 
 /* ---------- modals ---------- */
 function openModal(html){ const m = $('#modal'); m.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">${html}</div>`; m.classList.add('show'); m.querySelector('[autofocus]')?.focus(); }
@@ -583,6 +684,7 @@ function vToday(){
   return `<div class="pane-head">
       <div class="daynav"><button class="btn icon" onclick="shiftDay(-1)" aria-label="${t('dy.prev')}">‹</button><button class="btn" onclick="shiftDay(0)" ${d === today() ? 'disabled' : ''}>${t('d.today')}</button><button class="btn icon" onclick="shiftDay(1)" aria-label="${t('dy.next')}">›</button>
         <h1>${esc(dayLabel(d))}<span class="muted">${d === today() || d === addDays(today(), 1) ? ', ' + esc(fmt(d, {weekday: 'long', day: 'numeric', month: 'long'})) : ''}</span></h1></div>
+      <button class="btn primary" onclick="openAdd({date: '${d >= today() ? d : today()}'})">${t('ad.btn')}</button>
       <div class="segs">${f('all', t('f.all'), dayAll.length)}${f('new', t('f.new'), cnt('requested'))}${f('accepted', t('f.accepted'), cnt('accepted'))}${f('completed', t('f.completed'), cnt('completed'))}</div>
     </div>
     ${P.hours && closedOn(d) ? `<div class="callout off">🌴 <b>${t('off.today')}</b>${offOn(d)?.note ? ` · ${esc(offOn(d).note)}` : ''} <span class="muted">${t('off.dayNote')}</span></div>` : ''}
@@ -620,24 +722,29 @@ function vDetail(){
   const acts = b.status === 'requested'
     ? `<button class="btn ok big" onclick="confirmBooking('${b.id}')">${t('dt.confirm')}</button><button class="btn big" onclick="openReschedule('${b.id}')">${t('dt.resched')}</button><button class="btn danger ghost big" onclick="openDecline('${b.id}')">${t('dt.decline')}</button>`
     : b.status === 'accepted'
-    ? `${b.date <= today() ? `<button class="btn ok big" onclick="completeBooking('${b.id}')">${t('dt.done')}</button>` : ''}<button class="btn big" onclick="openReschedule('${b.id}')">${t('dt.resched')}</button><button class="btn danger ghost big" onclick="openDecline('${b.id}')">${t('dt.cancel')}</button>` : '';
+    ? `${b.date <= today() ? `<button class="btn ok big" onclick="completeBooking('${b.id}')">${t('dt.done')}</button><button class="btn big" onclick="noShow('${b.id}')">${t('dt.noShow')}</button>` : ''}<button class="btn big" onclick="openReschedule('${b.id}')">${t('dt.resched')}</button><button class="btn danger ghost big" onclick="openDecline('${b.id}')">${t('dt.cancel')}</button>`
+    : b.status === 'no_show' ? `<button class="btn big" onclick="completeBooking('${b.id}')">${t('dt.cameAfter')}</button>`
+    : b.status === 'completed' ? `<button class="btn ghost sm" onclick="noShow('${b.id}')">${t('dt.noShow')}</button>` : '';
   return `<div class="d-top"><button class="btn icon close" onclick="closeDrawer()" aria-label="${t('close')}">✕</button>${pill(b.status)}<span class="muted sm">${esc(t('dt.req', {ago: ago(b.created_at)}))}</span></div>
     <div class="d-when"><b>${esc(dayLabel(b.date))}, ${esc(b.time || '—')}</b><span>${esc(fmt(b.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</span>
       ${b.prev_date ? `<span class="moved">${esc(t('dt.movedFrom', {when: `${dayLow(b.prev_date)}, ${b.prev_time || ''}`}))}</span>` : ''}</div>
     <div class="d-svc"><span>${esc(b.service_name)}</span><b>${money(b.price)}</b></div>
     ${acts ? `<div class="d-acts">${acts}</div>` : ''}
     ${b.partner_note ? `<div class="note mine"><small>${t('dt.yourNote')}</small>${esc(b.partner_note)}</div>` : ''}
-    ${b.comment ? `<div class="note"><small>${t('dt.ownerNote')}</small>${esc(b.comment)}</div>` : ''}
+    ${b.comment ? `<div class="note"><small>${b.manual ? t('ad.note') : t('dt.ownerNote')}</small>${esc(b.comment)}</div>` : ''}
+    <section class="d-card vnote"><h3>📝 ${t('dt.note')} <span class="muted sm">${t('dt.noteHint')}</span></h3>
+      <textarea id="vnote" rows="3" maxlength="2000" placeholder="${esc(t('dt.notePh'))}" oninput="document.getElementById('vnoteBtn').disabled=this.value.trim()===(P.notes?.['${b.id}']||'')">${esc(P.notes?.[b.id] || '')}</textarea>
+      <button id="vnoteBtn" class="btn sm" onclick="saveNote('${b.id}')" disabled>${t('dt.noteSave')}</button></section>
     <section class="d-card"><h3>${e} ${esc(b.pet_name || t('pet'))}</h3>
       ${warn.length ? `<div class="warn">⚠ ${warn.map(esc).join('<br>')}</div>` : ''}
       <dl>${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${i.notes ? `<p class="sm"><span class="muted">${t('dt.traits')}</span> ${esc(i.notes)}</p>` : ''}
       ${!i.breed && !i.birthday && !i.weight ? `<p class="muted sm">${t('dt.noProfile')}</p>` : ''}</section>
     <section class="d-card"><h3>👤 ${t('dt.owner')}</h3>
-      <div class="owner"><div><b>${esc(b.client_name)}</b>${b.client_phone ? `<a href="${telHref(b.client_phone)}">${esc(b.client_phone)}</a>` : `<span class="muted sm">${t('dt.noPhone')}</span>`}</div>
+      <div class="owner"><div><b>${esc(b.client_name)}</b>${b.manual ? `<span class="tag">📞 ${t('dt.phoneBooking')}</span>` : ''}${b.client_phone ? `<a href="${telHref(b.client_phone)}">${esc(b.client_phone)}</a>` : `<span class="muted sm">${t('dt.noPhone')}</span>`}</div>
         ${b.client_phone ? `<div class="owner-acts"><a class="btn sm" href="${telHref(b.client_phone)}">${t('dt.call')}</a><a class="btn sm" href="https://wa.me/${esc(b.client_phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}</div></section>
     <section class="d-card"><h3>🗂 ${t('dt.hist')}</h3>
-      ${hist.length ? `<ul class="hist">${hist.slice(0, 6).map(h => `<li><button onclick="select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button></li>`).join('')}</ul>` : `<p class="muted sm">${esc(t('dt.first', {name: b.pet_name}))}</p>`}</section>`;
+      ${hist.length ? `<ul class="hist">${hist.slice(0, 6).map(h => `<li><button onclick="select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button>${P.notes?.[h.id] ? `<p class="hist-note">📝 ${esc(P.notes[h.id])}</p>` : ''}</li>`).join('')}</ul>` : `<p class="muted sm">${esc(t('dt.first', {name: b.pet_name}))}</p>`}</section>`;
 }
 
 function renderStatus(){
@@ -656,11 +763,12 @@ function render(){
   const reqN = requests().length, newN = unseen().length;
   const tab = (v, l, n) => `<button class="tab ${P.view === v ? 'on' : ''}" onclick="go('${v}')">${l}${n ? ` <span class="badge ${v === 'requests' && newN ? 'hot' : ''}">${n}</span>` : ''}</button>`;
   const needsNotif = !prefs.askedNotif && 'Notification' in window && Notification.permission === 'default';
-  const body = !P.bookings ? `<div class="loading">${t('loadingB')}</div>` : {today: vToday, week: vWeek, requests: vRequests, services: vServices}[P.view]();
+  const single = ['services', 'clients'].includes(P.view);   // no booking details pane on these tabs
+  const body = !P.bookings ? `<div class="loading">${t('loadingB')}</div>` : {today: vToday, week: vWeek, requests: vRequests, clients: vClients, services: vServices}[P.view]();
   const scroll = app.querySelector('.list-pane')?.scrollTop || 0;
   app.innerHTML = `<header class="top">
       <div class="brand"><img class="logo-mark" src="icon-192.png" alt=""><span>Pawly <b>Partner</b></span></div>
-      <nav class="tabs">${tab('today', t('tab.day'))}${tab('week', t('tab.week'))}${tab('requests', t('tab.req'), reqN)}${tab('services', t('tab.svc'))}</nav>
+      <nav class="tabs">${tab('today', t('tab.day'))}${tab('week', t('tab.week'))}${tab('requests', t('tab.req'), reqN)}${tab('clients', t('tab.cl'))}${tab('services', t('tab.svc'))}</nav>
       <div class="top-right">
         <span id="sync"></span>
         ${langSelect('top-btn lang-sel')}
@@ -673,9 +781,9 @@ function render(){
     ${needsNotif ? `<div class="setup-bar">${t('setup.bar')} <button class="btn sm primary" onclick="enableNotifications()">${t('setup.on')}</button><button class="btn sm ghost" onclick="prefs.askedNotif=true;savePrefs();render()">${t('setup.later')}</button></div>` : ''}
     ${P.alerts.length ? `<div class="alerts">${P.alerts.map(b => `<div class="alert" onclick="select('${b.id}')"><span class="a-ic">🔔</span><div><b>${t('alert.new')} ${sp(b.pet_species)[0]} ${esc(b.pet_name)} · ${esc(b.service_name)}</b><span>${esc(dayLabel(b.date))}, ${esc(b.time)} · ${esc(b.client_name)}</span></div><button class="btn sm primary">${t('open')}</button><button class="x" onclick="event.stopPropagation();P.alerts=P.alerts.filter(a=>a.id!=='${b.id}');render()" aria-label="${t('hide')}">✕</button></div>`).join('')}</div>` : ''}
     ${P.error ? `<div class="err-bar">${esc(P.error)}</div>` : ''}
-    <div class="work ${P.view === 'services' ? 'single' : ''} ${P.drawer ? 'drawer-open' : ''}">
+    <div class="work ${single ? 'single' : ''} ${P.drawer && !single ? 'drawer-open' : ''}">
       <section class="list-pane">${body}</section>
-      ${P.view === 'services' ? '' : `<aside class="detail">${vDetail()}</aside><div class="scrim" onclick="closeDrawer()"></div>`}
+      ${single ? '' : `<aside class="detail">${vDetail()}</aside><div class="scrim" onclick="closeDrawer()"></div>`}
     </div>`;
   const lp = app.querySelector('.list-pane'); if(lp) lp.scrollTop = scroll;
   renderStatus();
