@@ -530,3 +530,7 @@ button.ad-stat{cursor:pointer}
 }
 /* small phones: the filter button turns into a round icon so the search field keeps its room */
 @media (max-width:420px){.search .shopfb{width:46px;padding:0;justify-content:center}.search .shopfb span{display:none}}
+/* company page: big photo from Pawly Partner; company cards: two lines of the description */
+.store-cover{border-radius:20px;overflow:hidden;margin-bottom:12px;aspect-ratio:16/7;max-height:280px;width:100%;background:var(--surface2)}
+.store-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.co-about{margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}

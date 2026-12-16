@@ -658,7 +658,7 @@ function companiesBlock(){
   const list = [...cs].sort((a,b) => bayes(b) - bayes(a));
   return `<h2>${t('co.registered')}</h2><div class="grid g2" style="margin-bottom:22px">${list.map(c => `<div class="card mcard tone-lav" role="button" tabindex="0" onclick="go('store','${c.id}')" onkeydown="if(event.key==='Enter')go('store','${c.id}')">
     <div class="row" style="align-items:flex-start;gap:14px">${shopLogo(c,'lg')}<div class="grow">${favBtn('company', c.id, 'corner')}<div class="t">${esc(c.name)} ${c.verified ? verifiedBadge() : ''}</div><div class="sm">${ratingLine(c)}</div>
-      ${c.address ? `<div class="muted sm">📍 ${esc(c.address)}</div>` : ''}</div></div>
+      ${c.address ? `<div class="muted sm">📍 ${esc(c.address)}</div>` : ''}${c.about ? `<div class="sm co-about">${esc(c.about)}</div>` : ''}</div></div>
     <div class="row wrap" style="gap:6px;margin-top:10px">${kindPills(c)}</div></div>`).join('')}</div><h2>${t('co.directory')}</h2>`;
 }
 function vServices(){

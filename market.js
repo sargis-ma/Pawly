@@ -390,6 +390,9 @@ async function mkInit(){
   syncPull();
   if(linkError || fromLink) history.replaceState(null, '', location.pathname + location.search);   // tidy the address bar
   render();
+  // Pawly Partner's «View in Pawly» opens the company page: ?store=<id>
+  const store = new URLSearchParams(location.search).get('store');
+  if(store && /^[\w-]{1,64}$/.test(store)){ history.replaceState(null, '', location.pathname); go('store', store); }
   if(recovery && M.me) setTimeout(() => openNewPassword(), 300);
   else if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: displayName(M.me)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }
