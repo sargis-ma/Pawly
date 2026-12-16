@@ -28,20 +28,29 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     const view = () => p.evaluate(() => view + (petSel ? ':' + petSel : ''));
     const R = (from, to) => swipe(cdp, from, mid, to, mid);   // horizontal swipe in the lower part of the screen
 
+    const L = () => R(W - 60, W - 60 - W * 0.5), Rt = () => R(60, 60 + W * 0.5);
     await p.click('nav .nav-btn:nth-child(5)'); await sleep(200);     // nav children: brand, Главная, Сервис, Магазин, Питомцы, Профиль
+    await Rt();
+    check(`${tag}: на вкладке «Питомцы» свайп назад ничего не делает`, await view() === 'pets', await view());
     await p.click('nav .nav-btn:nth-child(6)'); await sleep(200);
-    const v0 = await view();
-    await R(60, 60 + W * 0.5);
-    check(`${tag}: свайп вправо — назад (${v0} → питомцы)`, await view() === 'pets', await view());
-    await R(60, 60 + W * 0.5);
-    check(`${tag}: ещё свайп вправо — Главная`, await view() === 'today', await view());
-    await p.screenshot({path: `tests/e2e/out/swipe-${tag}-home.png`});
-    await R(W - 60, W - 60 - W * 0.5);
-    check(`${tag}: свайп влево — вперёд (питомцы)`, await view() === 'pets', await view());
-    await R(W - 60, W - 60 - W * 0.5);
-    check(`${tag}: ещё свайп влево — профиль`, await view() === 'profile', await view());
-    await R(W - 60, W - 60 - W * 0.5);
-    check(`${tag}: дальше вперёд некуда — остаёмся`, await view() === 'profile', await view());
+    await Rt();
+    check(`${tag}: на вкладке «Профиль» свайп назад ничего не делает`, await view() === 'profile', await view());
+    await p.evaluate(() => go('schedule')); await sleep(300);         // Профиль → «Мои записи»
+    await Rt();
+    check(`${tag}: «Мои записи» → свайп вправо → Профиль`, await view() === 'profile', await view());
+    await L();
+    check(`${tag}: свайп влево снова открывает «Мои записи»`, await view() === 'schedule', await view());
+    await L();
+    check(`${tag}: дальше вперёд некуда — остаёмся`, await view() === 'schedule', await view());
+    await Rt();
+    // a pet's page → back to the pets list
+    await p.evaluate(() => go('pets')); await sleep(200);
+    await p.evaluate(() => go('pets', 'a')); await sleep(300);
+    await Rt();
+    check(`${tag}: страница питомца → свайп вправо → список питомцев`, await view() === 'pets', await view());
+    await p.evaluate(() => go('profile')); await sleep(200);
+    await L();
+    check(`${tag}: на вкладке свайп влево не открывает другую вкладку`, await view() === 'profile', await view());
 
     // short or slow wiggle does nothing
     await swipe(cdp, 100, mid, 130, mid);
@@ -54,7 +63,7 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await p.evaluate(() => go('help')); await sleep(200);
     await p.click('.backlink'); await sleep(300);
     check(`${tag}: кнопка «Назад» возвращает в профиль`, await view() === 'profile', await view());
-    await R(W - 60, W - 60 - W * 0.5);
+    await L();
     check(`${tag}: после «Назад» свайп влево снова открывает «Помощь»`, await view() === 'help', await view());
 
     // sheet: swipe right closes it, screen stays
@@ -81,19 +90,19 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await sleep(500);
     const idx0 = await p.evaluate(() => todayIdx);
     check(`${tag}: карусель листается обратно вправо, экран не меняется`, idx0 === 0 && await view() === 'today', `pet ${idx0}, ${await view()}`);
-    // at the first pet, swiping right on the carousel goes back to the previous screen
+    // at the first pet, swiping right on Home does nothing (Home is a main tab)
     await swipe(cdp, W * 0.14, car.y, W - 4, car.y, 12, 160);
-    check(`${tag}: на первом питомце свайп вправо — назад`, await view() !== 'today', await view());
+    check(`${tag}: на Главной свайп вправо ничего не делает`, await view() === 'today', await view());
 
-    // the arrow shows while dragging
-    await p.evaluate(() => go('profile')); await sleep(200);
+    // the arrow shows while dragging (on a sub-screen)
+    await p.evaluate(() => go('help')); await sleep(200);
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 40, y: mid, id: 1}]});
     for(let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: 40 + i*18, y: mid, id: 1}]});
     await sleep(100);
     await p.screenshot({path: `tests/e2e/out/swipe-${tag}-drag.png`});
     check(`${tag}: при свайпе видна стрелка`, await p.evaluate(() => document.querySelector('.swipe-tip.show.armed') !== null));
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []}); await sleep(200);
-    check(`${tag}: отмена касания ничего не переключает`, await view() === 'profile', await view());
+    check(`${tag}: отмена касания ничего не переключает`, await view() === 'help', await view());
     await c.close();
   }
   check('Нет ошибок JavaScript', !errs.length, errs.join(' | '));
