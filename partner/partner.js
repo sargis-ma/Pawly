@@ -183,7 +183,7 @@ const Demo = {
 const API = DEMO ? Demo : Live;
 
 /* ---------- state ---------- */
-const P = {me: undefined, bookings: null, services: null, view: 'today', day: today(), weekStart: mondayOf(today()), sel: null, filter: 'all',
+const P = {openId: new URLSearchParams(location.search).get('b'), me: undefined, bookings: null, services: null, view: 'today', day: today(), weekStart: mondayOf(today()), sel: null, filter: 'all',
   realtime: false, lastSync: null, error: null, known: null, alerts: [], drawer: false};
 
 async function refresh(){
@@ -194,6 +194,7 @@ async function refresh(){
     P.known = new Set(list.map(b => b.id));
     P.bookings = list; P.lastSync = new Date(); P.error = null;
     if(fresh.length) alertNew(fresh);
+    if(P.openId && byId(P.openId)){ const id = P.openId; P.openId = null; if(location.search.includes('b=')) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]b=[^&]*/, '').replace(/^&/, '?')); P.view = P.view === 'services' ? 'today' : P.view; P.day = byId(id).date; select(id); return; }
   } catch(e){ if(await sessionGone(e)) return; console.error(e); P.error = t('err.offline'); }
   render();
 }
@@ -239,7 +240,8 @@ function alertNew(list){
   chime();
   clearInterval(titleTimer); let on = false;
   titleTimer = setInterval(() => { on = !on; document.title = on ? t('alert.title', {n: unseen().length}) : 'Pawly Partner'; }, 1000);
-  if('Notification' in window && Notification.permission === 'granted'){
+  // with server push on, the notification comes from the server (also when this window is closed): don't show it twice
+  if(!prefs.push && 'Notification' in window && Notification.permission === 'granted'){
     const b = list[0], body = `${b.pet_name} · ${b.service_name}\n${dayLabel(b.date)}, ${b.time}`;
     navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(t('alert.notif'), {body, icon: 'icon-192.png', tag: 'booking-' + b.id})
       : new Notification(t('alert.notif'), {body, icon: 'icon-192.png'})).catch(() => {});
@@ -272,6 +274,7 @@ function select(id){
 function setLang(l){
   if(!PL[l] || l === LANG) return;
   LANG = l; prefs.lang = l; savePrefs(); document.documentElement.lang = l;
+  if(pushSub) pushSetup();   // push texts follow the chosen language
   closeModal(); stopTitle();
   if(DEMO){ P.me.name = t('demo.name'); P.known = null; P.alerts = []; refresh(); if(P.services) loadServices(); }   // demo records are in the chosen language
   render();
@@ -295,9 +298,46 @@ async function enableNotifications(){
   if(!('Notification' in window)) return toast(t('notif.unsupported'));
   const r = await Notification.requestPermission();
   chime();
+  if(r === 'granted') await pushSetup();
   toast(r === 'granted' ? t('notif.on') : t('notif.denied'));
   render();
 }
+
+/* ---------- push from the server: new bookings arrive even when Pawly Partner is closed ---------- */
+// Needs supabase/partner_push.sql (and the push setup of the Pawly app: push.sql, push_secret.sql, send-reminders).
+const VAPID = CFG.vapidPublicKey || '';
+const pushSupported = () => !DEMO && !!VAPID && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+let pushSub = null;
+function b64uBytes(s){ const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+// Partner's own worker (scope /partner/), not the Pawly app's one: the subscription must belong to Partner
+async function partnerWorker(){
+  const reg = await navigator.serviceWorker.register('sw.js');
+  if(reg.active) return reg;
+  const w = reg.installing || reg.waiting;
+  await new Promise(ok => { const f = () => { if(w.state === 'activated'){ w.removeEventListener('statechange', f); ok(); } }; w.addEventListener('statechange', f); f(); });
+  return reg;
+}
+async function pushSetup(){
+  if(!pushSupported() || Notification.permission !== 'granted' || P.me?.role !== 'company') return;
+  try {
+    const reg = await partnerWorker();
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID)});
+    const j = sub.toJSON();
+    Live.ok(await Live.sb.rpc('push_subscribe', {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
+      p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '', p_lang: LANG, p_app: 'partner'}));
+    pushSub = j;
+    if(!prefs.push){ prefs.push = true; savePrefs(); }
+  } catch(e){ console.warn('push setup failed', e); pushSub = null; if(prefs.push){ prefs.push = false; savePrefs(); } }
+}
+// signing out: this computer stops getting the clinic's bookings
+async function pushLeave(){
+  const sub = pushSub; pushSub = null;
+  if(prefs.push){ prefs.push = false; savePrefs(); }
+  if(!sub) return;
+  try { await Live.sb.rpc('push_unsubscribe', {p_endpoint: sub.endpoint, p_auth: sub.keys.auth}); } catch(e){ console.warn('push unsubscribe failed', e); }
+}
+// a click on a push notification: open that booking
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data?.open; if(!id) return; if(byId(id)){ P.day = byId(id).date; if(P.view === 'services') P.view = 'today'; select(id); } else { P.openId = id; refresh(); } });
 
 /* ---------- modals ---------- */
 function openModal(html){ const m = $('#modal'); m.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">${html}</div>`; m.classList.add('show'); m.querySelector('[autofocus]')?.focus(); }
@@ -548,7 +588,7 @@ async function doReset(f){
   if(!f.email.value) { $('#lerr').textContent = t('lg.needEmail'); return; }
   try { await API.resetPassword(f.email.value); $('#lerr').textContent = ''; toast(t('lg.sent', {email: f.email.value}), 'ok'); } catch(e){ $('#lerr').textContent = e.message; }
 }
-async function signOut(){ await API.signOut(); P.me = null; P.bookings = null; P.services = null; P.known = null; P.sel = null; stopTitle(); clearInterval(P.poll); if(DEMO) location.href = location.pathname; else render(); }
+async function signOut(){ if(!DEMO) await pushLeave(); await API.signOut(); P.me = null; P.bookings = null; P.services = null; P.known = null; P.sel = null; stopTitle(); clearInterval(P.poll); if(DEMO) location.href = location.pathname; else render(); }
 
 /* ---------- start ---------- */
 function start(){
@@ -556,6 +596,7 @@ function start(){
   if(!P.me || P.me.role !== 'company') return;
   refresh();
   API.listen(refresh);
+  pushSetup();
   clearInterval(P.poll);
   P.poll = setInterval(() => { if(!document.hidden || !P.realtime) refresh(); }, 20000);
   setInterval(renderStatus, 30000);

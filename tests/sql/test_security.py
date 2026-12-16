@@ -372,6 +372,34 @@ test('Даже админ не может стереть журнал через
 ok, r = try_sql(boss, "select public.admin_stats()->>'partners', public.admin_stats()->>'apps_total'")
 test('Статистика считает партнёров и заявки', 'medium', ok and int(r[0][0]) >= 1 and int(r[0][1]) >= 2, str(r))
 
+
+# ---------- Pawly Partner: push to the clinic about new bookings (partner_push.sql) ----------
+owner_p = signup('p@test.am', {'name': 'Pavel', 'phone': '+37491000009'})
+ok, r = try_sql(clinic, "select public.push_subscribe('https://push.test/clinic','k','ca','Asia/Yerevan','hy','partner')")
+test('Клиника подписывает Pawly Partner на push', 'high', ok, '' if ok else r)
+ok, r = try_sql(owner_a, "select public.push_subscribe('https://push.test/fake-partner','k','fa','Asia/Yerevan','ru','partner')")
+test('Обычный хозяин не может подписаться как Pawly Partner', 'high', not ok, str(r))
+ok, r = try_sql(clinic2, "select public.push_subscribe('https://push.test/clinic2','k','c2','Asia/Yerevan','en','partner')")
+ok, r = try_sql(owner_p, "select public.push_subscribe('https://push.test/owner-b','k','ob','Asia/Yerevan','ru')")
+test('Pawly (хозяин) подписывается как раньше, 5 значений', 'critical', ok and q("select app from push_subscriptions where endpoint='https://push.test/owner-b'")[0][0] == 'owner', str(r))
+ok, r = try_sql(owner_p, "select public.create_booking(%s,'Мурка','cat',%s,'12:30','')", (svc, tomorrow))
+bk2 = r[0][0] if ok else None
+rows = q("select title, body from push_queue where endpoint='https://push.test/clinic' and key=%s", (f'p|{bk2}|new',))
+test('Новая запись → push клинике на её языке', 'high', len(rows) == 1 and 'Նոր գրանցում' in rows[0][0] and 'Мурка' in rows[0][1] and '12:30' in rows[0][1], str(rows))
+n = q("select count(*) from push_queue where endpoint='https://push.test/clinic2' and key like %s", (f'p|{bk2}|%',))[0][0]
+test('Другая клиника не получает push о чужой записи', 'critical', n == 0, f'push: {n}')
+ok, r = try_sql(clinic, "select public.partner_answer(%s,'accepted','')", (bk2,))
+n_owner = q("select count(*) from push_queue where endpoint='https://push.test/owner-b' and key like %s", (f's|{bk2}|accepted%',))[0][0]
+n_cl = q("select count(*) from push_queue where endpoint='https://push.test/clinic' and key like %s", (f's|{bk2}|%',))[0][0]
+test('Ответ клиники → push хозяину, не в Pawly Partner', 'high', ok and n_owner == 1 and n_cl == 0, f'owner={n_owner} partner={n_cl} {r}')
+ok, r = try_sql(owner_p, "select public.set_booking_status(%s,'cancelled')", (bk2,))
+rows = q("select title from push_queue where endpoint='https://push.test/clinic' and key=%s", (f'p|{bk2}|cancel',))
+test('Хозяин отменил запись → push клинике', 'high', ok and len(rows) == 1, f'{r} {rows}')
+q("update push_subscriptions set user_id=%s where endpoint='https://push.test/owner-b'", (clinic,))
+q("insert into bookings(client_id, specialist_id, service_name, date, time, status) values (%s,%s,'X', (now() at time zone 'Asia/Yerevan' + interval '50 minutes')::date, to_char(now() at time zone 'Asia/Yerevan' + interval '50 minutes','HH24:MI'), 'accepted')", (clinic, clinic2))
+eps = [x[0] for x in q("select endpoint from public.push_due() where key like 'b|%%'")]
+test('Напоминание «через час» не уходит в Pawly Partner', 'medium', 'https://push.test/clinic' not in eps and 'https://push.test/owner-b' in eps, str(eps))
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]
