@@ -302,10 +302,12 @@ addEventListener('popstate', e => {
 // "← Back" links: if that screen is right behind us in history, really go back (keeps forward + scroll position)
 function navUp(to){ if(navIdx > 0 && navKeys[navIdx-1] === to + '|' && history.state?.pawly) history.back(); else go(to); }
 function navParent(){ return NAV_GROUP[view] || (view==='pets' && petSel ? 'pets' : view==='services' && placeSel ? 'services' : null); }
+// A sub-screen (e.g. Profile → «Мои записи», a pet, a product). Main tabs are not: there the swipe does nothing.
+const navNested = k => { const [v, p] = (k || '').split('|'); return !!NAV_GROUP[v] || ((v==='pets' || v==='services') && !!p); };
 if(window.SwipeNav) SwipeNav.init({
-  canBack: () => modalOpen() || navIdx > 0 || !!navParent(),
-  canForward: () => !modalOpen() && navIdx < navMax,
-  back(){ if(modalOpen()) closeModal(); else if(navIdx > 0) history.back(); else go(navParent()); },
+  canBack: () => modalOpen() || !!navParent(),
+  canForward: () => !modalOpen() && navIdx < navMax && navNested(navKeys[navIdx+1]),
+  back(){ if(modalOpen()) closeModal(); else if(navIdx > 0 && history.state?.pawly) history.back(); else go(navParent()); },
   forward(){ history.forward(); }
 });
 const backBtn = (label, to) => `<button class="backlink" onclick="navUp('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
