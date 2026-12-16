@@ -113,8 +113,8 @@ const LocalAPI = {
     if(b.date < todayISO()) throw new Error('state');
     const wh = (d.hours || {})[s.specialist_id];
     if(wh){
-      if(!wh.days.includes(isoDow(b.date))) throw new Error('closed');
-      if(b.time < wh.open_from || b.time >= wh.open_to) throw new Error('closed');
+      if(dayOff(wh, b.date)) throw new Error('closed');
+      if(b.time < wh.open_from || b.time >= wh.open_to || inBreak(wh, b.time)) throw new Error('closed');
       if(d.bookings.filter(x => x.specialist_id === s.specialist_id && x.date === b.date && x.time === b.time && ACTIVE.includes(x.status)).length >= wh.capacity) throw new Error('slotTaken');
     }
     d.bookings.push({id:newId(), client_id:me.id, specialist_id:s.specialist_id, service_id:s.id, service_name:s.name, price:s.price ?? null,
@@ -592,12 +592,16 @@ function accountCard(){
 const isoDow = d => ((new Date(d + 'T12:00').getDay() + 6) % 7) + 1;   // 1 = Monday … 7 = Sunday
 const hm = m => `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const mins = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+// closed that day: not a working day, or a day off / holiday the clinic marked (supabase/days_off.sql)
+const dayOff = (h, date) => !h.days.includes(isoDow(date)) || (h.days_off || []).some(x => date >= x.from && date <= x.to);
+const inBreak = (h, v) => !!(h.break_from && v >= h.break_from && v < h.break_to);
 function freeSlots(h, date, busy){
-  if(!h.days.includes(isoDow(date))) return [];
+  if(dayOff(h, date)) return [];
   const out = [], now = new Date(), nowHM = hm(now.getHours() * 60 + now.getMinutes());
   for(let m = mins(h.open_from); m < mins(h.open_to); m += h.slot_minutes){
     const v = hm(m);
     if(date === todayISO() && v <= nowHM) continue;
+    if(inBreak(h, v)) continue;
     if((busy[v] || 0) >= h.capacity) continue;
     out.push(v);
   }
@@ -608,12 +612,19 @@ function timeOpts(h, date, busy){
   if(!h) return Object.fromEntries(Array.from({length:29}, (_,i) => { const v = hm(7*60 + i*30); return [v, fmtTime(v)]; }));
   const free = freeSlots(h, date, busy);
   if(free.length) return Object.fromEntries(free.map(v => [v, fmtTime(v)]));
-  return {'': t(h.days.includes(isoDow(date)) ? 'mk.noFreeTime' : 'mk.closedDay')};
+  return {'': t(dayOff(h, date) ? 'mk.closedDay' : 'mk.noFreeTime')};
 }
 function hoursText(h){
   const names = [1,2,3,4,5,6,7].map(d => new Date(2024, 0, d).toLocaleDateString(locale(), {weekday:'short'}));   // 1 Jan 2024 = Monday
   const days = h.days.length === 7 ? t('mk.everyDay') : h.days.slice().sort().map(d => names[d - 1]).join(', ');
-  return `${days} · ${fmtTime(h.open_from)}–${fmtTime(h.open_to)}`;
+  return `${days} · ${fmtTime(h.open_from)}–${fmtTime(h.open_to)}${h.break_from ? ` · ${t('mk.break')} ${fmtTime(h.break_from)}–${fmtTime(h.break_to)}` : ''}`;
+}
+// the nearest holiday / day off in the next 30 days, e.g. «Не принимает: 31 дек. – 2 янв.»
+function offText(h){
+  const end = addDays(todayISO(), 30), x = (h.days_off || []).filter(p => p.to >= todayISO() && p.from <= end).sort((a, b) => a.from.localeCompare(b.from))[0];
+  if(!x) return '';
+  const d = v => fmt(v, {day:'numeric', month:'short'});
+  return t('mk.closedFor', {when: x.from === x.to ? d(x.from) : `${d(x.from)} – ${d(x.to)}`}) + (x.note ? ` (${x.note})` : '');
 }
 async function openBooking(specId, svcId, prov){
   if(!M.me) return openAuth('signup', () => openBooking(specId, svcId, prov));
@@ -634,7 +645,7 @@ async function openBooking(specId, svcId, prov){
       pets ? {k:'pet', l:t('form.pet'), type:'select', opts:pets} : {k:'petName', l:t('mk.petName'), req:1},
       [{k:'date', l:t('form.date'), type:'date', req:1}, {k:'time', l:t('mk.time'), type:'select', opts:times, req:1}],
       {k:'comment', l:t('mk.comment'), type:'textarea', ph:t('mk.commentPh')}],
-    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>${hours ? `<p class="sm" style="margin:-8px 0 16px">🕘 ${esc(hoursText(hours))}</p>` : ''}`,
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>${hours ? `<p class="sm" style="margin:-8px 0 16px">🕘 ${esc(hoursText(hours))}${offText(hours) ? `<br>🌴 ${esc(offText(hours))}` : ''}</p>` : ''}`,
     after: f => {
       f.date.min = todayISO(); f.date.max = addDays(todayISO(), 90);
       if(hours) f.date.onchange = async () => {

@@ -367,12 +367,47 @@ function openReschedule(id){
 function daySlots(){
   const h = P.hours; if(!h) return SLOTS;
   const [a, b] = [h.open_from, h.open_to].map(v => { const [x, y] = v.split(':').map(Number); return x * 60 + y; }), out = [];
-  for(let m = a; m < b; m += h.slot_minutes) out.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  for(let m = a; m < b; m += h.slot_minutes){ const v = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if(!inBreak(h, v)) out.push(v); }
   return out;
 }
+/* ---------- lunch break and days off (supabase/days_off.sql) ---------- */
+const inBreak = (h, v) => !!(h?.break_from && v >= h.break_from && v < h.break_to);
+const offPeriods = () => (P.hours?.days_off || []).slice().sort((a, b) => a.from.localeCompare(b.from));
+const offOn = d => offPeriods().find(x => d >= x.from && d <= x.to) || null;   // a marked day off / holiday
+const closedOn = d => !!P.hours && (!P.hours.days.includes((parse(d).getDay() + 6) % 7 + 1) || !!offOn(d));
+const periodText = x => x.from === x.to ? fmt(x.from, {weekday: 'short', day: 'numeric', month: 'short'}) : `${fmt(x.from, {day: 'numeric', month: 'short'})} – ${fmt(x.to, {day: 'numeric', month: 'short'})}`;
+function offCard(){
+  const list = offPeriods().filter(x => x.to >= today());
+  return `<div class="hours-card off-card"><div class="grow"><b>🌴 ${t('off.card')}</b>
+      ${!P.hours ? `<p class="muted">${t('off.needHours')}</p>` : list.length ? `<ul class="off-list">${list.map(x => `<li><span>${esc(periodText(x))}${x.note ? ` <span class="muted">· ${esc(x.note)}</span>` : ''}</span><button class="btn icon sm" onclick="removeOff('${x.from}','${x.to}')" aria-label="${t('del')}" title="${t('del')}">✕</button></li>`).join('')}</ul>` : `<p class="muted">${t('off.none')}</p>`}</div>
+    <button class="btn" onclick="openOff()" ${P.hours ? '' : 'disabled'}>${t('off.add')}</button></div>`;
+}
+function openOff(){
+  const d0 = addDays(today(), 1);
+  openModal(`<h2>${t('off.title')}</h2>
+    <p class="muted">${t('off.intro')}</p>
+    <form onsubmit="event.preventDefault();submitOff(this)">
+      <div class="two"><label class="fld"><span>${t('off.from')}</span><input type="date" name="from" value="${d0}" min="${today()}" required onchange="if(this.form.to.value<this.value)this.form.to.value=this.value;this.form.to.min=this.value"></label>
+        <label class="fld"><span>${t('off.to')}</span><input type="date" name="to" value="${d0}" min="${d0}" required></label></div>
+      <label class="fld"><span>${t('off.note')} <i>${t('optional')}</i></span><input name="note" maxlength="60" placeholder="${esc(t('off.notePh'))}"></label>
+      <div class="dlg-actions"><button type="button" class="btn" onclick="closeModal()">${t('cancel')}</button><button class="btn primary" autofocus>${t('save')}</button></div>
+    </form>`);
+}
+async function saveOff(list, msg){
+  const h = {...P.hours, days_off: list.filter(x => x.to >= today()).slice(-40)};
+  try { await API.saveHours(h); P.hours = h; toast(msg, 'ok'); closeModal(); render(); return true; }
+  catch(e){ console.error(e); toast(t('hr.saveErr'), 'err'); return false; }
+}
+async function submitOff(f){
+  const x = {from: f.from.value, to: f.to.value, note: f.note.value.trim().slice(0, 60)};
+  if(x.to < x.from) return toast(t('off.bad'), 'err');
+  const clash = all().filter(b => b.date >= x.from && b.date <= x.to && ['requested', 'accepted'].includes(b.status)).length;
+  if(await saveOff([...offPeriods(), x], t('saved')) && clash) setTimeout(() => toast(t('off.clash', {n: clash}), 'err'), 1200);
+}
+const removeOff = (from, to) => saveOff(offPeriods().filter(x => !(x.from === from && x.to === to)), t('saved'));
 function slotButtons(day, cur, id){
   const busy = new Set(onDay(day).filter(x => x.id !== id && ['requested','accepted'].includes(x.status)).map(x => x.time));
-  return daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? esc(t('rs.busy')) : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
+  return (closedOn(day) ? `<p class="hint off-hint">🌴 ${t('off.dayNote')}</p>` : '') + daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? esc(t('rs.busy')) : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
 }
 function pickSlot(el, s){ el.form.time.value = s; el.parentNode.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === el)); }
 function markBusy(form){ const id = form.getAttribute('onsubmit').match(/'([^']+)'/)[1]; $('#slots').innerHTML = slotButtons(form.date.value, form.time.value, id); }
@@ -486,7 +521,7 @@ async function submitProfile(f){
 
 const DOW = () => t('dow');
 const HOURS_DEFAULT = {days: [1,2,3,4,5,6], open_from: '09:00', open_to: '19:00', slot_minutes: 30, capacity: 1};
-const hoursLine = h => h ? t('hr.line', {days: h.days.length === 7 ? t('hr.daily') : h.days.slice().sort().map(d => DOW()[d - 1]).join(', '), from: h.open_from, to: h.open_to, step: h.slot_minutes, cap: h.capacity}) : t('hr.none');
+const hoursLine = h => h ? t('hr.line', {days: h.days.length === 7 ? t('hr.daily') : h.days.slice().sort().map(d => DOW()[d - 1]).join(', '), from: h.open_from, to: h.open_to, step: h.slot_minutes, cap: h.capacity}) + (h.break_from ? ' · ' + t('hr.breakLine', {from: h.break_from, to: h.break_to}) : '') : t('hr.none');
 function openHours(){
   const h = P.hours || HOURS_DEFAULT, times = Array.from({length: 49}, (_, i) => `${String(i / 2 | 0).padStart(2, '0')}:${i % 2 ? '30' : '00'}`).slice(0, 48).concat('24:00');
   const sel = (name, val, list) => `<select name="${name}">${list.map(v => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
@@ -495,6 +530,8 @@ function openHours(){
     <form onsubmit="event.preventDefault();submitHours(this)">
       <div class="fld"><span>${t('hr.days')}</span><div class="days">${DOW().map((d, i) => `<label class="day"><input type="checkbox" name="d${i + 1}" ${h.days.includes(i + 1) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></div>
       <div class="two"><label class="fld"><span>${t('hr.from')}</span>${sel('open_from', h.open_from, times.slice(0, -1))}</label><label class="fld"><span>${t('hr.to')}</span>${sel('open_to', h.open_to, times.slice(1))}</label></div>
+      <div class="two"><label class="fld"><span>${t('hr.break')}</span><select name="break_from"><option value="">${t('hr.noBreak')}</option>${times.slice(1, -1).map(v => `<option value="${v}" ${v === h.break_from ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="fld"><span>${t('hr.breakTo')}</span>${sel('break_to', h.break_to || '14:00', times.slice(1))}</label></div>
       <div class="two"><label class="fld"><span>${t('hr.step')}</span>${sel('slot_minutes', h.slot_minutes, [10,15,20,30,45,60,90,120])}</label>
         <label class="fld"><span>${t('hr.cap')}</span>${sel('capacity', h.capacity, [1,2,3,4,5,6,8,10])}</label></div>
       <p class="hint">${t('hr.capHint')}</p>
@@ -505,7 +542,10 @@ async function submitHours(f){
   const days = [1,2,3,4,5,6,7].filter(d => f['d' + d].checked);
   if(!days.length) return toast(t('hr.needDay'), 'err');
   if(f.open_from.value >= f.open_to.value) return toast(t('hr.badRange'), 'err');
-  const h = {days, open_from: f.open_from.value, open_to: f.open_to.value, slot_minutes: +f.slot_minutes.value, capacity: +f.capacity.value};
+  const bf = f.break_from.value || null, bt = bf ? f.break_to.value : null;
+  if(bf && !(f.open_from.value <= bf && bf < bt && bt <= f.open_to.value)) return toast(t('hr.breakBad'), 'err');
+  const h = {...(P.hours || {}), days, open_from: f.open_from.value, open_to: f.open_to.value, break_from: bf, break_to: bt, slot_minutes: +f.slot_minutes.value, capacity: +f.capacity.value};
+  delete h.updated_at;
   try { await API.saveHours(h); P.hours = h; toast(t('hr.saved'), 'ok'); closeModal(); render(); }
   catch(e){ console.error(e); toast(t('hr.saveErr'), 'err'); }
 }
@@ -545,6 +585,7 @@ function vToday(){
         <h1>${esc(dayLabel(d))}<span class="muted">${d === today() || d === addDays(today(), 1) ? ', ' + esc(fmt(d, {weekday: 'long', day: 'numeric', month: 'long'})) : ''}</span></h1></div>
       <div class="segs">${f('all', t('f.all'), dayAll.length)}${f('new', t('f.new'), cnt('requested'))}${f('accepted', t('f.accepted'), cnt('accepted'))}${f('completed', t('f.completed'), cnt('completed'))}</div>
     </div>
+    ${P.hours && closedOn(d) ? `<div class="callout off">🌴 <b>${t('off.today')}</b>${offOn(d)?.note ? ` · ${esc(offOn(d).note)}` : ''} <span class="muted">${t('off.dayNote')}</span></div>` : ''}
     ${reqOther.length && d === today() ? `<div class="callout" onclick="go('requests')"><b>${t('dy.other', {n: reqOther.length})}</b> ${t('dy.otherTail')} <span>${t('dy.open')}</span></div>` : ''}
     ${list.length ? `<div class="table"><div class="thead"><span>${t('th.time')}</span><span>${t('th.petSvc')}</span><span>${t('th.owner')}</span><span>${t('th.status')}</span></div>${list.map(b => row(b, {ago: false})).join('')}</div>`
       : empty('📅', P.filter === 'all' ? t('dy.emptyAll') : t('dy.emptyF'), t('dy.emptyS'))}`;
@@ -554,8 +595,8 @@ function vWeek(){
   const title = `${fmt(days[0], {day: 'numeric', month: 'short'})} — ${fmt(end, {day: 'numeric', month: 'short', year: 'numeric'})}`;
   return `<div class="pane-head"><div class="daynav"><button class="btn icon" onclick="shiftWeek(-1)" aria-label="${t('wk.prev')}">‹</button><button class="btn" onclick="shiftWeek(0)" ${P.weekStart === mondayOf(today()) ? 'disabled' : ''}>${t('wk.this')}</button><button class="btn icon" onclick="shiftWeek(1)" aria-label="${t('wk.next')}">›</button><h1>${esc(title)}</h1></div>
       <div class="legend"><span class="lg new">${t('st.requested')}</span><span class="lg ok">${t('st.accepted')}</span><span class="lg done">${t('st.completed')}</span></div></div>
-    <div class="week">${days.map(d => { const list = onDay(d).filter(b => b.status !== 'cancelled'); return `<div class="wcol ${d === today() ? 'today' : ''} ${d < today() ? 'past' : ''}">
-      <button class="whead" onclick="openDay('${d}')"><span>${esc(fmt(d, {weekday: 'short'}))}</span><b>${parse(d).getDate()}</b><small>${list.length ? t('wk.n', {n: list.length}) : '—'}</small></button>
+    <div class="week">${days.map(d => { const list = onDay(d).filter(b => b.status !== 'cancelled'); return `<div class="wcol ${d === today() ? 'today' : ''} ${d < today() ? 'past' : ''} ${P.hours && closedOn(d) ? 'off' : ''}">
+      <button class="whead" onclick="openDay('${d}')"><span>${esc(fmt(d, {weekday: 'short'}))}</span><b>${parse(d).getDate()}</b><small>${P.hours && closedOn(d) ? '🌴 ' + t('off.today') + (list.length ? ' · ' + list.length : '') : list.length ? t('wk.n', {n: list.length}) : '—'}</small></button>
       <div class="wlist">${list.map(b => `<button class="chipb ${STATUS[b.status]} ${P.sel === b.id ? 'sel' : ''} ${b.status === 'requested' && !b.seen_at ? 'fresh' : ''}" onclick="select('${b.id}')"><b>${esc(b.time)}</b> ${sp(b.pet_species)[0]} ${esc(b.pet_name)}<small>${esc(b.service_name)}</small></button>`).join('')}</div></div>`; }).join('')}</div>`;
 }
 function vServices(){
@@ -563,6 +604,7 @@ function vServices(){
   return `<div class="pane-head"><div><h1>${t('sv.head')}</h1><p class="muted">${t('sv.sub')}</p></div><button class="btn primary" onclick="openService()">${t('sv.add')}</button></div>
     ${profileCard()}
     <div class="hours-card"><div><b>🕘 ${t('hr.card')}</b><p class="muted">${esc(hoursLine(P.hours))}</p></div><button class="btn" onclick="openHours()">${P.hours ? t('hr.change') : t('hr.set')}</button></div>
+    ${offCard()}
     ${!list ? `<div class="loading">${t('sv.loading')}</div>` : list.length ? `<div class="table svc"><div class="thead"><span>${t('th.svc')}</span><span>${t('th.cat')}</span><span>${t('th.dur')}</span><span>${t('th.price')}</span></div>${list.map(s => `<button class="row" onclick="openService('${s.id}')"><span class="r-main"><b>${esc(s.name)}</b></span><span>${esc(catName(s.category))}</span><span>${esc(minutes(s.duration) || '—')}</span><span class="num">${s.price == null ? `<span class="muted">${t('sv.onRequest')}</span>` : money(s.price)}</span></button>`).join('')}</div>`
       : empty('🩺', t('sv.emptyT'), t('sv.emptyS'))}`;
 }
