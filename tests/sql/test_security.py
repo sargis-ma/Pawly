@@ -400,6 +400,27 @@ q("insert into bookings(client_id, specialist_id, service_name, date, time, stat
 eps = [x[0] for x in q("select endpoint from public.push_due() where key like 'b|%%'")]
 test('Напоминание «через час» не уходит в Pawly Partner', 'medium', 'https://push.test/clinic' not in eps and 'https://push.test/owner-b' in eps, str(eps))
 
+# ---------- push to owners in Armenian (owner_push_hy.sql) ----------
+owner_h = signup('h@test.am', {'name': 'Hayk', 'phone': '+37491000010'})
+ok, r = try_sql(owner_h, "select public.push_subscribe('https://push.test/owner-h','k','oh','Asia/Yerevan','hy')")
+test('Хозяин подписывается с армянским языком', 'medium', ok and q("select lang from push_subscriptions where endpoint='https://push.test/owner-h'")[0][0] == 'hy', str(r))
+ok, r = try_sql(owner_h, "select public.create_booking(%s,'Չալո','dog',%s,'15:00','')", (svc, tomorrow))
+bk3 = r[0][0] if ok else None
+try_sql(clinic, "select public.partner_answer(%s,'accepted','')", (bk3,))
+rows = q("select title from push_queue where endpoint='https://push.test/owner-h' and key like %s", (f's|{bk3}|accepted%',))
+test('Подтверждение → push хозяину по-армянски', 'medium', len(rows) == 1 and 'հաստատված' in rows[0][0], str(rows))
+try_sql(clinic, "select public.partner_reschedule(%s,%s,'16:00','')", (bk3, tomorrow))
+rows = q("select title, body from push_queue where endpoint='https://push.test/owner-h' and key like %s", (f's|{bk3}|moved%',))
+test('Перенос → push по-армянски с новым временем', 'medium', len(rows) == 1 and 'տեղափոխված' in rows[0][0] and 'նոր ժամը՝' in rows[0][1] and '16:00' in rows[0][1], str(rows))
+try_sql(owner_h, "select public.push_test('https://push.test/owner-h','oh')")
+rows = q("select body from push_queue where endpoint='https://push.test/owner-h' and key like 't|%%'")
+test('Проверочный push по-армянски', 'low', len(rows) == 1 and 'աշխատում' in rows[0][0], str(rows))
+q("insert into bookings(client_id, specialist_id, service_name, date, time, status) values (%s,%s,'Y', (now() at time zone 'Asia/Yerevan' + interval '40 minutes')::date, to_char(now() at time zone 'Asia/Yerevan' + interval '40 minutes','HH24:MI'), 'accepted')", (owner_h, clinic2))
+rows = [x[0] for x in q("select body from public.push_due() where endpoint='https://push.test/owner-h' and key like 'b|%%'")]
+test('«Через час» по-армянски', 'medium', len(rows) == 1 and rows[0].startswith('Մեկ ժամից'), str(rows))
+rows = [x[0] for x in q("select body from public.push_due() where endpoint='https://push.test/owner-b' and key like 'b|%%'")]
+test('«Через час» по-русски остался', 'medium', len(rows) >= 1 and rows[0].startswith('Через час'), str(rows))
+
 # ---------- report ----------
 order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
 fails = [x for x in results if not x[2]]

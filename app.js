@@ -168,7 +168,7 @@ function setTheme(th){ S.settings.theme = th; save(); applyTheme(); render(); }
 function toggleTheme(){ setTheme(isDark() ? 'light' : 'dark'); }
 darkMQ.addEventListener?.('change', () => { if(!S.settings.theme || S.settings.theme === 'system'){ applyTheme(); render(); } });
 const themeBtn = () => `<button class="iconbtn theme-btn" onclick="toggleTheme()" aria-label="${t(isDark() ? 'theme.toLight' : 'theme.toDark')}" title="${t(isDark() ? 'theme.toLight' : 'theme.toDark')}">${icon(isDark() ? 'sun' : 'moon')}</button>`;
-function setLanguage(l){ S.settings.lang = l; setLang(l); save(); render(); }
+function setLanguage(l){ S.settings.lang = l; setLang(l); save(); render(); if(pushSub) pushSetup(); }   // push texts from the server follow the language
 
 function seed(){
   const td = todayISO(), d = n => addDays(td,n), L = 'luna', M = 'milo';
@@ -989,7 +989,7 @@ async function pushSetup(){
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64uBytes(VAPID)});
     const j = sub.toJSON();
-    await API.rpc('push_subscribe', {p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth, p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone || '', p_lang:LANG === 'en' ? 'en' : 'ru'});
+    await API.rpc('push_subscribe', {p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth, p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone || '', p_lang:LANG});
     pushSub = j; pushSynced = '';
     if(!S.settings.pushOn){ S.settings.pushOn = true; save(); }
     pushSync();
