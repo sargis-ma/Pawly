@@ -264,7 +264,7 @@ function render(){
 /* ---------- history: phone back button + swipe back/forward (swipe.js) ----------
    Every screen is a browser-history entry, so Android's back button, iPhone Safari's edge swipe
    and our own swipe all move between screens. An open sheet/modal closes first. */
-let navIdx = 0, navMax = 0, navKeys = [], navLeaveY = null, navRestoring = false;
+let navIdx = 0, navMax = 0, navKeys = [], navLeaveY = null, navRestoring = false, navCollapse = null;
 const navKey = () => view + '|' + ({pets:petSel, services:placeSel, master:masterSel, product:shopSel, store:shopSel}[view] || '');
 const navEntry = () => { const k = navKey(); return {pawly:1, i:navIdx, k, v:view, p:k.slice(k.indexOf('|')+1) || null, tab:petTab}; };
 const modalOpen = () => document.getElementById('modal').classList.contains('open');
@@ -278,15 +278,22 @@ function navInit(){   // before the first render. After a reload the app opens o
   history.replaceState(navEntry(), ''); navSave();
 }
 function navSync(){   // a new screen was shown: add a history entry for it
-  if(navRestoring) return;
+  if(navRestoring || navCollapse) return;   // while history is being reset, the popstate below syncs once it lands
   const st = history.state, k = navKey();
   if(st?.pawly && st.k === k) return;
+  if(!navNested(k)){   // a main tab: no history behind it, so nothing (swipe, phone back) jumps between tabs
+    const e = {pawly:1, i:0, k, v:view, p:null, tab:petTab};
+    navKeys = [k]; navMax = 0; navIdx = 0; navLeaveY = null; navSave();
+    if(st?.pawly && st.i > 0){ navCollapse = e; history.go(-st.i); } else history.replaceState(e, '');
+    return;
+  }
   if(st?.pawly) history.replaceState({...st, y: navLeaveY ?? scrollY}, '');
   navIdx = st?.pawly ? st.i + 1 : navIdx + 1; navLeaveY = null;
   navKeys.length = navIdx; navKeys[navIdx] = k; navMax = navIdx;
   history.pushState(navEntry(), ''); navSave();
 }
 addEventListener('popstate', e => {
+  if(navCollapse){ history.replaceState(navCollapse, ''); navCollapse = null; navSync(); return; }   // landed on the first entry after opening a main tab
   const st = e.state;
   if(!st?.pawly) return;
   if(modalOpen()){   // back closes the sheet and stays on this screen
@@ -307,7 +314,7 @@ const navNested = k => { const [v, p] = (k || '').split('|'); return !!NAV_GROUP
 if(window.SwipeNav) SwipeNav.init({
   canBack: () => modalOpen() || !!navParent(),
   canForward: () => !modalOpen() && navIdx < navMax && navNested(navKeys[navIdx+1]),
-  back(){ if(modalOpen()) closeModal(); else if(navIdx > 0 && history.state?.pawly) history.back(); else go(navParent()); },
+  back(){ if(modalOpen()) closeModal(); else navUp(navParent()); },   // always to the screen's own section (e.g. «Мои записи» → Профиль), like its «← Назад» link
   forward(){ history.forward(); }
 });
 const backBtn = (label, to) => `<button class="backlink" onclick="navUp('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
