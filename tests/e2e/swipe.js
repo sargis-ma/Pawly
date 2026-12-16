@@ -43,6 +43,26 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await L();
     check(`${tag}: дальше вперёд некуда — остаёмся`, await view() === 'schedule', await view());
     await Rt();
+    // «Мои записи» opened from Home (bell) → swipe back still goes to Профиль, its own section
+    await p.evaluate(() => go('today')); await sleep(200);
+    await p.click(`.topbar button[onclick="go('schedule')"]`); await sleep(300);
+    const opened = await view();
+    await Rt();
+    check(`${tag}: «Мои записи» с Главной (колокольчик) → свайп вправо → Профиль`, opened === 'schedule' && await view() === 'profile', opened + ' → ' + await view());
+    // main tabs leave no history: switching tabs and then pressing the phone's back never lands on another tab
+    await p.click('nav .nav-btn:nth-child(4)'); await sleep(200);
+    await p.click('nav .nav-btn:nth-child(3)'); await sleep(200);
+    await p.click('nav .nav-btn:nth-child(5)'); await sleep(300);
+    const hs = await p.evaluate(() => [history.state && history.state.i, navIdx, navMax].join());
+    check(`${tag}: вкладки не копятся в истории (назад телефона не прыгает по вкладкам)`, hs === '0,0,0', hs);
+    await p.evaluate(() => go('profile')); await sleep(200); await p.evaluate(() => go('schedule')); await sleep(200);
+    await p.click('nav .nav-btn:nth-child(4)'); await sleep(400);
+    const hs2 = await p.evaluate(() => [view, history.state && history.state.i, history.state && history.state.k].join());
+    check(`${tag}: из «Мои записи» на вкладку Магазин — история сбрасывается`, hs2 === 'shop,0,shop|', hs2);
+    await Rt();
+    check(`${tag}: на вкладке «Магазин» свайп назад ничего не делает`, await view() === 'shop', await view());
+    await p.click('nav .nav-btn:nth-child(3)'); await sleep(300); await Rt();
+    check(`${tag}: на вкладке «Сервис» свайп назад ничего не делает`, await view() === 'services', await view());
     // a pet's page → back to the pets list
     await p.evaluate(() => go('pets')); await sleep(200);
     await p.evaluate(() => go('pets', 'a')); await sleep(300);
@@ -72,12 +92,13 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await p.screenshot({path: `tests/e2e/out/swipe-${tag}-sheet.png`});
     await swipe(cdp, 40, H * 0.85, 40 + W * 0.5, H * 0.85);
     check(`${tag}: свайп вправо закрывает шторку, экран тот же`, !(await p.evaluate(() => modalOpen())) && await view() === 'profile', await view());
-    // phone back button (Android) with a sheet open: closes the sheet only
+    // phone back button (Android) on a sub-screen with a sheet open: closes the sheet only, then goes back
+    await p.evaluate(() => go('help')); await sleep(300);
     await p.evaluate(() => pickDistrict()); await sleep(200);
     await p.goBack({waitUntil: 'commit'}).catch(() => {}); await sleep(400);
-    check(`${tag}: кнопка «назад» телефона закрывает шторку, экран тот же`, !(await p.evaluate(() => modalOpen())) && await view() === 'profile', await view());
+    check(`${tag}: кнопка «назад» телефона закрывает шторку, экран тот же`, !(await p.evaluate(() => modalOpen())) && await view() === 'help', await view());
     await p.goBack({waitUntil: 'commit'}).catch(() => {}); await sleep(400);
-    check(`${tag}: кнопка «назад» телефона — предыдущий экран`, await view() === 'help', await view());
+    check(`${tag}: кнопка «назад» телефона — предыдущий экран`, await view() === 'profile', await view());
 
     // pet carousel on Home: swiping it flips pets, not screens
     await p.evaluate(() => go('today')); await sleep(300);
