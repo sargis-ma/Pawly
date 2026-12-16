@@ -739,6 +739,27 @@ async function removeService(id){
   try { await API.deleteService(id); toast(t('sv.deleted'), 'ok'); closeModal(); loadServices(); } catch(e){ toast(t('sv.delErr'), 'err'); }
 }
 
+/* ---------- install as an app, light / dark theme ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if(P.me) render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; toast(t('in.done'), 'ok'); if(P.me) render(); });
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canInstall = () => !standalone() && (!!installEvt || isIOS());
+const showInstallBar = () => canInstall() && (!prefs.installHidden || (Date.now() - prefs.installHidden) > 14 * 864e5);
+async function doInstall(){
+  if(installEvt){ const e = installEvt; installEvt = null; e.prompt(); const r = await e.userChoice.catch(() => null); if(r?.outcome !== 'accepted') installEvt = null; render(); return; }
+  openModal(`<h2>${t('in.iosTitle')}</h2><ol class="steps"><li>${t('in.ios1')}</li><li>${t('in.ios2')}</li><li>${t('in.ios3')}</li></ol>
+    <div class="dlg-actions"><button class="btn primary" onclick="closeModal()" autofocus>${t('in.ok')}</button></div>`);
+}
+function hideInstall(){ prefs.installHidden = Date.now(); savePrefs(); render(); }
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){ const m = prefs.theme || 'auto'; document.documentElement.dataset.theme = m === 'auto' ? (darkMQ.matches ? 'dark' : 'light') : m; }
+darkMQ.addEventListener?.('change', applyTheme);
+function setTheme(m){ prefs.theme = m; savePrefs(); applyTheme(); render(); }
+const themePills = () => `<div class="lang-pills theme-pills" role="group" aria-label="${t('tm.theme')}">${['auto', 'light', 'dark'].map(m => `<button type="button" class="${(prefs.theme || 'auto') === m ? 'on' : ''}" onclick="setTheme('${m}')">${t('tm.' + m)}</button>`).join('')}</div>`;
+applyTheme();
+
 /* ---------- stats: week / month, popular services, cancellations (from the loaded bookings) ---------- */
 const monthStart = d => d.slice(0, 8) + '01';
 const monthEnd = d => { const x = parse(monthStart(d)); x.setMonth(x.getMonth() + 1, 0); return iso(x); };
@@ -932,10 +953,13 @@ function render(){
         <button class="btn top-btn ${prefs.sound ? '' : 'muted-on'}" onclick="toggleSound()" title="${prefs.sound ? t('sound.onTitle') : t('sound.offTitle')}">${prefs.sound ? '🔔' : '🔕'}</button>
         <details class="acct"><summary><span class="clinic">${esc(P.me.name)}</span><span class="caret">▾</span></summary>
           <div class="menu"><div class="muted sm">${esc(P.me.email)}</div>${P.me.shop?.kinds ? `<div class="sm">${P.me.shop.kinds.map(k => esc(catName(k))).join(' · ')}</div>` : ''}
+            <div class="sm muted">${t('tm.theme')}</div>${themePills()}
+            ${canInstall() ? `<button class="btn sm" onclick="doInstall()">${t('in.menu')}</button>` : ''}
             <button class="btn sm" onclick="enableNotifications()">${t('m.notif')}</button><button class="btn sm" onclick="signOut()">${t('m.out')}</button></div></details>
       </div></header>
     ${DEMO ? `<div class="demo-bar">${t('demo.bar')}</div>` : ''}
     ${needsNotif ? `<div class="setup-bar">${t('setup.bar')} <button class="btn sm primary" onclick="enableNotifications()">${t('setup.on')}</button><button class="btn sm ghost" onclick="prefs.askedNotif=true;savePrefs();render()">${t('setup.later')}</button></div>` : ''}
+    ${!needsNotif && showInstallBar() ? `<div class="setup-bar install-bar">${t('in.bar')} <button class="btn sm primary" onclick="doInstall()">${t('in.btn')}</button><button class="btn sm ghost" onclick="hideInstall()">${t('in.later')}</button></div>` : ''}
     ${P.alerts.length ? `<div class="alerts">${P.alerts.map(b => `<div class="alert" onclick="select('${b.id}')"><span class="a-ic">🔔</span><div><b>${t('alert.new')} ${sp(b.pet_species)[0]} ${esc(b.pet_name)} · ${esc(b.service_name)}</b><span>${esc(dayLabel(b.date))}, ${esc(b.time)} · ${esc(b.client_name)}</span></div><button class="btn sm primary">${t('open')}</button><button class="x" onclick="event.stopPropagation();P.alerts=P.alerts.filter(a=>a.id!=='${b.id}');render()" aria-label="${t('hide')}">✕</button></div>`).join('')}</div>` : ''}
     ${P.error ? `<div class="err-bar">${esc(P.error)}</div>` : ''}
     <div class="work ${single ? 'single' : ''} ${P.drawer && !single ? 'drawer-open' : ''}">
