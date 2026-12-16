@@ -380,3 +380,55 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
   .sx-row.th span:not(:first-child){text-align:right}
 }
 .sx-row.th span:not(:first-child){text-align:right}
+
+/* install bar, theme switch */
+.steps{margin:4px 0 16px;padding-left:20px;display:grid;gap:10px;line-height:1.45}
+.theme-pills{margin:0}
+
+/* ============ dark theme (Menu → Theme, or the phone's own setting with «Auto») ============ */
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --top:#0B0E19;--top-ink:#E8EAF3;--top-dim:#8E95B0;
+  --bg:#0F1220;--surface:#171B2B;--surface2:#1D2234;--line:#2B3149;--line2:#232839;
+  --text:#E6E8F0;--muted:#9AA1B5;--accent:#7C91E0;--accent-soft:#232C4E;
+  --new:#F2B441;--new-bg:#33270C;--new-line:#C98A1A;
+  --ok:#5BCB91;--ok-bg:#11301F;--ok-line:#2F9A62;
+  --no:#F08A7F;--no-bg:#3A1B18;
+  --done:#AEB6C8;--done-bg:#262C3D;
+}
+[data-theme=dark] .btn:hover{border-color:#3A4262}
+[data-theme=dark] .btn.primary,[data-theme=dark] .slot.on,[data-theme=dark] .chip.on,[data-theme=dark] .day input:checked + span{background:#4A61B5;border-color:#4A61B5;color:#fff}
+[data-theme=dark] .btn.primary:hover{background:#566EC6}
+[data-theme=dark] .btn.ok{background:#1E7A4A;border-color:#1E7A4A}[data-theme=dark] .btn.ok:hover{background:#238A54}
+[data-theme=dark] .btn.danger{background:#B4352A;border-color:#B4352A}
+[data-theme=dark] .btn.danger.ghost{background:transparent;border-color:#5A2A25}
+[data-theme=dark] .demo-bar{background:#1A2040;color:#C3CAEA}
+[data-theme=dark] .setup-bar{background:#2C230E;color:#F1D79A}
+[data-theme=dark] .segs{background:#11141F}
+[data-theme=dark] .seg.on{box-shadow:none}
+[data-theme=dark] .callout{color:#F1D79A;border-color:#5A4517}
+[data-theme=dark] .callout.off{color:var(--text);border-color:var(--line)}
+[data-theme=dark] .row:hover{background:#1C2132}
+[data-theme=dark] .row.fresh{background:linear-gradient(90deg,#33270C,transparent 60%)}
+[data-theme=dark] .r-svc{color:#B9BFCE}
+[data-theme=dark] .moved,[data-theme=dark] .d-when .moved{color:#B39BEF}
+[data-theme=dark] .pill.off{background:#262C3D;color:#AEB6C8}
+[data-theme=dark] .empty{border-color:#2E3550}
+[data-theme=dark] .wcol.past{background:#141826}
+[data-theme=dark] .chipb{background:#1F2437;color:var(--text)}
+[data-theme=dark] .note{background:#2A2410;border-color:#4A3F17}[data-theme=dark] .note small{color:#E5C46A}
+[data-theme=dark] .note.mine{background:var(--accent-soft);border-color:#34406E}
+[data-theme=dark] .fld input,[data-theme=dark] .fld select,[data-theme=dark] .fld textarea,[data-theme=dark] .vnote textarea,[data-theme=dark] .cl-search,[data-theme=dark] .d-staff select{background:#11141F;border-color:#333A55;color:var(--text)}
+[data-theme=dark] .slot{background:#11141F;border-color:#2B3149;color:var(--text)}
+[data-theme=dark] .slot.busy{background:repeating-linear-gradient(-45deg,#1A1E2E 0 6px,#151826 6px 12px);color:#6F7690}
+[data-theme=dark] .pill.miss{background:#2E2142;color:#C9A8F2}
+[data-theme=dark] .chipb.miss{background:#241C33;border-left-color:#8E6CC0}
+[data-theme=dark] .pf-pick{border-color:#3A4262}
+[data-theme=dark] .warn{background:#3A1B18;color:#F3B3AA}
+[data-theme=dark] .menu{box-shadow:0 12px 40px rgba(0,0,0,.5);border:1px solid var(--line)}
+[data-theme=dark] .bar i{background:#6F86DA}
+[data-theme=dark] .bar:hover i,[data-theme=dark] .bar.now i,[data-theme=dark] .bar:focus-visible i{background:#A3B3EE}
+[data-theme=dark] .sx-name i{background:#6F86DA}
+[data-theme=dark] .dialog{border:1px solid var(--line)}
+[data-theme=dark] #modal{background:rgba(0,0,0,.6)}
+[data-theme=dark] .login-card{border:1px solid var(--line)}
