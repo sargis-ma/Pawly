@@ -534,3 +534,15 @@ button.ad-stat{cursor:pointer}
 .store-cover{border-radius:20px;overflow:hidden;margin-bottom:12px;aspect-ratio:16/7;max-height:280px;width:100%;background:var(--surface2)}
 .store-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .co-about{margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+
+/* swipe back / forward (swipe.js): a round arrow follows the finger from the screen edge, turns blue when releasing will navigate */
+.swipe-tip{position:fixed;left:-36px;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--muted);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.16);z-index:80;pointer-events:none;opacity:0;transition:opacity .12s,background .12s,color .12s}
+.swipe-tip.fwd{left:auto;right:-36px}
+.swipe-tip.fwd svg{transform:scaleX(-1)}
+.swipe-tip.show{opacity:1}
+.swipe-tip.armed{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+html[data-swipe="back"] main{animation:swipeIn .26s ease-out}
+html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
+@keyframes swipeIn{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes swipeInFwd{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){html[data-swipe] main{animation:none}.swipe-tip{transition:none}}

@@ -232,6 +232,7 @@ const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!
 const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['profile','user']];
 const NAV_GROUP = {favorites:'profile', addresses:'profile', notify:'profile', help:'profile', schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', admin:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
 function go(v, p=null, tab='overview'){
+  navLeaveY = scrollY;
   view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
   // marketplace data can change on other devices: refresh it when opening these screens
@@ -257,8 +258,57 @@ function render(){
   document.getElementById('main').innerHTML = (V[view] || vToday)();
   if(view==='today') afterTodayRender();
   renderPlaceList(); renderMasterList(); renderShopList();
+  navSync();
 }
-const backBtn = (label, to) => `<button class="backlink" onclick="go('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
+
+/* ---------- history: phone back button + swipe back/forward (swipe.js) ----------
+   Every screen is a browser-history entry, so Android's back button, iPhone Safari's edge swipe
+   and our own swipe all move between screens. An open sheet/modal closes first. */
+let navIdx = 0, navMax = 0, navKeys = [], navLeaveY = null, navRestoring = false;
+const navKey = () => view + '|' + ({pets:petSel, services:placeSel, master:masterSel, product:shopSel, store:shopSel}[view] || '');
+const navEntry = () => { const k = navKey(); return {pawly:1, i:navIdx, k, v:view, p:k.slice(k.indexOf('|')+1) || null, tab:petTab}; };
+const modalOpen = () => document.getElementById('modal').classList.contains('open');
+function navSave(){ try { sessionStorage.setItem('pawly-nav', JSON.stringify(navKeys)); } catch(e){} }
+function navInit(){   // before the first render. After a reload the app opens on Home, so this entry becomes Home.
+  const st = history.state;
+  try { navKeys = JSON.parse(sessionStorage.getItem('pawly-nav') || '[]'); } catch(e){ navKeys = []; }
+  navIdx = st?.pawly ? st.i : 0;
+  if(!st?.pawly) navKeys = [];
+  navKeys[navIdx] = navKey(); navMax = navKeys.length - 1;
+  history.replaceState(navEntry(), ''); navSave();
+}
+function navSync(){   // a new screen was shown: add a history entry for it
+  if(navRestoring) return;
+  const st = history.state, k = navKey();
+  if(st?.pawly && st.k === k) return;
+  if(st?.pawly) history.replaceState({...st, y: navLeaveY ?? scrollY}, '');
+  navIdx = st?.pawly ? st.i + 1 : navIdx + 1; navLeaveY = null;
+  navKeys.length = navIdx; navKeys[navIdx] = k; navMax = navIdx;
+  history.pushState(navEntry(), ''); navSave();
+}
+addEventListener('popstate', e => {
+  const st = e.state;
+  if(!st?.pawly) return;
+  if(modalOpen()){   // back closes the sheet and stays on this screen
+    closeModal();
+    if(st.i !== navIdx){ history.go(navIdx - st.i); return; }
+  }
+  navIdx = st.i;
+  if(st.k === navKey()) return;
+  navRestoring = true;
+  try { go(st.v, st.p, st.tab || 'overview'); } finally { navRestoring = false; navLeaveY = null; }
+  if(st.y) requestAnimationFrame(() => scrollTo(0, st.y));
+});
+// "← Back" links: if that screen is right behind us in history, really go back (keeps forward + scroll position)
+function navUp(to){ if(navIdx > 0 && navKeys[navIdx-1] === to + '|' && history.state?.pawly) history.back(); else go(to); }
+function navParent(){ return NAV_GROUP[view] || (view==='pets' && petSel ? 'pets' : view==='services' && placeSel ? 'services' : null); }
+if(window.SwipeNav) SwipeNav.init({
+  canBack: () => modalOpen() || navIdx > 0 || !!navParent(),
+  canForward: () => !modalOpen() && navIdx < navMax,
+  back(){ if(modalOpen()) closeModal(); else if(navIdx > 0) history.back(); else go(navParent()); },
+  forward(){ history.forward(); }
+});
+const backBtn = (label, to) => `<button class="backlink" onclick="navUp('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
 const seg = (items, cur, fn) => `<div class="seg" role="tablist">${items.map(([k,l]) => `<button role="tab" aria-selected="${cur===k}" class="${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
 
 /* ---------- views: today ---------- */
@@ -298,7 +348,7 @@ function vToday(){
   ${showInstallHome() ? installCard(true) : ''}
   <div class="carwrap">
     <div class="carousel" id="petCar" onscroll="onCarScroll()">${S.pets.map(petSlide).join('')}</div>
-    ${multi ? `<button class="carnav prev" onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">${icon('chevL')}</button><button class="carnav next" onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">${icon('chevR')}</button>` : ''}
+    ${multi ? `<button class="carnav prev" data-noswipe onclick="showPet(todayIdx-1)" aria-label="${t('today.prevPet')}">${icon('chevL')}</button><button class="carnav next" data-noswipe onclick="showPet(todayIdx+1)" aria-label="${t('today.nextPet')}">${icon('chevR')}</button>` : ''}
   </div>
   ${multi ? `<div class="dots" id="carDots">${S.pets.map((p,i) => `<button class="${i===todayIdx?'on':''}" onclick="showPet(${i})" aria-label="${esc(t('today.showPet',{name:p.name}))}"></button>`).join('')}</div>` : ''}
   <div class="daycard" id="dayCard">${dayCard(S.pets[todayIdx])}</div>
@@ -1281,7 +1331,7 @@ function editExpense(id, preset={}){
 }
 
 /* ---------- boot ---------- */
-load(); applyTheme(); render(); loadPlaces(); mkInit();
+load(); applyTheme(); navInit(); render(); loadPlaces(); mkInit();
 setTimeout(() => { maybeNotify(); checkSoon(); }, 4000);   // daily summary + "in 1 hour" alerts when Pawly opens
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
