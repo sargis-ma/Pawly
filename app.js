@@ -314,7 +314,7 @@ const navNested = k => { const [v, p] = (k || '').split('|'); return !!NAV_GROUP
 if(window.SwipeNav) SwipeNav.init({
   canBack: () => modalOpen() || !!navParent(),
   canForward: () => false,   // no forward swipe (Sargis asked to remove it, 2026-12-17)
-  back(){ if(modalOpen()) closeModal(); else navUp(navParent()); },   // always to the screen's own section (e.g. «Мои записи» → Профиль), like its «← Назад» link
+  back(){ if(modalOpen()) closeModal(); else if(navIdx > 0 && history.state?.pawly) history.back(); else go(navParent()); },   // to the exact screen you came from (main tabs keep no history, so it never hops between tabs)
 });
 const backBtn = (label, to) => `<button class="backlink" onclick="navUp('${to}')"><span class="iconbtn sm">${icon('chevL',20)}</span>${label.replace(/^←\s*/,'')}</button>`;
 const seg = (items, cur, fn) => `<div class="seg" role="tablist">${items.map(([k,l]) => `<button role="tab" aria-selected="${cur===k}" class="${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
