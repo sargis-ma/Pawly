@@ -39,16 +39,23 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await Rt();
     check(`${tag}: «Мои записи» → свайп вправо → Профиль`, await view() === 'profile', await view());
     await L();
-    check(`${tag}: свайп влево снова открывает «Мои записи»`, await view() === 'schedule', await view());
-    await L();
-    check(`${tag}: дальше вперёд некуда — остаёмся`, await view() === 'schedule', await view());
-    await Rt();
+    check(`${tag}: свайпа вперёд нет — свайп влево ничего не делает`, await view() === 'profile', await view());
     // «Мои записи» opened from Home (bell) → swipe back still goes to Профиль, its own section
     await p.evaluate(() => go('today')); await sleep(200);
     await p.click(`.topbar button[onclick="go('schedule')"]`); await sleep(300);
     const opened = await view();
     await Rt();
-    check(`${tag}: «Мои записи» с Главной (колокольчик) → свайп вправо → Профиль`, opened === 'schedule' && await view() === 'profile', opened + ' → ' + await view());
+    check(`${tag}: «Мои записи» с Главной (колокольчик) → свайп вправо → снова Главная`, opened === 'schedule' && await view() === 'today', opened + ' → ' + await view());
+    // real taps: Профиль → Избранное → swipe back → Профиль; Профиль → Мои питомцы → питомец → back → back
+    await p.click('nav .nav-btn:nth-child(6)'); await sleep(300);
+    await p.click('text=Избранное'); await sleep(300);
+    const fav = await view(); await Rt();
+    check(`${tag}: Профиль → Избранное → свайп назад → Профиль`, fav === 'favorites' && await view() === 'profile', fav + ' → ' + await view());
+    await p.evaluate(() => go('help')); await sleep(200); await p.evaluate(() => go('favorites')); await sleep(300);
+    await Rt();
+    check(`${tag}: Помощь → Избранное → свайп назад → Помощь (тот экран, где был)`, await view() === 'help', await view());
+    await Rt();
+    check(`${tag}: ещё свайп назад → Профиль`, await view() === 'profile', await view());
     // main tabs leave no history: switching tabs and then pressing the phone's back never lands on another tab
     await p.click('nav .nav-btn:nth-child(4)'); await sleep(200);
     await p.click('nav .nav-btn:nth-child(3)'); await sleep(200);
@@ -84,7 +91,7 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await p.click('.backlink'); await sleep(300);
     check(`${tag}: кнопка «Назад» возвращает в профиль`, await view() === 'profile', await view());
     await L();
-    check(`${tag}: после «Назад» свайп влево снова открывает «Помощь»`, await view() === 'help', await view());
+    check(`${tag}: после «Назад» свайп влево ничего не делает`, await view() === 'profile', await view());
 
     // sheet: swipe right closes it, screen stays
     await p.evaluate(() => go('profile')); await sleep(200);
