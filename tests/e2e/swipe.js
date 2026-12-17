@@ -39,10 +39,7 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await Rt();
     check(`${tag}: «Мои записи» → свайп вправо → Профиль`, await view() === 'profile', await view());
     await L();
-    check(`${tag}: свайп влево снова открывает «Мои записи»`, await view() === 'schedule', await view());
-    await L();
-    check(`${tag}: дальше вперёд некуда — остаёмся`, await view() === 'schedule', await view());
-    await Rt();
+    check(`${tag}: свайпа вперёд нет — свайп влево ничего не делает`, await view() === 'profile', await view());
     // «Мои записи» opened from Home (bell) → swipe back still goes to Профиль, its own section
     await p.evaluate(() => go('today')); await sleep(200);
     await p.click(`.topbar button[onclick="go('schedule')"]`); await sleep(300);
@@ -84,7 +81,7 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await p.click('.backlink'); await sleep(300);
     check(`${tag}: кнопка «Назад» возвращает в профиль`, await view() === 'profile', await view());
     await L();
-    check(`${tag}: после «Назад» свайп влево снова открывает «Помощь»`, await view() === 'help', await view());
+    check(`${tag}: после «Назад» свайп влево ничего не делает`, await view() === 'profile', await view());
 
     // sheet: swipe right closes it, screen stays
     await p.evaluate(() => go('profile')); await sleep(200);

@@ -1,4 +1,4 @@
-/* Swipe navigation: drag a finger to the right to go back, to the left to go forward.
+/* Swipe navigation: drag a finger to the right to go back (left = forward, only if the app allows it; Pawly does not).
    Shared by Pawly and Pawly Partner (no app-specific code here).
    SwipeNav.init({ canBack(), canForward(), back(), forward() })
    Rules that keep normal use safe:
