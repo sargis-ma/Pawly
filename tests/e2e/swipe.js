@@ -70,6 +70,21 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     check(`${tag}: на вкладке «Магазин» свайп назад ничего не делает`, await view() === 'shop', await view());
     await p.click('nav .nav-btn:nth-child(3)'); await sleep(300); await Rt();
     check(`${tag}: на вкладке «Сервис» свайп назад ничего не делает`, await view() === 'services', await view());
+    // robustness: even if the browser's entry behind us says Home, swipe back shows the screen you came from
+    await p.click('nav .nav-btn:nth-child(6)'); await sleep(300);
+    await p.click('text=Избранное'); await sleep(300);
+    await p.evaluate(() => { history.back(); }); await sleep(300);   // sneak back to entry 0 …
+    await p.evaluate(() => { history.replaceState({pawly:1, i:0, k:'today|', v:'today', p:null}, ''); history.forward(); }); await sleep(400);   // … mark it Home, return
+    await p.evaluate(() => go('favorites')); await sleep(300);
+    await Rt();
+    check(`${tag}: свайп назад не уводит на Главную, даже если браузер помнит Главную`, await view() === 'profile', await view());
+    // stale history state after a restart (iPhone can restore it): opening a tab must not get stuck
+    await p.evaluate(() => { history.replaceState({pawly:1, i:5, k:'help|', v:'help', p:null}, ''); }); await sleep(100);
+    await p.click('nav .nav-btn:nth-child(4)'); await sleep(900);
+    await p.click('nav .nav-btn:nth-child(6)'); await sleep(300);
+    await p.click('text=Избранное'); await sleep(300);
+    await Rt();
+    check(`${tag}: после «старой» истории Профиль → Избранное → назад = Профиль`, await view() === 'profile', await view());
     // a pet's page → back to the pets list
     await p.evaluate(() => go('pets')); await sleep(200);
     await p.evaluate(() => go('pets', 'a')); await sleep(300);
