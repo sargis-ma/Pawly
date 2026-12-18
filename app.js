@@ -1,6 +1,5 @@
 /* ---------- constants (labels live in i18n.js) ---------- */
 const KEY = 'pawly-v1';
-const SPECIES = {dog:'🐕',cat:'🐈',bird:'🦜',rabbit:'🐇',fish:'🐠',reptile:'🦎',rodent:'🐹',other:'🐾'};
 const TASK = {feed:'🍽️',walk:'🦮',meds:'💊',groom:'🧼',play:'🎾',other:'✅'};
 const HEALTH = {vaccine:'💉',vet:'🩺',medication:'💊',grooming:'✂️',weight:'⚖️',symptom:'📝'};
 const EXP = ['food','vet','grooming','supplies','insurance','other'];
@@ -65,7 +64,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pet = id => S.pets.find(p => p.id === id);
 const petName = id => pet(id)?.name || t('common.allPets');
-const petIcon = id => SPECIES[pet(id)?.species] || '🐾';
+const petIcon = id => speciesIcon(pet(id)?.species);
 const unit = () => t('unit.'+S.settings.unit);
 const withCur = (v, sym) => LANG==='en' ? `${sym}${v}` : `${v} ${sym}`;
 const money = n => withCur(num(Math.round(n*100)/100,{minimumFractionDigits: n%1 ? 2 : 0, maximumFractionDigits:2}), S.settings.currency);
@@ -363,7 +362,7 @@ function exactAge(b){
 }
 const isBirthday = b => b && b.slice(5) === todayISO().slice(5);
 const photoSrc = p => /^data:image\/(jpeg|png|webp);base64,/.test(p.photo || '') ? esc(p.photo) : '';
-const petAvatar = (p, cls='') => photoSrc(p) ? `<div class="avatar ${cls} photo"><img src="${photoSrc(p)}" alt=""></div>` : `<div class="avatar ${cls}">${SPECIES[p.species]||'🐾'}</div>`;
+const petAvatar = (p, cls='') => photoSrc(p) ? `<div class="avatar ${cls} photo"><img src="${photoSrc(p)}" alt=""></div>` : `<div class="avatar ${cls}">${speciesIcon(p.species)}</div>`;
 
 function vToday(){
   if(!S.pets.length) return vWelcome();   // welcome.js: meet the mascot, create the first pet
@@ -390,7 +389,7 @@ function vToday(){
 function petSlide(p){
   const src = photoSrc(p), age = p.birthday ? exactAge(p.birthday) : '';
   return `<div class="slide ${src?'has-photo':''}" onclick="go('pets','${p.id}')">
-    ${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<div class="slide-emoji">${SPECIES[p.species]||'🐾'}</div><button class="btn sm slide-photo" onclick="event.stopPropagation();editPet('${p.id}')">${t('today.addPhoto')}</button>`}
+    ${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<div class="slide-emoji">${speciesIcon(p.species)}</div><button class="btn sm slide-photo" onclick="event.stopPropagation();editPet('${p.id}')">${t('today.addPhoto')}</button>`}
     <div class="slide-info">${isBirthday(p.birthday) ? `<span class="bday">${t('today.birthday')}</span>` : ''}<div class="slide-name">${esc(p.name)}</div><div class="slide-age">${esc(age || speciesLabel(p))}</div></div>
   </div>`;
 }
@@ -414,7 +413,7 @@ function dayCard(p){
   // 1. Анкета
   const breed = p.breed || t('species.'+p.species);
   const profile = [
-    tile('lav', SPECIES[p.species]||'🐾', t('pet.breed'), esc(breed), [p.sex && esc(t('sex.'+p.sex)), p.birthday && esc(age(p.birthday))].filter(Boolean).join(' · '), editP),
+    tile('lav', speciesIcon(p.species), t('pet.breed'), esc(breed), [p.sex && esc(t('sex.'+p.sex)), p.birthday && esc(age(p.birthday))].filter(Boolean).join(' · '), editP),
     w ? tile('green', '⚖️', t('glance.weight'), `${num(w.value)} ${unit()}`, weightAgo(w.date), `go('pets','${p.id}','health')`)
       : tile('green', '⚖️', t('glance.weight'), t('glance.noWeight'), add, `editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`),
     h ? tile(h.nextDue < td ? 'red' : 'cream', HEALTH[h.kind], t('glance.health'), esc(h.title), h.nextDue < td ? t('glance.timeToBook') : rel(h.nextDue), `go('pets','${p.id}','health')`)
@@ -568,7 +567,7 @@ function vPets(){
   ${S.pets.length ? `<div class="petgrid">${S.pets.map((p,i) => {
     const w = latestWeight(p.id), od = dueItems(0).filter(x => x.petId===p.id && x.date < todayISO()).length, n = S.tasks.filter(x=>x.petId===p.id).length, src = photoSrc(p);
     return `<div class="pcard tone-${TONES[i % TONES.length]}" role="button" tabindex="0" onclick="go('pets','${p.id}')" onkeydown="if(event.key==='Enter')go('pets','${p.id}')">
-      <div class="pc-media">${src ? `<img src="${src}" alt="">` : `<span>${SPECIES[p.species]||'🐾'}</span>`}${od ? `<i class="pc-alert">${t('pets.overdue',{n:od})}</i>` : ''}</div>
+      <div class="pc-media">${src ? `<img src="${src}" alt="">` : `<span>${speciesIcon(p.species)}</span>`}${od ? `<i class="pc-alert">${t('pets.overdue',{n:od})}</i>` : ''}</div>
       <div class="pc-name">${esc(p.name)}</div>
       <div class="pc-label">${t(p.birthday ? 'pet.age' : 'pet.breed')}</div><div class="pc-val">${esc(p.birthday ? age(p.birthday) : speciesLabel(p))}</div>
       <div class="pc-pill">${w ? t('pets.weightPill',{v:`${num(w.value)} ${unit()}`}) : t('pets.dailyTasks',{n})}</div></div>`; }).join('')}</div>`
@@ -581,7 +580,7 @@ function vPet(p){
   const od = dueItems(0).filter(i => i.type==='health' && i.petId===p.id && i.date < todayISO()).length;
   const src = photoSrc(p), id = p.id;
   const tile = (ic, tone, label, act) => `<button class="tile tone-${tone}" onclick="${act}"><span class="ti">${icon(ic,26)}</span>${label}</button>`;
-  return `<div class="pethero">${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<span class="hero-emoji">${SPECIES[p.species]||'🐾'}</span>`}
+  return `<div class="pethero">${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<span class="hero-emoji">${speciesIcon(p.species)}</span>`}
     <button class="iconbtn hero-back" onclick="go('pets')" aria-label="${t('pet.back')}">${icon('chevL')}</button>
     <button class="iconbtn hero-edit" onclick="editPet('${id}')" aria-label="${t('pet.editProfile')}">${icon('pencil')}</button></div>
   <div style="margin:18px 0 16px"><h1>${esc(p.name)}</h1><p class="sub" style="margin:0">${esc(speciesLabel(p))}${p.birthday ? ` · ${exactAge(p.birthday)}` : ''}</p></div>
@@ -1203,7 +1202,7 @@ function deleteAccount(){
 function vExpenses(){
   const list = S.expenses.filter(e => e.date.startsWith(expMonth)).sort(byDateDesc), total = list.reduce((a,e)=>a+(+e.amount||0),0);
   const byCat = EXP.map(k => [t('exp.'+k), list.filter(e=>e.category===k).reduce((a,e)=>a+(+e.amount||0),0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
-  const byPet = [...S.pets.map(p => [`${SPECIES[p.species]} ${p.name}`, monthSpend(expMonth,p.id)]), [t('exp.sharedRow'), list.filter(e=>!e.petId).reduce((a,e)=>a+(+e.amount||0),0)]].filter(x=>x[1]>0);
+  const byPet = [...S.pets.map(p => [p.name, monthSpend(expMonth,p.id)]), [t('exp.sharedRow'), list.filter(e=>!e.petId).reduce((a,e)=>a+(+e.amount||0),0)]].filter(x=>x[1]>0);
   const mx = Math.max(1, ...byCat.map(x=>x[1])), mxp = Math.max(1, ...byPet.map(x=>x[1]));
   const prev = monthSpend(addMonths(expMonth+'-01',-1).slice(0,7));
   const label = cap(new Date(expMonth+'-01T00:00').toLocaleDateString(locale(),{month:'long',year:'numeric'}));
@@ -1275,16 +1274,17 @@ function wirePhoto(form, placeholder, max = 720){   // max: longest side in px (
 }
 function closeModal(){ document.getElementById('modal').classList.remove('open'); }
 document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
-const petOpts = (shared) => Object.assign(shared ? {'':t('common.sharedAll')} : {}, Object.fromEntries(S.pets.map(p => [p.id, `${SPECIES[p.species]} ${p.name}`])));
+const petOpts = (shared) => Object.assign(shared ? {'':t('common.sharedAll')} : {}, Object.fromEntries(S.pets.map(p => [p.id, p.name])));
 function needPet(){ if(!S.pets.length){ toast(t('common.addPetFirst')); editPet(); return true; } return false; }
 
 function editPet(id, preset){
   const p = id ? pet(id) : null;
   openForm({ title: p ? t('form.petEdit',{name:esc(p.name)}) : t('form.petNew'), data: p || {species:'dog', ...preset},
-    fields:[{k:'photo',l:t('form.photo'),type:'photo',icon:SPECIES[p?.species]||'📷'}, {k:'name',l:t('form.name'),req:1,ph:t('form.namePh')}, [{k:'species',l:t('pet.species'),type:'select',opts:optsOf(Object.keys(SPECIES),'species.',SPECIES)},{k:'breed',l:t('pet.breed'),ph:t('form.breedPh')}],
+    fields:[{k:'photo',l:t('form.photo'),type:'photo',icon:speciesIcon(p?.species || preset?.species || 'dog')}, {k:'name',l:t('form.name'),req:1,ph:t('form.namePh')}, [{k:'species',l:t('pet.species'),type:'select',opts:optsOf(SPECIES_KEYS,'species.')},{k:'breed',l:t('pet.breed'),ph:t('form.breedPh')}],
       [{k:'sex',l:t('pet.sex'),type:'select',opts:{'':'—',Female:t('sex.Female'),Male:t('sex.Male')}},{k:'birthday',l:t('pet.birthday'),type:'date'}], {k:'food',l:t('pet.diet'),ph:t('form.dietPh')},
       [{k:'vetName',l:t('pet.vet')},{k:'vetPhone',l:t('pet.vetPhone'),type:'tel'}], [{k:'microchip',l:t('pet.microchip')},{k:'insurance',l:t('pet.insurance')}], {k:'notes',l:t('pet.notes'),type:'textarea',ph:t('form.notesPh')}],
-    after: form => wirePhoto(form, () => SPECIES[form.species.value] || '📷'),
+    after: form => { wirePhoto(form, () => speciesIcon(form.species.value));
+      form.species.addEventListener('change', () => { if(!form.photo.value) form.querySelector('#photoPrev').innerHTML = speciesIcon(form.species.value); }); },
     onSave: d => {
       const target = p || {id:uid()}, before = target.photo;
       Object.assign(target, d); if(!d.photo) delete target.photo;
