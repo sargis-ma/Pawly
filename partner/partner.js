@@ -464,8 +464,18 @@ function openClient(key){
 }
 
 /* ---------- modals ---------- */
-function openModal(html){ const m = $('#modal'); m.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">${html}</div>`; m.classList.add('show'); m.querySelector('[autofocus]')?.focus(); }
-function closeModal(){ $('#modal').classList.remove('show'); $('#modal').innerHTML = ''; }
+let modalOpener = null;   // focus goes back here when the dialog closes
+function openModal(html){ const m = $('#modal'); if(!m.classList.contains('show')) modalOpener = document.activeElement;
+  m.innerHTML = `<div class="dialog" role="dialog" aria-modal="true"><button type="button" class="btn icon dialog-x" onclick="closeModal()" aria-label="${t('close')}">✕</button>${html}</div>`;
+  m.classList.add('show'); (m.querySelector('[autofocus]') || m.querySelector('.dialog-x'))?.focus(); }
+function closeModal(){ $('#modal').classList.remove('show'); $('#modal').innerHTML = ''; const el = modalOpener; modalOpener = null; if(el && document.contains(el)) el.focus?.(); }
+// Tab stays inside an open dialog
+document.addEventListener('keydown', e => {
+  const m = $('#modal'); if(e.key !== 'Tab' || !m.classList.contains('show') || document.querySelector('.ask-bg')) return;
+  const f = [...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && el.offsetParent !== null);
+  if(!f.length) return; const i = f.indexOf(document.activeElement);
+  if(e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); } else if(!e.shiftKey && (i === -1 || i === f.length - 1)){ e.preventDefault(); f[0].focus(); }
+});
 document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if($('#modal').classList.contains('show')) closeModal(); else if(P.drawer){ closeDrawer(); } } });
 
 function openReschedule(id){

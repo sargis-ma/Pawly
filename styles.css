@@ -668,3 +668,16 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 .demo-note{background:var(--surface2);border:1px solid var(--line)}
 .favbtn.on{background:var(--surface)}
 .pill.role-owner{background:var(--surface2)}
+
+/* field errors (wireChecks in app.js): shown under the field, red outline on the field */
+.ferr{display:block;margin-top:6px;color:var(--danger);font-size:13px;font-weight:600}
+.fld [aria-invalid="true"]{outline:2px solid var(--danger);outline-offset:0}
+.name-in:focus-visible{border-bottom-color:var(--accent)}
+.wel-input:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.empty .btn{margin-top:4px}
+.sheet{position:relative}
+.sheet-x{position:absolute;top:14px;right:14px;z-index:2;box-shadow:none;background:var(--surface2)}
+.sheet.has-x>h2:first-of-type,.sheet.has-x>h3:first-of-type,.sheet.has-x>.row:first-of-type{padding-right:52px}
+.sheet.has-x .ap-status{padding-top:8px}
+/* toast: one wide line instead of a tall oval */
+.toast{width:max-content;max-width:min(440px,calc(100% - 32px));border-radius:16px}

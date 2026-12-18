@@ -17,8 +17,9 @@ const I18N = {
     'nav.today': 'Главная', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
 
     /* common */
+    'form.required': 'Заполните это поле', 'form.badEmail': 'Проверьте почту: нужен адрес вида name@mail.com', 'form.badValue': 'Проверьте, что здесь написано', 'form.tooShort': 'Нужно не меньше {n} символов', 'form.tooSmall': 'Число не может быть меньше нуля', 'sh.fixMin': 'В каком-то магазине сумма меньше минимальной: добавьте товаров или уберите этот магазин.', 'sh.nothingToOrder': 'Сейчас нечего оформить: этих товаров нет в наличии.',
     'ask.keep': 'Не отменять', 'settings.demoOk': 'Заменить', 'mk.resendOk': 'Отправить ещё раз', 'sync.leaveOk': 'Всё равно выйти', 'sync.stay': 'Остаться', 'sync.useAccount': 'Взять из аккаунта', 'sync.usePhone': 'Оставить с телефона', 'mk.cancelOk': 'Отменить запись', 'sh.cancelOk': 'Отменить заказ',
-    'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.delete': 'Удалить', 'common.deleteConfirm': 'Удалить эту запись?',
+    'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.close': 'Закрыть', 'common.delete': 'Удалить', 'common.deleteConfirm': 'Удалить эту запись?',
     'common.saved': 'Сохранено', 'common.tryAgain': 'Повторить', 'common.edit': 'Редактировать', 'common.optional': 'необязательно',
     'common.shared': 'Общее', 'common.sharedAll': 'Общее / все питомцы', 'common.allPets': 'Все питомцы',
     'common.addPetFirst': 'Сначала добавьте питомца', 'common.anyTime': 'Любое время',
@@ -396,8 +397,9 @@ const I18N = {
 
     'nav.today': 'Home', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
 
+    'form.required': 'Please fill in this field', 'form.badEmail': 'Check the email: it should look like name@mail.com', 'form.badValue': 'Check what is written here', 'form.tooShort': 'Use at least {n} characters', 'form.tooSmall': 'The number can’t be below zero', 'sh.fixMin': 'One shop is below its minimum order: add items or remove that shop.', 'sh.nothingToOrder': 'Nothing to order right now: these items are out of stock.',
     'ask.keep': 'Keep it', 'settings.demoOk': 'Replace', 'mk.resendOk': 'Send again', 'sync.leaveOk': 'Sign out anyway', 'sync.stay': 'Stay', 'sync.useAccount': 'Use account data', 'sync.usePhone': 'Keep this phone’s data', 'mk.cancelOk': 'Cancel booking', 'sh.cancelOk': 'Cancel order',
-    'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.deleteConfirm': 'Delete this item?',
+    'common.save': 'Save', 'common.cancel': 'Cancel', 'common.close': 'Close', 'common.delete': 'Delete', 'common.deleteConfirm': 'Delete this item?',
     'common.saved': 'Saved', 'common.tryAgain': 'Try again', 'common.edit': 'Edit', 'common.optional': 'optional',
     'common.shared': 'Shared', 'common.sharedAll': 'Shared / all pets', 'common.allPets': 'All pets',
     'common.addPetFirst': 'Add a pet first', 'common.anyTime': 'Any time',
@@ -1719,7 +1721,15 @@ const I18N = {
     "sync.useAccount": "Վերցնել հաշվից",
     "sync.usePhone": "Թողնել հեռախոսինը",
     "mk.cancelOk": "Չեղարկել գրանցումը",
-    "sh.cancelOk": "Չեղարկել պատվերը"
+    "sh.cancelOk": "Չեղարկել պատվերը",
+    "form.required": "Լրացրեք այս դաշտը",
+    "form.badEmail": "Ստուգեք էլ. փոստը՝ պետք է լինի name@mail.com տեսքով",
+    "form.badValue": "Ստուգեք, թե ինչ է գրված այստեղ",
+    "form.tooShort": "Առնվազն {n} նիշ",
+    "form.tooSmall": "Թիվը չի կարող զրոյից փոքր լինել",
+    "sh.fixMin": "Խանութներից մեկում գումարը նվազագույնից փոքր է․ ավելացրեք ապրանքներ կամ հեռացրեք այդ խանութը։",
+    "sh.nothingToOrder": "Հիմա պատվիրելու բան չկա․ այս ապրանքները առկա չեն։",
+    "common.close": "Փակել"
   }
 };
 

@@ -617,7 +617,7 @@ function vSchedule(){
   ${bookingsBlock()}
   ${ordersMini()}
   <h2 style="margin-top:8px">${t('schedule.reminders')}</h2>
-  <div class="grid">${groups.filter(g => g[1].length).map(([k,rs]) => `<div class="card"><h2 style="${k==='overdue'?'color:var(--danger)':''}">${t('schedule.'+k)}</h2><div class="list">${rs.map(row).join('')}</div></div>`).join('') || `<div class="card empty"><div class="e">${ic('calendar')}</div><p>${t('schedule.empty')}</p></div>`}
+  <div class="grid">${groups.filter(g => g[1].length).map(([k,rs]) => `<div class="card"><h2 style="${k==='overdue'?'color:var(--danger)':''}">${t('schedule.'+k)}</h2><div class="list">${rs.map(row).join('')}</div></div>`).join('') || `<div class="card empty"><div class="e">${ic('calendar')}</div><p>${t('schedule.empty')}</p><button class="btn primary" onclick="editReminder()">${t('schedule.add')}</button></div>`}
   ${done.length ? `<div class="card"><h2 class="muted">${t('schedule.done')}</h2><div class="list">${done.map(row).join('')}</div></div>` : ''}</div>`;
 }
 
@@ -941,7 +941,7 @@ function vAddresses(){
   return `${backBtn(t('profile.back'), 'profile')}<div class="head"><div><h1>${t('addr.title')}</h1><p class="sub">${t('addr.sub')}</p></div><button class="btn primary" onclick="editAddress()">${t('addr.add')}</button></div>
   <div class="card"><div class="list">${list.map(a => `<div class="li click" onclick="editAddress('${a.id}')"><div class="ic">${icon('pin',20)}</div><div class="grow"><div class="t">${esc(a.label || t('addr.other'))}</div><div class="muted sm">${esc(a.text)}</div></div>
       ${a.main ? `<span class="pill ok">${t('addr.main')}</span>` : `<button class="btn sm" onclick="event.stopPropagation();setMainAddress('${a.id}')">${t('addr.makeMain')}</button>`}</div>`).join('')
-    || `<div class="empty"><div class="e">${ic('pin')}</div><p>${t('addr.empty')}</p></div>`}</div></div>`;
+    || `<div class="empty"><div class="e">${ic('pin')}</div><p>${t('addr.empty')}</p><button class="btn primary" onclick="editAddress()">${t('addr.add')}</button></div>`}</div></div>`;
 }
 function setMainAddress(id){ addresses().forEach(a => a.main = a.id === id); save(); render(); toast(t('common.saved')); }
 function editAddress(id){
@@ -1177,7 +1177,7 @@ function vExpenses(){
   <div class="row" style="margin-bottom:16px"><button class="btn sm" onclick="shiftMonth(-1)" aria-label="‹">‹</button><b style="min-width:170px;text-align:center">${label}</b><button class="btn sm" onclick="shiftMonth(1)" aria-label="›">›</button></div>
   <div class="grid g4" style="margin-bottom:16px">${stat(money(total),t('exp.total'))}${stat(list.length,t('exp.purchases'))}${stat(prev?`${total>=prev?'+':''}${Math.round((total-prev)/prev*100)}%`:'—',t('exp.vsPrev'))}</div>
   <div class="grid g2" style="margin-bottom:16px"><div class="card"><h2>${t('exp.byCategory')}</h2>${bars(byCat,mx)||`<p class="muted sm">${t('exp.noneMonth')}</p>`}</div><div class="card"><h2>${t('exp.byPet')}</h2>${bars(byPet,mxp)||`<p class="muted sm">${t('exp.noneMonth')}</p>`}</div></div>
-  <div class="card"><h2>${t('exp.transactions')}</h2><div class="list">${list.map(e => `<div class="li click" onclick="editExpense('${e.id}')"><div class="ic">${petIcon(e.petId)}</div><div class="grow"><div class="t">${esc(e.note||t('exp.'+e.category))}</div><div class="muted sm">${t('exp.'+e.category)} · ${esc(e.petId?petName(e.petId):t('common.shared'))} · ${fmt(e.date)}</div></div><b>${money(e.amount)}</b></div>`).join('') || `<div class="empty">${t('exp.noneLogged')}</div>`}</div></div>`;
+  <div class="card"><h2>${t('exp.transactions')}</h2><div class="list">${list.map(e => `<div class="li click" onclick="editExpense('${e.id}')"><div class="ic">${petIcon(e.petId)}</div><div class="grow"><div class="t">${esc(e.note||t('exp.'+e.category))}</div><div class="muted sm">${t('exp.'+e.category)} · ${esc(e.petId?petName(e.petId):t('common.shared'))} · ${fmt(e.date)}</div></div><b>${money(e.amount)}</b></div>`).join('') || `<div class="empty"><p>${t('exp.noneLogged')}</p><button class="btn primary" onclick="editExpense()">${t('exp.add')}</button></div>`}</div></div>`;
 }
 function shiftMonth(n){ expMonth = addMonths(expMonth+'-01', n).slice(0,7); render(); }
 
@@ -1214,6 +1214,23 @@ function field(f, v){
   else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${f.minlength?`minlength="${f.minlength}"`:''} ${f.ac?`autocomplete="${f.ac}"`:''} ${req}>`;
   return `<label class="fld" ${f.id?`id="${f.id}"`:''}><span>${f.l}</span>${inp}</label>`;
 }
+// Form checks: an error shows under the field when you leave it (once it has been typed in),
+// clears as soon as the field is fixed, and «Save» shows all errors and jumps to the first one.
+const fieldMsg = el => el.validity.valueMissing ? t('form.required') : el.validity.typeMismatch ? t(el.type === 'email' ? 'form.badEmail' : 'form.badValue')
+  : el.validity.tooShort ? t('form.tooShort', {n: el.minLength}) : el.validity.rangeUnderflow ? t('form.tooSmall') : el.validationMessage;
+function checkField(el){
+  const box = el.closest('.fld'); if(!box) return el.checkValidity();
+  let m = box.querySelector('.ferr');
+  if(el.checkValidity()){ m?.remove(); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); return true; }
+  if(!m){ m = document.createElement('small'); m.className = 'ferr'; m.id = 'err-' + el.name; m.setAttribute('role', 'alert'); box.appendChild(m); }
+  m.textContent = fieldMsg(el); el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', m.id); return false;
+}
+function wireChecks(form){
+  form.noValidate = true;
+  form.addEventListener('focusout', e => { const el = e.target; if(el.name && el.willValidate && (el.value !== '' || el.dataset.touched)) checkField(el); });
+  form.addEventListener('input', e => { const el = e.target; el.dataset.touched = 1; if(el.getAttribute('aria-invalid')) checkField(el); });
+}
+const formOk = form => { const bad = [...form.elements].filter(el => el.willValidate && el.name && !checkField(el)); bad[0]?.focus(); return !bad.length; };
 // onSave: sync, closes right away. onSubmit: async (e.g. network); the form stays open unless it resolves truthy.
 function openForm({title, fields, data={}, onSave, onSubmit, onDelete, after, submitLabel, intro='', footer=''}){
   const m = document.getElementById('modal');
@@ -1221,7 +1238,8 @@ function openForm({title, fields, data={}, onSave, onSubmit, onDelete, after, su
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="frmTitle"><h3 id="frmTitle">${title}</h3>${intro}<form id="frm">${rows}<div class="row wrap" style="margin-top:18px">${onDelete?`<button type="button" class="btn danger" id="frmDel">${t('common.delete')}</button>`:''}<span class="grow"></span><button type="button" class="btn ghost" onclick="closeModal()">${t('common.cancel')}</button><button class="btn primary">${submitLabel || t('common.save')}</button></div>${footer ? `<div style="text-align:center;margin-top:14px">${footer}</div>` : ''}</form></div>`;
   m.classList.add('open');
   const form = document.getElementById('frm'), flat = fields.flat();
-  form.onsubmit = async e => { e.preventDefault(); const fd = new FormData(form), out = {};
+  wireChecks(form);
+  form.onsubmit = async e => { e.preventDefault(); if(!formOk(form)) return; const fd = new FormData(form), out = {};
     flat.forEach(f => { if(f.type==='checks'){ out[f.k] = fd.getAll(f.k); return; } let v = (fd.get(f.k) ?? '').toString().trim(); if(f.type==='number') v = v==='' ? null : Number(v); out[f.k] = v; });
     if(onSubmit){ const btn = form.querySelector('button.primary'); btn.disabled = true; btn.classList.add('busy');
       let ok = false; try { ok = await onSubmit(out); } finally { btn.disabled = false; btn.classList.remove('busy'); }
@@ -1239,6 +1257,32 @@ function wirePhoto(form, placeholder, max = 720){   // max: longest side in px (
   del.onclick = () => show('');
 }
 function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+// Sheets keep the keyboard inside (Tab cycles), and focus goes back to the button that opened them.
+let modalOpener = null;
+// Every sheet gets a ✕ in the corner (unless it already has its own), so it can always be closed with one tap.
+function addSheetX(){
+  const sh = document.querySelector('#modal .sheet');
+  if(!sh || sh.querySelector('.sheet-x') || [...sh.querySelectorAll('button')].some(b => b.textContent.trim() === '✕')) return;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'iconbtn sm sheet-x'; x.textContent = '✕';
+  x.setAttribute('aria-label', t('common.close')); x.onclick = closeModal; sh.classList.add('has-x'); sh.prepend(x);
+}
+new MutationObserver(() => { const open = document.getElementById('modal').classList.contains('open');
+  if(open){ if(!modalOpener) modalOpener = document.activeElement; addSheetX(); }
+  if(!open && modalOpener){ const el = modalOpener; modalOpener = null; if(document.contains(el)) el.focus?.(); } })
+  .observe(document.getElementById('modal'), {attributes: true, attributeFilter: ['class'], childList: true});
+document.addEventListener('keydown', e => {
+  const m = document.getElementById('modal');
+  if(e.key === 'Tab' && m.classList.contains('open') && !document.querySelector('.ask-bg')){
+    const f = [...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && !el.hidden && el.offsetParent !== null);
+    if(!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if(e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); }
+    else if(!e.shiftKey && (i === -1 || i === f.length - 1)){ e.preventDefault(); f[0].focus(); }
+  }
+  // cards that act as buttons (role="button") open with Space too, and with Enter where they have no handler of their own
+  const el = e.target;
+  if((e.key === ' ' || (e.key === 'Enter' && !el.hasAttribute?.('onkeydown'))) && el.matches?.('[role="button"]:not(button):not(a)')){ e.preventDefault(); el.click(); }
+});
 document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
 const petOpts = (shared) => Object.assign(shared ? {'':t('common.sharedAll')} : {}, Object.fromEntries(S.pets.map(p => [p.id, p.name])));
 function needPet(){ if(!S.pets.length){ toast(t('common.addPetFirst')); editPet(); return true; } return false; }
