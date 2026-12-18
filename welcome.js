@@ -134,13 +134,13 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 function welSetMascot(pop){
   const m = document.getElementById('welMascot'), b = document.getElementById('welBubble'); if(!m) return;
   m.innerHTML = welMascot(WEL.sp, !!WEL.name.trim());
-  if(pop && !reduceMotion()){ m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); }
+  if(pop && !reduceMotion()){ const k = pop === 'flip' ? 'flip' : 'pop'; m.classList.remove('pop', 'flip'); void m.offsetWidth; m.classList.add(k); }
   if(b) b.innerHTML = welBubble();
 }
 function welSpecies(k){
   WEL.sp = k;
   document.querySelectorAll('.wel-sp').forEach(b => { const on = b.getAttribute('onclick').includes(`'${k}'`); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  welSetMascot(true);
+  welSetMascot('flip');
   const f = document.getElementById('welFor'); if(f) f.innerHTML = welForBlock();
 }
 function welName(v){
