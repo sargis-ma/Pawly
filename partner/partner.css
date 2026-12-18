@@ -452,3 +452,6 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 [data-theme=dark] .ask{border:1px solid var(--line)}
 @media (max-width:420px){.ask-acts{flex-direction:column-reverse}.ask-acts .btn{width:100%}}
 @media (prefers-reduced-motion:reduce){.ask-bg,.ask{transition:none}}
+.dialog{position:relative}
+.dialog-x{position:absolute;top:12px;right:12px;width:40px;height:40px}
+.dialog>h2:first-of-type,.dialog>.cl-head{padding-right:48px}

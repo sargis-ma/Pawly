@@ -481,13 +481,17 @@ function vCart(){
   </div>`).join('')}</div>
   <div><div class="card sticky-sum"><h2>${t('sh.total')}</h2><div class="bigtotal">${mkPrice(grand)}</div>
     <p class="muted sm">${t('sh.payCourier')}</p>
-    <button class="btn primary big full" ${blocked ? 'disabled' : ''} onclick="checkout()">${t('sh.checkout')}</button></div></div></div>`;
+    <button class="btn primary big full" onclick="checkout()" ${blocked ? 'aria-describedby="coWhy"' : ''}>${t('sh.checkout')}</button>
+    ${blocked ? `<p class="hint bad" id="coWhy">${t(gs.some(g => g.ok.length) ? 'sh.fixMin' : 'sh.nothingToOrder')}</p>` : ''}</div></div></div>`;
 }
 function checkout(){
   if(!M.me) return openAuth('signup', () => checkout());
   if(clientOnly()) return;
-  const gs = cartGroups().filter(g => g.ok.length && !g.below);
-  if(!gs.length) return;
+  const all = cartGroups(), low = all.find(g => g.below && g.ok.length);
+  // the button stays active: say what is missing instead of being a grey dead end
+  if(low){ toast(t('sh.belowMin', {p: mkPrice(low.shop.min_order)})); document.querySelector('.hint.bad')?.scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+  const gs = all.filter(g => g.ok.length && !g.below);
+  if(!gs.length){ toast(t('sh.nothingToOrder')); return; }
   openForm({ title: t('sh.checkoutTitle'), submitLabel: t('sh.placeOrder'), data: {phone: M.me.phone || '', payment: 'cash', address: mainAddress()},
     intro: `<div class="card tone-cream" style="margin:-6px 0 16px;box-shadow:none">${gs.map(g => `<div class="sumrow"><span>${esc(g.shop?.name || '')}</span><b>${mkPrice(g.total)}</b></div>`).join('')}
       <div class="sumrow" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${t('sh.total')}</span><b>${mkPrice(gs.reduce((a,g) => a + g.total, 0))}</b></div>
