@@ -667,7 +667,7 @@ async function openBooking(specId, svcId, prov){
   let s = prov || M.spec[specId];
   if(!s || s.error || s.missing) s = (Array.isArray(M.specs) && M.specs.find(x => x.id === specId)) || await API.getSpecialist(specId).catch(() => null);
   if(!s?.services?.length) return toast(t('mk.noServices'));
-  const pets = S.pets.length ? Object.fromEntries(S.pets.map(p => [p.id, `${SPECIES[p.species]} ${p.name}`])) : null;
+  const pets = S.pets.length ? Object.fromEntries(S.pets.map(p => [p.id, p.name])) : null;
   // free times: inside the provider's working hours (if set) and not already taken
   const [hours, staff] = await Promise.all([API.workHours(s.id).catch(() => null), API.staff(s.id).catch(() => [])]);
   const svc0 = svcId || s.services[0].id;
@@ -733,7 +733,7 @@ function bookingRow(b, asMaster){
   }
   return `<div class="li booking"><div ${asMaster || b.other_role === 'company' ? '' : `onclick="go('master','${b.other_id}')" style="cursor:pointer"`}>${specAvatar({name:b.other_name, avatar:b.other_avatar})}</div><div class="grow">
     <div class="row wrap" style="gap:8px"><b>${esc(b.service_name)}</b>${statusPill(b.status)}</div>
-    <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)}${b.staff_name ? ` (${esc(b.staff_name)})` : ''} · ${when}${b.pet_name ? ` · ${SPECIES[b.pet_species] || '🐾'} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
+    <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)}${b.staff_name ? ` (${esc(b.staff_name)})` : ''} · ${when}${b.pet_name ? ` · ${speciesIcon(b.pet_species)} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
     ${b.prev_date && ACTIVE.includes(b.status) ? `<div class="sm" style="margin-top:4px;color:var(--warn)">↻ ${t('mk.moved', {when: `${fmt(b.prev_date, {day:'numeric', month:'short'})}${b.prev_time ? ', ' + fmtTime(b.prev_time) : ''}`})}</div>` : ''}
     ${b.partner_note && !asMaster ? `<div class="sm" style="margin-top:4px">🏥 ${esc(b.partner_note)}</div>` : ''}
     ${b.comment ? `<div class="sm" style="margin-top:4px">💬 ${esc(b.comment)}</div>` : ''}

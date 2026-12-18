@@ -227,6 +227,10 @@ dl.hours dt.today,dl.hours dd.today{font-weight:800;color:var(--accent)}
   background:linear-gradient(160deg,var(--accent-soft) 0%,var(--p-lav) 100%)}
 .pethero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero-emoji{font-size:150px;filter:drop-shadow(0 14px 20px rgba(60,40,10,.2))}
+/* species art (species.js): an inline SVG that is 1em square, like the emoji it replaced; bigger where it is the picture */
+.sp-ic{display:inline-block;width:1em;height:1em;vertical-align:-.14em;flex:none}
+.slide-emoji .sp-ic{width:1.45em;height:1.45em}.pc-media .sp-ic{width:1.5em;height:1.5em}.hero-emoji .sp-ic{width:1.2em;height:1.2em}
+.avatar .sp-ic{width:1.3em;height:1.3em}.gl-ic .sp-ic{width:1.4em;height:1.4em;vertical-align:top}
 .hero-back,.hero-edit{position:absolute;top:16px}.hero-back{left:16px}.hero-edit{right:16px}
 .tiles{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 20px;padding:4px 16px 8px}
 .tiles::-webkit-scrollbar{display:none}
@@ -576,7 +580,7 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 .wel-sps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .wel-sp{display:flex;flex-direction:column;align-items:center;gap:2px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:18px;padding:10px 2px;font-weight:700;font-size:13.5px;cursor:pointer;min-width:0;transition:background .15s,transform .1s}
 .wel-sp:active{transform:scale(.95)}
-.wel-sp-ic{font-size:22px;line-height:1.1}
+.wel-sp-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff;margin-bottom:4px}.wel-sp-ic .sp-ic{width:30px;height:30px}
 .wel-sp.on{background:var(--nav-active);color:var(--nav-active-ink);border-color:var(--nav-active)}
 .wel-input{width:100%;border:0;border-radius:18px;padding:15px 18px;font-size:16px;background:#fff;color:#1F1D1A;outline:none}
 .wel-input::placeholder{color:#8B867C}

@@ -8,49 +8,16 @@ const WEL = {sp:'dog', name:'', tab:'services', near:'all', boing:0};
 const WEL_SPECIES = ['dog', 'cat', 'rabbit', 'other'];
 const WEL_SHOP_PET = {dog:'dog', cat:'cat', rabbit:'rodent', other:'all'};
 
-/* ---------- mascot: one small SVG per species, animated by CSS (blink, ears, bob) ---------- */
+/* ---------- mascot: the origami head of the chosen species (species.js), animated by CSS (blink, ears, bob) ---------- */
 function welMascot(sp, happy){
-  const eyes = (lx, rx, y) => `<g class="m-eyes m-open"><circle cx="${lx}" cy="${y}" r="5.2" fill="#2A2118"/><circle cx="${rx}" cy="${y}" r="5.2" fill="#2A2118"/>
-      <circle cx="${lx+1.8}" cy="${y-1.8}" r="1.6" fill="#fff"/><circle cx="${rx+1.8}" cy="${y-1.8}" r="1.6" fill="#fff"/></g>
-    <g class="m-happy" fill="none" stroke="#2A2118" stroke-width="3.2" stroke-linecap="round"><path d="M${lx-5} ${y+1}q5 -7 10 0"/><path d="M${rx-5} ${y+1}q5 -7 10 0"/></g>`;
-  const blush = (lx, rx, y) => `<ellipse cx="${lx}" cy="${y}" rx="6" ry="3.6" fill="#F59A8E" opacity=".55"/><ellipse cx="${rx}" cy="${y}" rx="6" ry="3.6" fill="#F59A8E" opacity=".55"/>`;
-  const parts = {
-    dog: `<g class="m-ear m-ear-l"><ellipse cx="30" cy="66" rx="14" ry="25" transform="rotate(22 30 66)" fill="#C98648"/></g>
-      <g class="m-ear m-ear-r"><ellipse cx="90" cy="66" rx="14" ry="25" transform="rotate(-22 90 66)" fill="#C98648"/></g>
-      <circle cx="60" cy="72" r="33" fill="#F5D9A6"/><ellipse cx="74" cy="56" rx="11" ry="9" fill="#E9B97A" opacity=".7"/>
-      <ellipse cx="60" cy="85" rx="17" ry="12.5" fill="#FFF4DF"/>
-      ${eyes(47, 73, 68)}${blush(40, 80, 80)}
-      <ellipse cx="60" cy="79" rx="5.8" ry="4.3" fill="#2A2118"/>
-      <path d="M60 83v4M53 88q7 6 14 0" fill="none" stroke="#2A2118" stroke-width="2.2" stroke-linecap="round"/>
-      <path class="m-tongue" d="M56 90q4 9 8 0z" fill="#F07A8A"/>`,
-    cat: `<g class="m-ear m-ear-l"><path d="M30 56 34 22 56 44z" fill="#E59A4C"/><path d="M35 48 37 31 49 43z" fill="#F7B9B0"/></g>
-      <g class="m-ear m-ear-r"><path d="M90 56 86 22 64 44z" fill="#E59A4C"/><path d="M85 48 83 31 71 43z" fill="#F7B9B0"/></g>
-      <circle cx="60" cy="72" r="33" fill="#F2AE62"/>
-      <path d="M52 42q8 6 16 0M50 50q10 6 20 0" fill="none" stroke="#D98A3D" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="60" cy="86" rx="15" ry="10.5" fill="#FFF1DE"/>
-      ${eyes(47, 73, 70)}${blush(40, 80, 81)}
-      <path d="M56 80h8l-4 4.5z" fill="#E7727F"/>
-      <path d="M60 84.5q-3 5 -7 3M60 84.5q3 5 7 3" fill="none" stroke="#2A2118" stroke-width="2" stroke-linecap="round"/>
-      <path d="M36 82h-14M37 87l-13 3M84 82h14M83 87l13 3" stroke="#8A6A4A" stroke-width="1.6" stroke-linecap="round"/>`,
-    rabbit: `<g class="m-ear m-ear-l"><ellipse cx="45" cy="28" rx="9.5" ry="25" transform="rotate(-8 45 28)" fill="#F1ECE4"/><ellipse cx="45" cy="30" rx="4.6" ry="17" transform="rotate(-8 45 30)" fill="#F7B9B0"/></g>
-      <g class="m-ear m-ear-r"><ellipse cx="75" cy="28" rx="9.5" ry="25" transform="rotate(8 75 28)" fill="#F1ECE4"/><ellipse cx="75" cy="30" rx="4.6" ry="17" transform="rotate(8 75 30)" fill="#F7B9B0"/></g>
-      <circle cx="60" cy="74" r="31" fill="#F1ECE4"/>
-      ${eyes(48, 72, 70)}${blush(41, 79, 82)}
-      <ellipse cx="60" cy="81" rx="4.5" ry="3.3" fill="#E7727F"/>
-      <path d="M60 84q-3 4 -6 2M60 84q3 4 6 2" fill="none" stroke="#2A2118" stroke-width="1.9" stroke-linecap="round"/>
-      <rect x="56.6" y="87" width="6.8" height="6" rx="1.5" fill="#fff" stroke="#D9D2C6"/><path d="M60 87v6" stroke="#D9D2C6"/>`,
-    other: `<g class="m-ear m-ear-l"><circle cx="36" cy="46" r="11" fill="#D9A066"/><circle cx="36" cy="46" r="5.5" fill="#F7B9B0"/></g>
-      <g class="m-ear m-ear-r"><circle cx="84" cy="46" r="11" fill="#D9A066"/><circle cx="84" cy="46" r="5.5" fill="#F7B9B0"/></g>
-      <circle cx="60" cy="74" r="32" fill="#E8B477"/>
-      <ellipse cx="42" cy="86" rx="12" ry="10" fill="#FFF1DE"/><ellipse cx="78" cy="86" rx="12" ry="10" fill="#FFF1DE"/>
-      <path d="M60 48v10" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".55"/>
-      ${eyes(48, 72, 70)}${blush(38, 82, 80)}
-      <ellipse cx="60" cy="80" rx="4" ry="3" fill="#B5636B"/>
-      <path d="M60 83q-3 4 -6 2M60 83q3 4 6 2" fill="none" stroke="#2A2118" stroke-width="1.9" stroke-linecap="round"/>`
-  };
+  const a = SP_PARTS[sp === 'other' ? 'rodent' : sp] || SP_PARTS.dog;
+  const ears = `<g class="m-ear m-ear-l">${a.earL}</g><g class="m-ear m-ear-r">${a.earR}</g>`;
+  const eyes = `<g class="m-eyes m-open">${spEyes(a)}</g>
+    <g class="m-happy" fill="none" stroke="${SP_INK}" stroke-width="2.2" stroke-linecap="round">${a.eyes.map(([x, y]) => `<path d="M${x - 3.4} ${y + 1.2}q3.4 -4.6 6.8 0"/>`).join('')}</g>`;
+  const head = (a.earsOnTop ? '' : ears) + a.head + (a.earsOnTop ? ears : '') + a.face + (a.tongue ? `<g class="m-tongue">${a.tongue}</g>` : '') + eyes;
   return `<svg class="m-svg ${happy ? 'happy' : ''}" viewBox="0 0 120 122" width="120" height="122" aria-hidden="true">
     <ellipse class="m-shadow" cx="60" cy="114" rx="30" ry="5" fill="#000" opacity=".18"/>
-    <g class="m-body">${parts[sp] || parts.dog}</g></svg>`;
+    <g class="m-body"><g transform="translate(8 9) scale(1.625)">${head}</g></g></svg>`;
 }
 const welBubble = () => WEL.name.trim() ? t('wel.hello', {name: esc(WEL.name.trim())}) : t('wel.ask');
 
@@ -135,7 +102,7 @@ function startBlock(){
 /* ---------- the whole welcome screen ---------- */
 function vWelcome(){
   if(!PL && !plErr) loadPlaces();
-  const sp = (k) => `<button class="wel-sp ${WEL.sp===k?'on':''}" onclick="welSpecies('${k}')" aria-pressed="${WEL.sp===k}"><span class="wel-sp-ic">${SPECIES[k]}</span>${k === 'other' ? t('wel.other') : t('species.' + k)}</button>`;
+  const sp = (k) => `<button class="wel-sp ${WEL.sp===k?'on':''}" onclick="welSpecies('${k}')" aria-pressed="${WEL.sp===k}"><span class="wel-sp-ic">${speciesIcon(k)}</span>${k === 'other' ? t('wel.other') : t('species.' + k)}</button>`;
   return `<div class="today welcome">
   <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${t('today.welcome')}</h1></div>
     ${themeBtn()}<button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${icon('user')}</button></div>
