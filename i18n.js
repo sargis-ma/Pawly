@@ -19,7 +19,7 @@ const I18N = {
     /* common */
     'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.delete': 'Удалить', 'common.deleteConfirm': 'Удалить эту запись?',
     'common.saved': 'Сохранено', 'common.tryAgain': 'Повторить', 'common.edit': 'Редактировать', 'common.optional': 'необязательно',
-    'common.shared': 'Общее', 'common.sharedAll': '🏠 Общее / все питомцы', 'common.allPets': 'Все питомцы',
+    'common.shared': 'Общее', 'common.sharedAll': 'Общее / все питомцы', 'common.allPets': 'Все питомцы',
     'common.addPetFirst': 'Сначала добавьте питомца', 'common.anyTime': 'Любое время',
 
     /* relative dates & ages */
@@ -51,7 +51,7 @@ const I18N = {
     'today.morning': 'Доброе утро', 'today.afternoon': 'Добрый день', 'today.evening': 'Добрый вечер',
     'today.next': 'Далее: {task} — {pet}', 'today.nextAt': 'Далее: {task} — {pet}, {time}', 'today.allDone': 'Все дела на сегодня сделаны 🎉',
     'today.statTasks': 'Задач выполнено сегодня', 'today.statWeek': 'Сроки в ближайшие 7 дней', 'today.statOverdue': 'Просрочено',
-    'today.statSpent': 'Потрачено в этом месяце', 'today.attention': '⚠️ Требует внимания',
+    'today.statSpent': 'Потрачено в этом месяце', 'today.attention': 'Требует внимания',
     'today.upcoming': 'Ближайшие 14 дней', 'today.addReminder': '+ Напоминание', 'today.nothing': 'Ничего не запланировано. Отдыхайте! 🌿',
     'today.markDone': 'Готово', 'today.logIt': 'Записать', 'today.due': 'Пора: {title}',
     'today.welcome': 'Добро пожаловать в Pawly 🐾', 'today.welcomeSub': 'Уход, здоровье и всё нужное для питомцев — в одном месте.',
@@ -107,7 +107,7 @@ const I18N = {
     'services.loadErrorHint': 'Проверьте интернет. Если вы открыли index.html как файл, откройте приложение по его веб-адресу.',
     'services.loading': 'Загружаем места…', 'services.search': 'Что ищете?',
     'services.allTypes': 'Все типы', 'services.allDistricts': 'Все районы', 'services.district': 'Район', 'services.noDistrict': 'Район не указан',
-    'services.openNow': '● Открыто сейчас', 'services.nearMe': '📍 Рядом со мной', 'services.nearMeOn': '📍 Рядом ✕', 'services.locating': '⏳ Определяем…',
+    'services.openNow': '● Открыто сейчас', 'services.nearMe': 'Рядом со мной', 'services.nearMeOn': 'Рядом ✕', 'services.locating': '⏳ Определяем…',
     'services.count': {one: '{n} место', few: '{n} места', many: '{n} мест', other: '{n} места'},
     'services.noMatch': 'Ничего не найдено.', 'services.clear': 'Сбросить фильтры', 'services.from': 'от {p}',
     'services.geoUnavailable': 'Геолокация недоступна на этом устройстве', 'services.sorted': 'Отсортировано по расстоянию',
@@ -116,7 +116,7 @@ const I18N = {
     'open.opensToday': 'Закрыто · откроется в {time}', 'open.opensTomorrow': 'Закрыто · откроется завтра в {time}', 'open.opensDay': 'Закрыто · откроется {day} в {time}',
     'open.short': 'Открыто', 'open.shortClosed': 'Закрыто',
     'map.loading': 'Загружаем карту…', 'map.offline': 'Для карты нужен интернет.', 'map.you': 'Вы здесь', 'map.attribution': 'участники',
-    'place.back': '← Все услуги', 'place.call': '📞 Позвонить', 'place.route': '🧭 Маршрут', 'place.book': '📅 Записаться', 'place.bookSoon': 'Онлайн-запись — скоро',
+    'place.back': '← Все услуги', 'place.call': 'Позвонить', 'place.route': 'Маршрут', 'place.book': 'Записаться', 'place.bookSoon': 'Онлайн-запись — скоро',
     'place.about': 'О месте', 'place.address': 'Адрес', 'place.phone': 'Телефон', 'place.hours': 'Часы работы', 'place.allDay': 'Круглосуточно, без выходных',
     'place.dayOff': 'Выходной', 'place.services': 'Услуги и цены', 'place.noServices': 'Услуги не указаны.',
     'place.priceOnRequest': 'цена уточняется', 'place.free': 'Бесплатно',
@@ -125,12 +125,12 @@ const I18N = {
 
     /* profile */
     'profile.title': 'Профиль', 'profile.back': '← Профиль', 'profile.expenses': 'Расходы', 'profile.expensesSub': 'Сколько стоят питомцы: по месяцам, категориям и питомцам',
-    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · ☁️ данные сохраняются в вашем аккаунте', 'sync.unsaved': 'Последние изменения ещё не сохранились в аккаунте (нет интернета?).\n\nОК — всё равно выйти (эти изменения пропадут с телефона).\nОтмена — остаться и попробовать позже.', 'sync.choose': 'В аккаунте уже есть питомцы: {names}.\n\nОК — загрузить данные из аккаунта.\nОтмена — оставить данные этого телефона (они заменят данные в аккаунте).',
+    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · данные сохраняются в вашем аккаунте', 'sync.unsaved': 'Последние изменения ещё не сохранились в аккаунте (нет интернета?).\n\nОК — всё равно выйти (эти изменения пропадут с телефона).\nОтмена — остаться и попробовать позже.', 'sync.choose': 'В аккаунте уже есть питомцы: {names}.\n\nОК — загрузить данные из аккаунта.\nОтмена — оставить данные этого телефона (они заменят данные в аккаунте).',
 
     /* expenses */
     'exp.title': 'Расходы', 'exp.sub': 'Сколько на самом деле стоят питомцы', 'exp.add': '+ Добавить расход',
     'exp.total': 'Всего за месяц', 'exp.purchases': 'Покупок', 'exp.vsPrev': 'К прошлому месяцу',
-    'exp.byCategory': 'По категориям', 'exp.byPet': 'По питомцам', 'exp.sharedRow': '🏠 Общее', 'exp.noneMonth': 'В этом месяце расходов нет.',
+    'exp.byCategory': 'По категориям', 'exp.byPet': 'По питомцам', 'exp.sharedRow': 'Общее', 'exp.noneMonth': 'В этом месяце расходов нет.',
     'exp.transactions': 'Операции', 'exp.noneLogged': 'За этот месяц расходов нет.',
 
     /* settings */
@@ -161,7 +161,7 @@ const I18N = {
     'age.d': {one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня'},
     'health.grooming': 'Груминг',
     'today.hello': '{greet}, {name}\u00a0👋', 'today.helloAnon': '{greet}\u00a0👋',
-    'today.birthday': '🎂 Сегодня день рождения!', 'today.addPhoto': '📷 Добавить фото',
+    'today.birthday': 'Сегодня день рождения!', 'today.addPhoto': 'Добавить фото',
     'today.prevPet': 'Предыдущий питомец', 'today.nextPet': 'Следующий питомец', 'today.showPet': 'Показать: {name}',
     'home.profile': 'Анкета', 'home.open': 'Открыть', 'home.bookings': 'Записи к услугам', 'home.reminders': 'Напоминания', 'home.all': 'Все',
     'home.book': 'Записаться', 'home.bookSub': 'Ветеринар, груминг, выгул', 'home.addReminder': 'Добавить', 'home.addReminderSub': 'Что не забыть сделать', 'glance.noFood': 'Не указано',
@@ -183,7 +183,7 @@ const I18N = {
     'theme.toDark': 'Включить тёмную тему', 'theme.toLight': 'Включить светлую тему',
     'pet.age': 'Возраст', 'pets.weightPill': 'Вес {v}', 'services.filters': 'Фильтры',
     'tile.weight': 'Вес', 'tile.task': 'Задача', 'tile.expense': 'Расход', 'tile.grooming': 'Груминг',
-    'form.photo': 'Фото', 'form.photoAdd': '📷 Выбрать фото', 'form.photoChange': 'Заменить фото', 'form.photoRemove': 'Убрать',
+    'form.photo': 'Фото', 'form.photoAdd': 'Выбрать фото', 'form.photoChange': 'Заменить фото', 'form.photoRemove': 'Убрать',
     'form.photoError': 'Не удалось открыть это фото',
     'common.storageFull': 'Не хватает места на устройстве — фото не сохранено. Попробуйте другое фото.',
 
@@ -225,7 +225,7 @@ const I18N = {
     'mk.signupTitle': 'Регистрация', 'mk.signinTitle': 'Вход', 'mk.signupBtn': 'Создать аккаунт', 'mk.signinBtn': 'Войти',
     'mk.signupIntro': 'С аккаунтом можно записываться в клиники и к мастерам, заказывать товары и оставлять отзывы.', 'mk.signinIntro': 'Войдите по почте и паролю.', 'legal.agree': 'Регистрируясь, вы принимаете <a href="privacy.html#ru" target="_blank" rel="noopener">условия и политику конфиденциальности</a>.', 'legal.link': 'Конфиденциальность и условия',
     'mk.yourName': 'Имя и фамилия', 'mk.email': 'Электронная почта', 'mk.password': 'Пароль (не меньше 6 символов)', 'mk.phone': 'Телефон',
-    'mk.iAm': 'Кто вы', 'mk.roleOwner': '🐾 Клиент — владелец питомца', 'mk.roleSpecialist': '🧑 Частный мастер — выгул, передержка, груминг…',
+    'mk.iAm': 'Кто вы', 'mk.roleOwner': 'Клиент — владелец питомца', 'mk.roleSpecialist': 'Частный мастер — выгул, передержка, груминг…',
     'mk.haveAccount': 'Уже есть аккаунт? Войти', 'mk.noAccount': 'Нет аккаунта? Зарегистрироваться',
     'mk.checkEmail': 'Мы отправили письмо — подтвердите почту и войдите', 'mk.welcome': 'Добро пожаловать, {name}!', 'mk.signedIn': 'Вы вошли как {name}', 'mk.signedOut': 'Вы вышли из аккаунта', 'mk.sessionEnded': 'Вход в аккаунт закончился. Войдите снова.',
     'mk.errExists': 'Аккаунт с такой почтой уже есть — войдите', 'mk.errLogin': 'Неверная почта или пароль', 'mk.errAuth': 'Сначала войдите в аккаунт',
@@ -258,7 +258,7 @@ const I18N = {
     'sp.all': 'Всем', 'sp.dog': 'Собакам', 'sp.cat': 'Кошкам', 'sp.bird': 'Птицам', 'sp.rodent': 'Грызунам', 'sp.fish': 'Рыбкам', 'sp.reptile': 'Рептилиям',
     'os.new': 'Новый', 'os.confirmed': 'Собирается', 'os.delivering': 'Курьер в пути', 'os.delivered': 'Доставлен', 'os.cancelled': 'Отменён',
     'sh.title': 'Магазин', 'sh.sub': 'Корм, лакомства, игрушки, одежда и всё для питомцев — с доставкой', 'sh.search': 'Что ищете для питомца?', 'sh.allCats': 'Всё',
-    'sh.sortPopular': 'Популярные', 'sh.sortCheap': 'Дешевле', 'sh.sortDear': 'Дороже', 'sh.sortNew': 'Новинки', 'sh.sale': '🏷 Скидки',
+    'sh.sortPopular': 'Популярные', 'sh.sortCheap': 'Дешевле', 'sh.sortDear': 'Дороже', 'sh.sortNew': 'Новинки', 'sh.sale': 'Скидки',
     'sh.count': {one: '{n} товар', few: '{n} товара', many: '{n} товаров', other: '{n} товара'},
     'sh.fPet': 'Для кого', 'sh.fCat': 'Категория', 'sh.fSort': 'Сортировка', 'sh.fShow': 'Показать {c}', 'sh.fReset': 'Сбросить', 'sh.fRemove': 'Убрать фильтр',
     'sh.noMatch': 'Ничего не нашли. Попробуйте другую категорию.', 'sh.toCart': 'В корзину', 'sh.inCart': 'В корзине', 'sh.chooseSize': 'Выбрать размер',
@@ -297,7 +297,7 @@ const I18N = {
     'sh.stockN': 'Остаток: {n} шт.', 'sh.stockAny': 'Без учёта остатка', 'sh.noProductsYet': 'Добавьте первый товар — после этого магазин откроется для покупателей.',
     'sh.shopReviews': 'Отзывы о магазине',
 
-    'mk.accountType': 'Тип аккаунта', 'mk.roleCompany': '🏢 Компания — зоомагазин, ветклиника, салон, гостиница',
+    'mk.accountType': 'Тип аккаунта', 'mk.roleCompany': 'Компания — зоомагазин, ветклиника, салон, гостиница',
     'mk.roleShort.owner': 'Клиент', 'mk.roleShort.specialist': 'Частный мастер', 'mk.roleShort.company': 'Компания',
     'mk.roleHint.owner': 'Записывайтесь к мастерам и в клиники, покупайте товары для питомцев.',
     'mk.roleHint.specialist': 'Вы работаете сами: выгул, передержка, груминг, дрессировка. Клиенты записываются к вам.',
@@ -397,7 +397,7 @@ const I18N = {
 
     'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.deleteConfirm': 'Delete this item?',
     'common.saved': 'Saved', 'common.tryAgain': 'Try again', 'common.edit': 'Edit', 'common.optional': 'optional',
-    'common.shared': 'Shared', 'common.sharedAll': '🏠 Shared / all pets', 'common.allPets': 'All pets',
+    'common.shared': 'Shared', 'common.sharedAll': 'Shared / all pets', 'common.allPets': 'All pets',
     'common.addPetFirst': 'Add a pet first', 'common.anyTime': 'Any time',
 
     'rel.today': 'Today', 'rel.tomorrow': 'Tomorrow', 'rel.yesterday': 'Yesterday',
@@ -425,7 +425,7 @@ const I18N = {
     'today.morning': 'Good morning', 'today.afternoon': 'Good afternoon', 'today.evening': 'Good evening',
     'today.next': 'Next up: {task} for {pet}', 'today.nextAt': 'Next up: {task} for {pet} at {time}', 'today.allDone': 'Every task is done for today 🎉',
     'today.statTasks': 'Care tasks done today', 'today.statWeek': 'Due in the next 7 days', 'today.statOverdue': 'Overdue',
-    'today.statSpent': 'Spent this month', 'today.attention': '⚠️ Needs attention',
+    'today.statSpent': 'Spent this month', 'today.attention': 'Needs attention',
     'today.upcoming': 'Coming up · next 14 days', 'today.addReminder': '+ Reminder', 'today.nothing': 'Nothing scheduled. Enjoy the quiet! 🌿',
     'today.markDone': 'Mark done', 'today.logIt': 'Log it', 'today.due': '{title} due',
     'today.welcome': 'Welcome to Pawly 🐾', 'today.welcomeSub': "Your pets' care, health and needs in one place.",
@@ -477,7 +477,7 @@ const I18N = {
     'services.loadErrorHint': 'Check your connection — or if you opened index.html as a file, open the app from its web address instead.',
     'services.loading': 'Loading places…', 'services.search': 'What are you looking for?',
     'services.allTypes': 'All types', 'services.allDistricts': 'All districts', 'services.district': 'District', 'services.noDistrict': 'District not specified',
-    'services.openNow': '● Open now', 'services.nearMe': '📍 Near me', 'services.nearMeOn': '📍 Near me ✕', 'services.locating': '⏳ Locating…',
+    'services.openNow': '● Open now', 'services.nearMe': 'Near me', 'services.nearMeOn': 'Near me ✕', 'services.locating': '⏳ Locating…',
     'services.count': {one: '{n} place', other: '{n} places'},
     'services.noMatch': 'No places match.', 'services.clear': 'Clear filters', 'services.from': 'from {p}',
     'services.geoUnavailable': 'Location is not available on this device', 'services.sorted': 'Sorted by distance from you',
@@ -486,7 +486,7 @@ const I18N = {
     'open.opensToday': 'Closed · opens {time}', 'open.opensTomorrow': 'Closed · opens tomorrow {time}', 'open.opensDay': 'Closed · opens {day} {time}',
     'open.short': 'Open now', 'open.shortClosed': 'Closed',
     'map.loading': 'Loading map…', 'map.offline': 'The map needs an internet connection.', 'map.you': 'You are here', 'map.attribution': 'contributors',
-    'place.back': '← All services', 'place.call': '📞 Call', 'place.route': '🧭 Directions', 'place.book': '📅 Book', 'place.bookSoon': 'Online booking is coming soon',
+    'place.back': '← All services', 'place.call': 'Call', 'place.route': 'Directions', 'place.book': 'Book', 'place.bookSoon': 'Online booking is coming soon',
     'place.about': 'About', 'place.address': 'Address', 'place.phone': 'Phone', 'place.hours': 'Opening hours', 'place.allDay': 'Open 24 hours, every day',
     'place.dayOff': 'Closed', 'place.services': 'Services & prices', 'place.noServices': 'No services listed.',
     'place.priceOnRequest': 'Price on request', 'place.free': 'Free',
@@ -494,11 +494,11 @@ const I18N = {
     'place.updated': 'Prices updated {date} · may change, check with the place.',
 
     'profile.title': 'Profile', 'profile.back': '← Profile', 'profile.expenses': 'Expenses', 'profile.expensesSub': 'What your pets cost: by month, category and pet',
-    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · ☁️ your data is saved to your account', 'sync.unsaved': 'Your latest changes are not saved to your account yet (no internet?).\n\nOK: sign out anyway (these changes will be lost on this phone).\nCancel: stay signed in and try later.', 'sync.choose': 'Your account already has pets: {names}.\n\nOK: load the data from your account.\nCancel: keep this phone\'s data (it will replace the account copy).',
+    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · your data is saved to your account', 'sync.unsaved': 'Your latest changes are not saved to your account yet (no internet?).\n\nOK: sign out anyway (these changes will be lost on this phone).\nCancel: stay signed in and try later.', 'sync.choose': 'Your account already has pets: {names}.\n\nOK: load the data from your account.\nCancel: keep this phone\'s data (it will replace the account copy).',
 
     'exp.title': 'Expenses', 'exp.sub': 'Know what your pets really cost', 'exp.add': '+ Add expense',
     'exp.total': 'Total this month', 'exp.purchases': 'Purchases', 'exp.vsPrev': 'vs. previous month',
-    'exp.byCategory': 'By category', 'exp.byPet': 'By pet', 'exp.sharedRow': '🏠 Shared', 'exp.noneMonth': 'No spending this month.',
+    'exp.byCategory': 'By category', 'exp.byPet': 'By pet', 'exp.sharedRow': 'Shared', 'exp.noneMonth': 'No spending this month.',
     'exp.transactions': 'Transactions', 'exp.noneLogged': 'No expenses logged for this month.',
 
     'settings.title': 'Settings', 'settings.sub': 'Your data is stored privately on this device.', 'settings.prefs': 'Preferences',
@@ -524,7 +524,7 @@ const I18N = {
     'age.y': {one: '{n} year', other: '{n} years'}, 'age.m': {one: '{n} month', other: '{n} months'}, 'age.d': {one: '{n} day', other: '{n} days'},
     'health.grooming': 'Grooming',
     'today.hello': '{greet}, {name}\u00a0👋', 'today.helloAnon': '{greet}\u00a0👋',
-    'today.birthday': '🎂 Happy birthday today!', 'today.addPhoto': '📷 Add photo',
+    'today.birthday': 'Happy birthday today!', 'today.addPhoto': 'Add photo',
     'today.prevPet': 'Previous pet', 'today.nextPet': 'Next pet', 'today.showPet': 'Show {name}',
     'home.profile': 'Profile', 'home.open': 'Open', 'home.bookings': 'Service bookings', 'home.reminders': 'Reminders', 'home.all': 'All',
     'home.book': 'Book', 'home.bookSub': 'Vet, grooming, walks', 'home.addReminder': 'Add', 'home.addReminderSub': 'Something not to forget', 'glance.noFood': 'Not set',
@@ -545,7 +545,7 @@ const I18N = {
     'theme.toDark': 'Switch to dark theme', 'theme.toLight': 'Switch to light theme',
     'pet.age': 'Age', 'pets.weightPill': 'Weight {v}', 'services.filters': 'Filters',
     'tile.weight': 'Weight', 'tile.task': 'Task', 'tile.expense': 'Expense', 'tile.grooming': 'Grooming',
-    'form.photo': 'Photo', 'form.photoAdd': '📷 Choose photo', 'form.photoChange': 'Change photo', 'form.photoRemove': 'Remove',
+    'form.photo': 'Photo', 'form.photoAdd': 'Choose photo', 'form.photoChange': 'Change photo', 'form.photoRemove': 'Remove',
     'form.photoError': "Couldn't open this photo",
     'common.storageFull': 'Not enough space on this device — the photo was not saved. Try another photo.',
 
@@ -586,7 +586,7 @@ const I18N = {
     'mk.signupTitle': 'Create account', 'mk.signinTitle': 'Sign in', 'mk.signupBtn': 'Create account', 'mk.signinBtn': 'Sign in',
     'mk.signupIntro': 'With an account you can book clinics and masters, order products and leave reviews.', 'mk.signinIntro': 'Sign in with your email and password.', 'legal.agree': 'By signing up you accept the <a href="privacy.html#en" target="_blank" rel="noopener">terms and privacy policy</a>.', 'legal.link': 'Privacy and terms',
     'mk.yourName': 'Full name', 'mk.email': 'Email', 'mk.password': 'Password (at least 6 characters)', 'mk.phone': 'Phone',
-    'mk.iAm': 'I am', 'mk.roleOwner': '🐾 Client — pet owner', 'mk.roleSpecialist': '🧑 Private master — walking, sitting, grooming…',
+    'mk.iAm': 'I am', 'mk.roleOwner': 'Client — pet owner', 'mk.roleSpecialist': 'Private master — walking, sitting, grooming…',
     'mk.haveAccount': 'Already have an account? Sign in', 'mk.noAccount': 'No account yet? Create one',
     'mk.checkEmail': 'We sent you an email — confirm it, then sign in', 'mk.welcome': 'Welcome, {name}!', 'mk.signedIn': 'Signed in as {name}', 'mk.signedOut': 'Signed out', 'mk.sessionEnded': 'Your sign-in has ended. Please sign in again.',
     'mk.errExists': 'An account with this email already exists — sign in', 'mk.errLogin': 'Wrong email or password', 'mk.errAuth': 'Please sign in first',
@@ -618,7 +618,7 @@ const I18N = {
     'sp.all': 'All pets', 'sp.dog': 'Dogs', 'sp.cat': 'Cats', 'sp.bird': 'Birds', 'sp.rodent': 'Rodents', 'sp.fish': 'Fish', 'sp.reptile': 'Reptiles',
     'os.new': 'New', 'os.confirmed': 'Being packed', 'os.delivering': 'Out for delivery', 'os.delivered': 'Delivered', 'os.cancelled': 'Cancelled',
     'sh.title': 'Shop', 'sh.sub': 'Food, treats, toys, clothes and everything for pets — delivered', 'sh.search': 'What does your pet need?', 'sh.allCats': 'All',
-    'sh.sortPopular': 'Popular', 'sh.sortCheap': 'Cheapest', 'sh.sortDear': 'Priciest', 'sh.sortNew': 'New', 'sh.sale': '🏷 On sale',
+    'sh.sortPopular': 'Popular', 'sh.sortCheap': 'Cheapest', 'sh.sortDear': 'Priciest', 'sh.sortNew': 'New', 'sh.sale': 'On sale',
     'sh.count': {one: '{n} product', other: '{n} products'},
     'sh.fPet': 'For', 'sh.fCat': 'Category', 'sh.fSort': 'Sort by', 'sh.fShow': 'Show {c}', 'sh.fReset': 'Reset', 'sh.fRemove': 'Remove filter',
     'sh.noMatch': 'Nothing found. Try another category.', 'sh.toCart': 'Add to cart', 'sh.inCart': 'In cart', 'sh.chooseSize': 'Choose size',
@@ -657,7 +657,7 @@ const I18N = {
     'sh.stockN': 'Stock: {n}', 'sh.stockAny': 'Stock not tracked', 'sh.noProductsYet': 'Add your first product — then your shop opens to buyers.',
     'sh.shopReviews': 'Shop reviews',
 
-    'mk.accountType': 'Account type', 'mk.roleCompany': '🏢 Company — pet store, vet clinic, salon, hotel',
+    'mk.accountType': 'Account type', 'mk.roleCompany': 'Company — pet store, vet clinic, salon, hotel',
     'mk.roleShort.owner': 'Client', 'mk.roleShort.specialist': 'Private master', 'mk.roleShort.company': 'Company',
     'mk.roleHint.owner': 'Book masters and clinics, buy products for your pets.',
     'mk.roleHint.specialist': 'You work on your own: walking, sitting, grooming, training. Clients book you.',
