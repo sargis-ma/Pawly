@@ -648,3 +648,23 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .ask{border:1px solid var(--line)}}
 @media (max-width:420px){.ask-acts{flex-direction:column-reverse}}
 @media (prefers-reduced-motion:reduce){.ask-bg,.ask{transition:none}}
+
+/* ---------- pastel only marks service categories (.ux-profile rule) ----------
+   Cards, tiles, pet cards, product photos and avatars sit on plain surfaces with a hairline;
+   the --p-* tones stay on category marks: category chips (.chip.cat .ci), place avatars and map pins.
+   Icons inside neutral tiles use the one accent; warnings use a red outline, not a red fill. */
+.card[class*="tone-"],.gl[class*="tone-"],.tile[class*="tone-"],.pcard,.nudge,.nudge:nth-child(n),.news-i,.news-i.moved{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+.card.tone-red,.gl.tone-red,.nudge.urgent,.news-i.declined{background:var(--surface);border:1.5px solid var(--danger)}
+.gl-ic,.tile .ti,.nudge .ic,.news-ic{color:var(--accent)}
+.gl.tone-red .gl-ic,.gl.tone-red .gl-label,.nudge.urgent .ic,.news-i.declined .news-ic{color:var(--danger)}
+.news-i:not(.declined):not(.moved) .news-ic{color:var(--ok)}.news-i.moved .news-ic{color:var(--warn)}
+.nudge .ic,.news-ic,.tile .ti,.gl-done{background:var(--surface2)}
+.pcard .pc-media,.pcard .pc-pill{background:var(--surface2)}
+.pimg[class*="tone-"],.pbig[class*="tone-"],.cimg[class*="tone-"]{background:var(--surface2)}
+.avatar,.avatar[class*="tone-"]{background:var(--surface2)}.avatar.initial,.avatar[class*="tone-"]{color:var(--accent)}
+.placecard .avatar{background:var(--tone)}
+.slide,.pethero{background:var(--accent-soft)}
+.card .pill.white,.gl .pill.white{background:var(--surface2)}
+.demo-note{background:var(--surface2);border:1px solid var(--line)}
+.favbtn.on{background:var(--surface)}
+.pill.role-owner{background:var(--surface2)}
