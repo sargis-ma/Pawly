@@ -354,7 +354,7 @@ function vToday(){
 }
 function petSlide(p){
   const src = photoSrc(p), age = p.birthday ? exactAge(p.birthday) : '';
-  return `<div class="slide ${src?'has-photo':''}" onclick="go('pets','${p.id}')">
+  return `<div class="slide ${src?'has-photo':''}" data-pet="${p.id}" onclick="go('pets','${p.id}')">
     ${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<div class="slide-emoji">${speciesIcon(p.species)}</div><button class="btn sm slide-photo" onclick="event.stopPropagation();editPet('${p.id}')">${t('today.addPhoto')}</button>`}
     <div class="slide-info">${isBirthday(p.birthday) ? `<span class="bday">${t('today.birthday')}</span>` : ''}<div class="slide-name">${esc(p.name)}</div><div class="slide-age">${esc(age || speciesLabel(p))}</div></div>
   </div>`;
@@ -396,7 +396,7 @@ function dayCard(p){
   const rems = S.reminders.filter(r => !r.done && (r.petId===p.id || !r.petId)).sort((a,b) => (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
   const rTiles = rems.slice(0, 3).map(r => { const late = r.date < td;
     return `<div class="gl tone-${late ? 'red' : 'cream'}" role="button" tabindex="0" onclick="editReminder('${r.id}')"><span class="gl-ic">${ic('calendar')}</span><span class="gl-label">${rel(r.date)}${r.time ? ', ' + fmtTime(r.time) : ''}</span><span class="gl-val">${esc(r.title)}</span><span class="gl-sub">${r.petId ? esc(p.name) : t('common.allPets')}</span>
-      <button class="gl-done" onclick="event.stopPropagation();completeReminder('${r.id}')" aria-label="${t('today.markDone')}">✓</button></div>`; }).join('');
+      <button class="gl-done" onclick="event.stopPropagation();d3Flip(this.closest('.gl'),()=>completeReminder('${r.id}'))" aria-label="${t('today.markDone')}">✓</button></div>`; }).join('');
   const remAdd = `<button class="gl gl-add" onclick="editReminder(null,'${p.id}')"><span class="gl-ic">＋</span><span class="gl-val">${t('home.addReminder')}</span><span class="gl-sub">${t('home.addReminderSub')}</span></button>`;
   const allLink = (to, n) => `<button class="btn ghost sm" onclick="go('${to}')">${t('home.all')}${n > 3 ? ' · ' + n : ''} ›</button>`;
   return homeSection(t('home.profile'), `<button class="btn ghost sm" onclick="go('pets','${p.id}')">${t('home.open')} ›</button>`, `<div class="htiles">${profile}</div>`)
@@ -546,7 +546,7 @@ function vPet(p){
   const od = dueItems(0).filter(i => i.type==='health' && i.petId===p.id && i.date < todayISO()).length;
   const src = photoSrc(p), id = p.id;
   const tile = (ic, tone, label, act) => `<button class="tile tone-${tone}" onclick="${act}"><span class="ti">${icon(ic,26)}</span>${label}</button>`;
-  return `<div class="pethero">${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<span class="hero-emoji">${speciesIcon(p.species)}</span>`}
+  return `<div class="pethero" data-pet="${p.id}">${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<span class="hero-emoji">${speciesIcon(p.species)}</span>`}
     <button class="iconbtn hero-back" onclick="go('pets')" aria-label="${t('pet.back')}">${icon('chevL')}</button>
     <button class="iconbtn hero-edit" onclick="editPet('${id}')" aria-label="${t('pet.editProfile')}">${icon('pencil')}</button></div>
   <div style="margin:18px 0 16px"><h1>${esc(p.name)}</h1><p class="sub" style="margin:0">${esc(speciesLabel(p))}${p.birthday ? ` · ${exactAge(p.birthday)}` : ''}</p></div>

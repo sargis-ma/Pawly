@@ -681,3 +681,17 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 .sheet.has-x .ap-status{padding-top:8px}
 /* toast: one wide line instead of a tall oval */
 .toast{width:max-content;max-width:min(440px,calc(100% - 32px));border-radius:16px}
+/* ---------- 3D moments (depth.js): transform/opacity only, off with reduced motion ---------- */
+.slide-emoji .sp-ic,.hero-emoji .sp-ic{animation:d3float 7s ease-in-out infinite;transform-origin:50% 60%}
+@keyframes d3float{0%,100%{transform:perspective(600px) rotateY(-12deg) rotateX(4deg) translateY(0)}50%{transform:perspective(600px) rotateY(12deg) rotateX(-3deg) translateY(-7px)}}
+.sp-ic.d3-unfold{animation:d3unfold 1s cubic-bezier(.2,.9,.3,1.15) both,d3float 7s ease-in-out 1s infinite}
+@keyframes d3unfold{0%{transform:perspective(600px) rotateX(-95deg) scale(.55);opacity:0}40%{opacity:1}70%{transform:perspective(600px) rotateX(14deg) scale(1.05)}100%{transform:perspective(600px) rotateX(0) scale(1)}}
+.hero-emoji{cursor:pointer;transition:transform .3s ease-out;-webkit-tap-highlight-color:transparent}
+.sp-ic.d3-spin{animation:d3spin .9s cubic-bezier(.3,.8,.3,1) both,d3float 7s ease-in-out .9s infinite}
+@keyframes d3spin{0%{transform:perspective(600px) rotateY(0) scale(1)}50%{transform:perspective(600px) rotateY(200deg) scale(1.08)}100%{transform:perspective(600px) rotateY(360deg) scale(1)}}
+.mascot{transition:transform .3s ease-out}
+.mascot.flip .m-svg{animation:m-flip .6s cubic-bezier(.25,1.3,.5,1)}
+@keyframes m-flip{0%{transform:perspective(500px) rotateY(-110deg);opacity:.2}100%{transform:perspective(500px) rotateY(0);opacity:1}}
+.gl.d3-flip{animation:d3away .4s cubic-bezier(.5,0,.75,.4) forwards;pointer-events:none}
+@keyframes d3away{0%{transform:perspective(700px) rotateY(0)}100%{transform:perspective(700px) rotateY(-95deg) scale(.92);opacity:0}}
+@media (prefers-reduced-motion:reduce){.slide-emoji .sp-ic,.hero-emoji .sp-ic,.sp-ic.d3-unfold,.sp-ic.d3-spin,.mascot.flip .m-svg,.gl.d3-flip{animation:none}.mascot,.hero-emoji{transition:none}}
