@@ -546,3 +546,75 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 @keyframes swipeIn{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes swipeInFwd{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){html[data-swipe] main{animation:none}.swipe-tip{transition:none}}
+
+/* ---------- welcome on Home (welcome.js): mascot, species, name, first steps ---------- */
+.wel-hero{background:var(--nav);color:#fff;border-radius:30px;padding:22px 20px 20px;box-shadow:var(--shadow)}
+.wel-meet{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.mascot{flex:none;border:0;background:none;padding:0;cursor:pointer;width:120px;height:122px;-webkit-tap-highlight-color:transparent}
+.mascot:focus-visible{outline-color:#fff;border-radius:20px}
+.m-svg{display:block;overflow:visible}
+.m-body{animation:m-bob 3.2s ease-in-out infinite;transform-origin:60px 110px}
+.m-shadow{animation:m-shadow 3.2s ease-in-out infinite;transform-origin:60px 114px}
+.m-eyes{animation:m-blink 4.2s infinite;transform-box:fill-box;transform-origin:center}
+.m-happy{display:none}.m-svg.happy .m-happy{display:inline}.m-svg.happy .m-open{display:none}
+.m-ear{transform-box:fill-box}
+.m-ear-l{transform-origin:100% 0;animation:m-ear 2.6s ease-in-out infinite}
+.m-ear-r{transform-origin:0 0;animation:m-ear 2.6s ease-in-out infinite reverse}
+.m-svg.happy .m-ear-l,.m-svg.happy .m-ear-r{animation-duration:.9s}
+.m-tongue{display:none}.m-svg.happy .m-tongue{display:inline}
+.mascot.pop .m-svg{animation:m-pop .45s cubic-bezier(.3,1.6,.5,1)}
+.mascot.boing .m-svg{animation:m-boing .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes m-bob{50%{transform:translateY(-4px)}}
+@keyframes m-shadow{50%{transform:scaleX(.86);opacity:.12}}
+@keyframes m-blink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}
+@keyframes m-ear{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+@keyframes m-pop{0%{transform:scale(.6);opacity:.3}100%{transform:scale(1);opacity:1}}
+@keyframes m-boing{0%{transform:translateY(0)}35%{transform:translateY(-16px) scale(1.04,.96)}70%{transform:translateY(0) scale(1.06,.92)}100%{transform:none}}
+.wel-bubble{position:relative;flex:1;min-width:0;background:#fff;color:#1F1D1A;border-radius:20px;padding:14px 16px;font-weight:800;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.wel-bubble::before{content:'';position:absolute;left:-9px;top:50%;margin-top:-9px;border:9px solid transparent;border-right-color:#fff;border-left:0}
+.wel-q{display:block;font-weight:750;font-size:15px;margin:12px 0 8px;color:#fff}
+.wel-sps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wel-sp{display:flex;flex-direction:column;align-items:center;gap:2px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:18px;padding:10px 2px;font-weight:700;font-size:13.5px;cursor:pointer;min-width:0;transition:background .15s,transform .1s}
+.wel-sp:active{transform:scale(.95)}
+.wel-sp-ic{font-size:22px;line-height:1.1}
+.wel-sp.on{background:var(--nav-active);color:var(--nav-active-ink);border-color:var(--nav-active)}
+.wel-input{width:100%;border:0;border-radius:18px;padding:15px 18px;font-size:16px;background:#fff;color:#1F1D1A;outline:none}
+.wel-input::placeholder{color:#8B867C}
+.wel-input:focus-visible{box-shadow:0 0 0 3px var(--mustard)}
+.wel-input.shake{animation:wel-shake .4s;box-shadow:0 0 0 3px var(--mustard)}
+@keyframes wel-shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.wel-create{display:block;width:100%;margin-top:12px;border:0;border-radius:99px;padding:15px;background:var(--nav-active);color:var(--nav-active-ink);font-weight:800;font-size:16px;cursor:pointer;transition:transform .1s}
+.wel-create:active{transform:scale(.98)}
+.wel-more{display:block;margin:10px auto 0;border:0;background:none;color:#fff;opacity:.85;font-weight:650;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
+.welcome .block>h2,.wel-start h2{margin:0 0 12px}
+.wel-seg{display:flex;width:100%;margin-bottom:12px}
+.wel-seg button{flex:1;justify-content:center;padding:11px 6px;font-size:14.5px}
+.wel-tiles .gl{min-height:118px}
+.wel-chips{margin-bottom:12px}
+.wel-chips .chip{flex:none}
+.wel-mapcard{padding:0;overflow:hidden}
+.wel-map,.wel-map.leaflet-container{height:210px;background:var(--surface2);z-index:0}
+.wel-map .empty{padding:80px 10px}
+.wel-places{padding:6px 8px 0}
+.wel-place{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:16px;cursor:pointer}
+.wel-place+.wel-place{border-top:1px solid var(--line)}
+.wel-place:hover{background:var(--surface2)}
+.wel-place .t{font-weight:750}
+.wel-open{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.wel-open .pill{font-size:12px}.wel-place>.icon{color:var(--muted)}
+.wel-pin.pin{width:32px;height:32px;border-width:2px;flex:none;box-shadow:none;cursor:inherit}
+.wel-mapcard .btn.full{margin:4px 0 8px}
+.wel-start{position:relative;padding:20px}
+.wel-start-h{gap:14px;align-items:center;margin-bottom:14px}
+.wel-start-h h2{margin:0 0 2px}.wel-start-h p{margin:0}
+.wel-start-x{position:absolute;top:12px;right:12px}
+.wel-ring{position:relative;width:64px;height:64px;flex:none}
+.wel-ring svg{display:block}.wel-ring circle{transition:stroke-dashoffset .6s}
+.wel-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:15px}
+.wel-step{display:flex;align-items:center;gap:12px;width:100%;border:0;background:var(--surface2);border-radius:18px;padding:14px 14px;margin-top:8px;font-weight:700;font-size:15px;text-align:left;cursor:pointer;color:var(--text)}
+.wel-check{width:26px;height:26px;border-radius:50%;background:var(--surface);border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:14px;font-weight:900}
+.wel-step.done{color:var(--muted)}.wel-step.done .grow{text-decoration:line-through}
+.wel-step.done .wel-check{background:var(--ok);border-color:var(--ok);color:#fff}
+.wel-step .icon{color:var(--muted)}
+@media (max-width:360px){.wel-hero{padding:18px 14px}.mascot{width:96px;height:98px}.m-svg{width:96px;height:98px}.wel-bubble{font-size:15.5px;padding:12px}.wel-sp{font-size:12.5px}}
+@media (min-width:761px){.wel-tiles.htiles{grid-template-columns:repeat(4,1fr)}.wel-map{height:280px}}
+@media (prefers-reduced-motion:reduce){.m-body,.m-shadow,.m-eyes,.m-ear-l,.m-ear-r{animation:none}.wel-input.shake{animation:none}}

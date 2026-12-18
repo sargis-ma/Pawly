@@ -53,8 +53,15 @@ const main = page => page.evaluate(() => document.getElementById('main').innerTe
   await page.evaluate(() => { localStorage.clear(); S = {settings:{unit:'kg',currency:'֏',lang:'ru'}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save(); go('today'); });
   await page.waitForTimeout(300);
   const emptyText = await main(page);
-  check('Пустой экран Главной предлагает добавить питомца', 'high', /Добавить питомца/i.test(emptyText), emptyText.slice(0, 120));
-  await page.click('text=Добавить питомца');
+  check('Пустой экран Главной предлагает добавить питомца', 'high', /Создать анкету питомца/i.test(emptyText), emptyText.slice(0, 120));
+  // welcome: «Создать анкету» without a name only asks for it; name + species create the pet in one tap
+  await page.click('.wel-create'); await page.waitForTimeout(300);
+  check('Без имени питомец не создаётся, маскот просит имя', 'high', (await page.evaluate(() => S.pets.length)) === 0 && /напишите моё имя/i.test(await main(page)));
+  await page.click('.wel-sp:nth-child(2)'); await page.fill('#welName', 'Мурка'); await page.click('.wel-create'); await page.waitForTimeout(800);
+  check('Имя + вид создают питомца с Главной в одно касание', 'high', await page.evaluate(() => S.pets.length === 1 && S.pets[0].name === 'Мурка' && S.pets[0].species === 'cat'));
+  check('После первого питомца на Главной видно «С чего начать» 1/3', 'medium', /С чего начать[\s\S]*1\/3|1\/3[\s\S]*С чего начать/.test(await main(page)));
+  await page.evaluate(() => { S.pets = []; save(); go('today'); }); await page.waitForTimeout(300);
+  await page.click('text=Заполнить подробную анкету');
   await page.fill('#frm [name=name]', 'Рекс ' + XSS);
   await page.selectOption('#frm [name=species]', 'dog');
   await page.fill('#frm [name=birthday]', '2022-05-01');
