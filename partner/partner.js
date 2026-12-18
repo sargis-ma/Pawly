@@ -28,11 +28,11 @@ const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch(e){ return {}; } };
 const prefs = Object.assign({sound: true}, loadPrefs());
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-const SPECIES = {dog:'🐕', cat:'🐈', bird:'🦜', rabbit:'🐇', fish:'🐠', reptile:'🦎', rodent:'🐹', other:'🐾'};
-const sp = k => SPECIES[k] ? [SPECIES[k], t('sp.' + k)] : [SPECIES.other, t('sp.other')];
+// species: origami icons from ../species.js; other icons: line icons from ../icons.js (ic = 1em, icon = px)
+const sp = k => SPECIES_KEYS.includes(k) ? [speciesIcon(k), t('sp.' + k)] : [speciesIcon('other'), t('sp.other')];
 const STATUS = {requested:'new', accepted:'ok', declined:'no', cancelled:'off', completed:'done', no_show:'miss'};
-const CAT_IC = {vet:'🩺', grooming:'✂️', hotel:'🏨', training:'🎓', visits:'🏠', other:'🐾'};
-const catName = k => CAT_IC[k] ? `${CAT_IC[k]} ${t('cat.' + k)}` : k;
+const CAT_IC = {vet:'stetho', grooming:'scissors', hotel:'bed', training:'cap', visits:'home', other:'paw'};   // icon names
+const catName = k => CAT_IC[k] ? t('cat.' + k) : k;
 const DURATIONS = [10,15,20,30,45,60,90,120,180,240];
 const SLOTS = Array.from({length: 27}, (_, i) => { const m = 8 * 60 + i * 30; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; });
 const declineReasons = () => [t('dr.1'), t('dr.2'), t('dr.3'), t('dr.4')];
@@ -408,7 +408,7 @@ function openAdd(pre = {}){
       <div class="two"><label class="fld"><span>${t('ad.name')}</span><input name="name" maxlength="60" required autofocus value="${esc(pre.name || '')}"></label>
         <label class="fld"><span>${t('ad.phone')}</span><input name="phone" type="tel" maxlength="30" inputmode="tel" placeholder="+374 …" value="${esc(pre.phone || '')}"></label></div>
       <div class="two"><label class="fld"><span>${t('ad.pet')}</span><input name="pet" maxlength="60" value="${esc(pre.pet || '')}"></label>
-        <label class="fld"><span>${t('ad.species')}</span><select name="species">${Object.keys(SPECIES).map(k => `<option value="${k}" ${k === (pre.species || 'dog') ? 'selected' : ''}>${SPECIES[k]} ${t('sp.' + k)}</option>`).join('')}</select></label></div>
+        <label class="fld"><span>${t('ad.species')}</span><select name="species">${SPECIES_KEYS.map(k => `<option value="${k}" ${k === (pre.species || 'dog') ? 'selected' : ''}>${t('sp.' + k)}</option>`).join('')}</select></label></div>
       ${staffList().length ? `<label class="fld"><span>${t('stf.who')}</span>${staffSelect('staff', pre.staff || (P.staffF !== 'all' && P.staffF !== 'none' ? P.staffF : ''), t('stf.any'), 'markBusy(this.form)')}</label>` : ''}
       <label class="fld"><span>${t('ad.svc')}</span><select name="service">${P.services.map(x => `<option value="${x.id}">${esc(x.name)}${x.price != null ? ' · ' + money(x.price) : ''}</option>`).join('')}</select></label>
       <label class="fld"><span>${t('rs.date')}</span><input type="date" name="date" value="${day}" required onchange="markBusy(this.form)"></label>
@@ -445,7 +445,7 @@ function vClients(){
   const list = clientList(), shown = list.filter(c => !q || c.name.toLowerCase().includes(q) || [...c.pets.keys()].some(p => p.toLowerCase().includes(q)) || (qd.length > 2 && c.phone.replace(/\D/g, '').includes(qd)));
   return `<div class="pane-head"><div><h1>${t('cl.title')}</h1><p class="muted">${t('cl.sub')}</p></div><button class="btn primary" onclick="openAdd()">${t('ad.btn')}</button></div>
     ${list.length ? `<input class="cl-search" type="search" placeholder="${esc(t('cl.search'))}" value="${esc(P.cq || '')}" oninput="P.cq=this.value;clearTimeout(P.cqT);P.cqT=setTimeout(()=>{render();const i=document.querySelector('.cl-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">` : ''}
-    ${!list.length ? empty('👥', t('cl.emptyT'), t('cl.emptyS')) : !shown.length ? empty('🔍', t('cl.none'), '') : `<div class="table cl"><div class="thead"><span>${t('th.client')}</span><span>${t('th.pets')}</span><span>${t('th.visits')}</span><span>${t('th.last')}</span></div>
+    ${!list.length ? empty(ic('users'), t('cl.emptyT'), t('cl.emptyS')) : !shown.length ? empty(ic('search'), t('cl.none'), '') : `<div class="table cl"><div class="thead"><span>${t('th.client')}</span><span>${t('th.pets')}</span><span>${t('th.visits')}</span><span>${t('th.last')}</span></div>
       ${shown.map(c => `<button class="row" onclick="openClient(${esc(JSON.stringify(c.key))})"><span class="r-main"><b>${esc(c.name)}</b>${c.manual ? ` <span class="tag">${t('cl.phoneTag')}</span>` : ''}<small class="muted">${esc(c.phone || '')}</small></span>
         <span>${[...c.pets].map(([n, s]) => `${sp(s)[0]} ${esc(n)}`).join(', ') || '—'}</span>
         <span>${c.visits}${c.missed ? ` <span class="pill miss">${t('cl.missed', {n: c.missed})}</span>` : ''}</span>
@@ -459,7 +459,7 @@ function openClient(key){
       ${c.missed ? ` <span class="pill miss">${t('cl.missed', {n: c.missed})}</span>` : ''}</div>
       <button class="btn primary" onclick="openAdd(${esc(JSON.stringify({name: c.name, phone: c.phone, pet: pets[0] || '', species: c.pets.get(pets[0]) || 'dog'}))})">${t('cl.again')}</button></div>
     ${pets.concat(bs.some(b => !b.pet_name) ? [''] : []).map(p => { const list = bs.filter(b => b.pet_name === p); return `<section class="d-card"><h3>${sp(c.pets.get(p))[0]} ${esc(p || t('pet'))}</h3>
-      <ul class="hist">${list.map(h => `<li><button onclick="closeModal();P.view='today';P.day='${h.date}';select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button>${P.notes?.[h.id] ? `<p class="hist-note">📝 ${esc(P.notes[h.id])}</p>` : ''}</li>`).join('')}</ul></section>`; }).join('')}
+      <ul class="hist">${list.map(h => `<li><button onclick="closeModal();P.view='today';P.day='${h.date}';select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button>${P.notes?.[h.id] ? `<p class="hist-note">${ic('note')} ${esc(P.notes[h.id])}</p>` : ''}</li>`).join('')}</ul></section>`; }).join('')}
     <div class="dlg-actions"><button class="btn" onclick="closeModal()">${t('close')}</button></div>`);
 }
 
@@ -514,7 +514,7 @@ const staffLine = x => [x.title, x.days ? x.days.slice().sort().map(d => DOW()[d
   (x.days_off || []).filter(p => p.to >= today() && p.from <= addDays(today(), 30)).map(p => t('stf.onVac', {d: fmt(p.to, {day: 'numeric', month: 'short'})}))[0]].filter(Boolean).join(' · ');
 function staffCard(){
   const st = staffList();
-  return `<div class="hours-card staff-card"><div class="grow"><b>👥 ${t('stf.card')}</b>
+  return `<div class="hours-card staff-card"><div class="grow"><b>${ic('users')} ${t('stf.card')}</b>
       ${st.length ? `<ul class="staff-list">${st.map(x => `<li><button onclick="openStaff('${x.id}')"><b>${esc(x.name)}</b><span class="muted">${esc(staffLine(x))}</span></button></li>`).join('')}</ul>` : `<p class="muted">${t('stf.none')}</p>`}</div>
     <button class="btn" onclick="openStaff()">${t('stf.add')}</button></div>`;
 }
@@ -558,7 +558,7 @@ const closedOn = d => !!P.hours && (!P.hours.days.includes((parse(d).getDay() + 
 const periodText = x => x.from === x.to ? fmt(x.from, {weekday: 'short', day: 'numeric', month: 'short'}) : `${fmt(x.from, {day: 'numeric', month: 'short'})} – ${fmt(x.to, {day: 'numeric', month: 'short'})}`;
 function offCard(){
   const list = offPeriods().filter(x => x.to >= today());
-  return `<div class="hours-card off-card"><div class="grow"><b>🌴 ${t('off.card')}</b>
+  return `<div class="hours-card off-card"><div class="grow"><b>${ic('sun')} ${t('off.card')}</b>
       ${!P.hours ? `<p class="muted">${t('off.needHours')}</p>` : list.length ? `<ul class="off-list">${list.map(x => `<li><span>${esc(periodText(x))}${x.note ? ` <span class="muted">· ${esc(x.note)}</span>` : ''}</span><button class="btn icon sm" onclick="removeOff('${x.from}','${x.to}')" aria-label="${t('del')}" title="${t('del')}">✕</button></li>`).join('')}</ul>` : `<p class="muted">${t('off.none')}</p>`}</div>
     <button class="btn" onclick="openOff()" ${P.hours ? '' : 'disabled'}>${t('off.add')}</button></div>`;
 }
@@ -588,7 +588,7 @@ const removeOff = (from, to) => saveOff(offPeriods().filter(x => !(x.from === fr
 function slotButtons(day, cur, id, staff){
   const st = staff && staffById(staff);
   const busy = new Set(onDay(day).filter(x => x.id !== id && ['requested','accepted'].includes(x.status) && (!st || x.staff_id === st.id)).map(x => x.time));
-  return (closedOn(day) ? `<p class="hint off-hint">🌴 ${t('off.dayNote')}</p>` : '') + (st && !staffWorks(st, day) ? `<p class="hint off-hint">🌴 ${t('stf.off')}</p>` : '') + daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? esc(t('rs.busy')) : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
+  return (closedOn(day) ? `<p class="hint off-hint">${ic('sun')} ${t('off.dayNote')}</p>` : '') + (st && !staffWorks(st, day) ? `<p class="hint off-hint">${ic('sun')} ${t('stf.off')}</p>` : '') + daySlots().map(s => `<button type="button" class="slot ${s === cur ? 'on' : ''} ${busy.has(s) ? 'busy' : ''}" title="${busy.has(s) ? esc(t('rs.busy')) : ''}" onclick="pickSlot(this,'${s}')">${s}</button>`).join('');
 }
 function pickSlot(el, s){ el.form.time.value = s; el.parentNode.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === el)); }
 function markBusy(form){ const id = form.getAttribute('onsubmit').match(/'([^']+)'/)[1]; $('#slots').innerHTML = slotButtons(form.date.value, form.time.value, id, form.staff?.value); }
@@ -636,14 +636,14 @@ function profileCard(){
     ${isImg(pf.photo) ? `<div class="pf-cover"><img src="${pf.photo}" alt=""></div>` : ''}
     <div class="pf-main">${pfLogo(pf.logo)}<div class="grow"><b>${esc(pf.name || P.me.name)}</b>
       <p class="muted sm">${t('pf.sub')}</p>
-      ${pf.address ? `<div class="sm">📍 ${esc(pf.address)}</div>` : ''}${pf.phone ? `<div class="sm">📞 ${esc(pf.phone)}</div>` : ''}
+      ${pf.address ? `<div class="sm">${ic('pin')} ${esc(pf.address)}</div>` : ''}${pf.phone ? `<div class="sm">${ic('phone')} ${esc(pf.phone)}</div>` : ''}
       ${pf.about ? `<p class="pf-about sm">${esc(pf.about)}</p>` : ''}
       ${miss.length ? `<p class="sm pf-miss">${esc(t('pf.missing', {list: miss.join(', ')}))}</p>` : ''}
       ${pf.is_listed === false ? `<p class="sm pf-miss">${t('pf.hidden')}</p>` : ''}</div>
       <div class="pf-acts"><button class="btn ${miss.length > 2 ? 'primary' : ''}" onclick="openProfile()">${miss.length > 2 ? t('pf.fill') : t('pf.edit')}</button>
         ${!DEMO && pf.id && pf.is_listed !== false ? `<a class="btn ghost sm" href="${OWNER_APP}?store=${encodeURIComponent(pf.id)}" target="_blank" rel="noopener">${t('pf.open')}</a>` : ''}</div></div></div>`;
 }
-const pfLogo = v => isImg(v) ? `<span class="pf-logo"><img src="${v}" alt=""></span>` : `<span class="pf-logo none">🏥</span>`;
+const pfLogo = v => isImg(v) ? `<span class="pf-logo"><img src="${v}" alt=""></span>` : `<span class="pf-logo none">${ic('store')}</span>`;
 // the picture is made smaller on this computer: a square logo (256 px) and a 16:9 photo (up to 1280 px)
 function shrinkImage(file, w, h){
   return new Promise((ok, fail) => {
@@ -684,7 +684,7 @@ function pfPics(){
   const box = (id, key, w, h) => {
     const el = document.getElementById(id); if(!el) return;
     const v = PF_DRAFT[key];
-    el.innerHTML = `${isImg(v) ? `<img src="${v}" alt="">` : `<span class="muted sm">${key === 'logo' ? '🏥' : '🖼'}</span>`}
+    el.innerHTML = `${isImg(v) ? `<img src="${v}" alt="">` : `<span class="muted sm">${ic(key === 'logo' ? 'store' : 'image')}</span>`}
       <div class="pf-pick-acts"><label class="btn sm">${t('pf.pick')}<input type="file" accept="image/*" hidden></label>${isImg(v) ? `<button type="button" class="btn sm">${t('pf.remove')}</button>` : ''}</div>`;
     el.querySelector('input').onchange = e => { const f = e.target.files[0]; if(f) shrinkImage(f, w, h).then(d => { PF_DRAFT[key] = d; pfPics(); }).catch(() => toast(t('pf.photoErr'), 'err')); };
     const rm = el.querySelector('button'); if(rm) rm.onclick = () => { PF_DRAFT[key] = null; pfPics(); };
@@ -799,7 +799,7 @@ function vStats(){
   const seg = (k, l) => `<button class="seg ${P.sxPer === k ? 'on' : ''}" onclick="setStatsPer('${k}')">${l}</button>`;
   const head = `<div class="pane-head"><div class="daynav"><button class="btn icon" onclick="shiftStats(-1)" aria-label="${t('sx.prev')}">‹</button><button class="btn" onclick="shiftStats(0)" ${P.sxStart === thisStart ? 'disabled' : ''}>${P.sxPer === 'week' ? t('wk.this') : t('sx.thisMonth')}</button><button class="btn icon" onclick="shiftStats(1)" aria-label="${t('sx.next')}">›</button><h1>${esc(title)}</h1></div>
       <div class="segs">${seg('week', t('sx.week'))}${seg('month', t('sx.month'))}</div></div>`;
-  if(!cur.list.length) return head + empty('📊', t('sx.emptyT'), t('sx.emptyS'));
+  if(!cur.list.length) return head + empty(ic('chart'), t('sx.emptyT'), t('sx.emptyS'));
   // bookings per day (one series: no legend; the exact number is in the tooltip)
   const days = []; for(let d = from; d <= to; d = addDays(d, 1)) days.push(d);
   const live = cur.real.filter(b => b.status !== 'cancelled'), per = days.map(d => live.filter(b => b.date === d).length), max = Math.max(1, ...per);
@@ -847,7 +847,7 @@ function row(b, opts = {}){
 function vRequests(){
   const list = requests();
   return `<div class="pane-head"><div><h1>${t('rq.title')}</h1><p class="muted">${t('rq.sub')}</p></div></div>
-    ${list.length ? `<div class="table">${list.map(b => row(b, {date: true})).join('')}</div>` : empty('✓', t('rq.emptyT'), t('rq.emptyS'))}`;
+    ${list.length ? `<div class="table">${list.map(b => row(b, {date: true})).join('')}</div>` : empty(ic('check'), t('rq.emptyT'), t('rq.emptyS'))}`;
 }
 function vToday(){
   const d = P.day, dayAll = onDay(d).filter(staffMatch), list = dayAll.filter(b => P.filter === 'all' || (P.filter === 'new' ? b.status === 'requested' : b.status === P.filter));
@@ -861,11 +861,11 @@ function vToday(){
       <div class="segs">${f('all', t('f.all'), dayAll.length)}${f('new', t('f.new'), cnt('requested'))}${f('accepted', t('f.accepted'), cnt('accepted'))}${f('completed', t('f.completed'), cnt('completed'))}</div>
     </div>
     ${staffChips(onDay(d))}
-    ${who && !staffWorks(who, d) && !(P.hours && closedOn(d)) ? `<div class="callout off">🌴 <b>${esc(who.name)}</b> <span class="muted">${t('stf.off')}</span></div>` : ''}
-    ${P.hours && closedOn(d) ? `<div class="callout off">🌴 <b>${t('off.today')}</b>${offOn(d)?.note ? ` · ${esc(offOn(d).note)}` : ''} <span class="muted">${t('off.dayNote')}</span></div>` : ''}
+    ${who && !staffWorks(who, d) && !(P.hours && closedOn(d)) ? `<div class="callout off">${ic('sun')} <b>${esc(who.name)}</b> <span class="muted">${t('stf.off')}</span></div>` : ''}
+    ${P.hours && closedOn(d) ? `<div class="callout off">${ic('sun')} <b>${t('off.today')}</b>${offOn(d)?.note ? ` · ${esc(offOn(d).note)}` : ''} <span class="muted">${t('off.dayNote')}</span></div>` : ''}
     ${reqOther.length && d === today() ? `<div class="callout" onclick="go('requests')"><b>${t('dy.other', {n: reqOther.length})}</b> ${t('dy.otherTail')} <span>${t('dy.open')}</span></div>` : ''}
     ${list.length ? `<div class="table"><div class="thead"><span>${t('th.time')}</span><span>${t('th.petSvc')}</span><span>${t('th.owner')}</span><span>${t('th.status')}</span></div>${list.map(b => row(b, {ago: false})).join('')}</div>`
-      : empty('📅', P.filter === 'all' ? t('dy.emptyAll') : t('dy.emptyF'), t('dy.emptyS'))}`;
+      : empty(ic('calendar'), P.filter === 'all' ? t('dy.emptyAll') : t('dy.emptyF'), t('dy.emptyS'))}`;
 }
 function vWeek(){
   const days = Array.from({length: 7}, (_, i) => addDays(P.weekStart, i)), end = days[6];
@@ -874,24 +874,24 @@ function vWeek(){
       <div class="legend"><span class="lg new">${t('st.requested')}</span><span class="lg ok">${t('st.accepted')}</span><span class="lg done">${t('st.completed')}</span></div></div>
     ${staffChips(days.flatMap(onDay))}
     <div class="week">${days.map(d => { const list = onDay(d).filter(b => b.status !== 'cancelled' && staffMatch(b)); return `<div class="wcol ${d === today() ? 'today' : ''} ${d < today() ? 'past' : ''} ${P.hours && closedOn(d) ? 'off' : ''}">
-      <button class="whead" onclick="openDay('${d}')"><span>${esc(fmt(d, {weekday: 'short'}))}</span><b>${parse(d).getDate()}</b><small>${P.hours && closedOn(d) ? '🌴 ' + t('off.today') + (list.length ? ' · ' + list.length : '') : list.length ? t('wk.n', {n: list.length}) : '—'}</small></button>
+      <button class="whead" onclick="openDay('${d}')"><span>${esc(fmt(d, {weekday: 'short'}))}</span><b>${parse(d).getDate()}</b><small>${P.hours && closedOn(d) ? ic('sun') + ' ' + t('off.today') + (list.length ? ' · ' + list.length : '') : list.length ? t('wk.n', {n: list.length}) : '—'}</small></button>
       <div class="wlist">${list.map(b => `<button class="chipb ${STATUS[b.status]} ${P.sel === b.id ? 'sel' : ''} ${b.status === 'requested' && !b.seen_at ? 'fresh' : ''}" onclick="select('${b.id}')"><b>${esc(b.time)}</b> ${sp(b.pet_species)[0]} ${esc(b.pet_name)}<small>${esc(b.service_name)}</small></button>`).join('')}</div></div>`; }).join('')}</div>`;
 }
 function vServices(){
   const list = P.services;
   return `<div class="pane-head"><div><h1>${t('sv.head')}</h1><p class="muted">${t('sv.sub')}</p></div><button class="btn primary" onclick="openService()">${t('sv.add')}</button></div>
     ${profileCard()}
-    <div class="hours-card"><div><b>🕘 ${t('hr.card')}</b><p class="muted">${esc(hoursLine(P.hours))}</p></div><button class="btn" onclick="openHours()">${P.hours ? t('hr.change') : t('hr.set')}</button></div>
+    <div class="hours-card"><div><b>${ic('clock')} ${t('hr.card')}</b><p class="muted">${esc(hoursLine(P.hours))}</p></div><button class="btn" onclick="openHours()">${P.hours ? t('hr.change') : t('hr.set')}</button></div>
     ${offCard()}
     ${staffCard()}
-    ${!list ? `<div class="loading">${t('sv.loading')}</div>` : list.length ? `<div class="table svc"><div class="thead"><span>${t('th.svc')}</span><span>${t('th.cat')}</span><span>${t('th.dur')}</span><span>${t('th.price')}</span></div>${list.map(s => `<button class="row" onclick="openService('${s.id}')"><span class="r-main"><b>${esc(s.name)}</b></span><span>${esc(catName(s.category))}</span><span>${esc(minutes(s.duration) || '—')}</span><span class="num">${s.price == null ? `<span class="muted">${t('sv.onRequest')}</span>` : money(s.price)}</span></button>`).join('')}</div>`
-      : empty('🩺', t('sv.emptyT'), t('sv.emptyS'))}`;
+    ${!list ? `<div class="loading">${t('sv.loading')}</div>` : list.length ? `<div class="table svc"><div class="thead"><span>${t('th.svc')}</span><span>${t('th.cat')}</span><span>${t('th.dur')}</span><span>${t('th.price')}</span></div>${list.map(s => `<button class="row" onclick="openService('${s.id}')"><span class="r-main"><b>${esc(s.name)}</b></span><span>${CAT_IC[s.category] ? ic(CAT_IC[s.category]) + ' ' : ''}${esc(catName(s.category))}</span><span>${esc(minutes(s.duration) || '—')}</span><span class="num">${s.price == null ? `<span class="muted">${t('sv.onRequest')}</span>` : money(s.price)}</span></button>`).join('')}</div>`
+      : empty(ic('stetho'), t('sv.emptyT'), t('sv.emptyS'))}`;
 }
 const empty = (ic, t, s) => `<div class="empty"><div class="e-ic">${ic}</div><b>${t}</b><p class="muted">${s}</p></div>`;
 
 function vDetail(){
   const b = byId(P.sel);
-  if(!b) return `<div class="detail-empty"><div class="e-ic">🐾</div><b>${t('dt.pickT')}</b><p class="muted">${t('dt.pickS')}</p></div>`;
+  if(!b) return `<div class="detail-empty"><div class="e-ic">${ic('paw')}</div><b>${t('dt.pickT')}</b><p class="muted">${t('dt.pickS')}</p></div>`;
   const i = b.pet_info || {}, [e, l] = sp(b.pet_species), hist = visits(b);
   const kv = [[t('dt.species'), l], [t('dt.breed'), i.breed], [t('dt.sex'), i.sex ? (['Male', 'Female'].includes(i.sex) ? t('sex.' + i.sex) : i.sex) : ''], [t('dt.age'), i.birthday ? `${ageText(i.birthday)} · ${fmt(i.birthday, {day: 'numeric', month: 'short', year: 'numeric'})}` : ''],
     [t('dt.weight'), i.weight ? `${LANG === 'en' ? i.weight : String(i.weight).replace('.', ',')} ${t('dt.kg')}` : ''], [t('dt.chip'), i.microchip], [t('dt.food'), i.food]].filter(x => x[1]);
@@ -906,23 +906,23 @@ function vDetail(){
     <div class="d-when"><b>${esc(dayLabel(b.date))}, ${esc(b.time || '—')}</b><span>${esc(fmt(b.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</span>
       ${b.prev_date ? `<span class="moved">${esc(t('dt.movedFrom', {when: `${dayLow(b.prev_date)}, ${b.prev_time || ''}`}))}</span>` : ''}</div>
     <div class="d-svc"><span>${esc(b.service_name)}</span><b>${money(b.price)}</b></div>
-    ${staffList().length || staffById(b.staff_id) ? `<label class="d-staff"><span>👤 ${t('stf.who')}</span>${staffSelect('dstaff', b.staff_id || '', t('stf.noOne'), `setStaff('${b.id}',this.value)`, true)}</label>` : ''}
+    ${staffList().length || staffById(b.staff_id) ? `<label class="d-staff"><span>${ic('person')} ${t('stf.who')}</span>${staffSelect('dstaff', b.staff_id || '', t('stf.noOne'), `setStaff('${b.id}',this.value)`, true)}</label>` : ''}
     ${acts ? `<div class="d-acts">${acts}</div>` : ''}
     ${b.partner_note ? `<div class="note mine"><small>${t('dt.yourNote')}</small>${esc(b.partner_note)}</div>` : ''}
     ${b.comment ? `<div class="note"><small>${b.manual ? t('ad.note') : t('dt.ownerNote')}</small>${esc(b.comment)}</div>` : ''}
-    <section class="d-card vnote"><h3>📝 ${t('dt.note')} <span class="muted sm">${t('dt.noteHint')}</span></h3>
+    <section class="d-card vnote"><h3>${ic('note')} ${t('dt.note')} <span class="muted sm">${t('dt.noteHint')}</span></h3>
       <textarea id="vnote" rows="3" maxlength="2000" placeholder="${esc(t('dt.notePh'))}" oninput="document.getElementById('vnoteBtn').disabled=this.value.trim()===(P.notes?.['${b.id}']||'')">${esc(P.notes?.[b.id] || '')}</textarea>
       <button id="vnoteBtn" class="btn sm" onclick="saveNote('${b.id}')" disabled>${t('dt.noteSave')}</button></section>
     <section class="d-card"><h3>${e} ${esc(b.pet_name || t('pet'))}</h3>
-      ${warn.length ? `<div class="warn">⚠ ${warn.map(esc).join('<br>')}</div>` : ''}
+      ${warn.length ? `<div class="warn">${ic('alert')} ${warn.map(esc).join('<br>')}</div>` : ''}
       <dl>${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${i.notes ? `<p class="sm"><span class="muted">${t('dt.traits')}</span> ${esc(i.notes)}</p>` : ''}
       ${!i.breed && !i.birthday && !i.weight ? `<p class="muted sm">${t('dt.noProfile')}</p>` : ''}</section>
-    <section class="d-card"><h3>👤 ${t('dt.owner')}</h3>
-      <div class="owner"><div><b>${esc(b.client_name)}</b>${b.manual ? `<span class="tag">📞 ${t('dt.phoneBooking')}</span>` : ''}${b.client_phone ? `<a href="${telHref(b.client_phone)}">${esc(b.client_phone)}</a>` : `<span class="muted sm">${t('dt.noPhone')}</span>`}</div>
+    <section class="d-card"><h3>${ic('person')} ${t('dt.owner')}</h3>
+      <div class="owner"><div><b>${esc(b.client_name)}</b>${b.manual ? `<span class="tag">${ic('phone')} ${t('dt.phoneBooking')}</span>` : ''}${b.client_phone ? `<a href="${telHref(b.client_phone)}">${esc(b.client_phone)}</a>` : `<span class="muted sm">${t('dt.noPhone')}</span>`}</div>
         ${b.client_phone ? `<div class="owner-acts"><a class="btn sm" href="${telHref(b.client_phone)}">${t('dt.call')}</a><a class="btn sm" href="https://wa.me/${esc(b.client_phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}</div></section>
-    <section class="d-card"><h3>🗂 ${t('dt.hist')}</h3>
-      ${hist.length ? `<ul class="hist">${hist.slice(0, 6).map(h => `<li><button onclick="select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button>${P.notes?.[h.id] ? `<p class="hist-note">📝 ${esc(P.notes[h.id])}</p>` : ''}</li>`).join('')}</ul>` : `<p class="muted sm">${esc(t('dt.first', {name: b.pet_name}))}</p>`}</section>`;
+    <section class="d-card"><h3>${ic('folder')} ${t('dt.hist')}</h3>
+      ${hist.length ? `<ul class="hist">${hist.slice(0, 6).map(h => `<li><button onclick="select('${h.id}')"><span>${esc(fmt(h.date, {day: 'numeric', month: 'short', ...(h.date.slice(0, 4) !== today().slice(0, 4) ? {year: 'numeric'} : {})}))}</span><span class="grow">${esc(h.service_name)}</span>${pill(h.status)}</button>${P.notes?.[h.id] ? `<p class="hist-note">${ic('note')} ${esc(P.notes[h.id])}</p>` : ''}</li>`).join('')}</ul>` : `<p class="muted sm">${esc(t('dt.first', {name: b.pet_name}))}</p>`}</section>`;
 }
 
 function renderStatus(){
@@ -950,7 +950,7 @@ function render(){
       <div class="top-right">
         <span id="sync"></span>
         ${langSelect('top-btn lang-sel')}
-        <button class="btn top-btn ${prefs.sound ? '' : 'muted-on'}" onclick="toggleSound()" title="${prefs.sound ? t('sound.onTitle') : t('sound.offTitle')}">${prefs.sound ? '🔔' : '🔕'}</button>
+        <button class="btn top-btn ${prefs.sound ? '' : 'muted-on'}" onclick="toggleSound()" title="${prefs.sound ? t('sound.onTitle') : t('sound.offTitle')}">${icon(prefs.sound ? 'bell' : 'bellOff', 18)}</button>
         <details class="acct"><summary><span class="clinic">${esc(P.me.name)}</span><span class="caret">▾</span></summary>
           <div class="menu"><div class="muted sm">${esc(P.me.email)}</div>${P.me.shop?.kinds ? `<div class="sm">${P.me.shop.kinds.map(k => esc(catName(k))).join(' · ')}</div>` : ''}
             <div class="sm muted">${t('tm.theme')}</div>${themePills()}
@@ -958,9 +958,9 @@ function render(){
             <button class="btn sm" onclick="enableNotifications()">${t('m.notif')}</button><button class="btn sm" onclick="signOut()">${t('m.out')}</button></div></details>
       </div></header>
     ${DEMO ? `<div class="demo-bar">${t('demo.bar')}</div>` : ''}
-    ${needsNotif ? `<div class="setup-bar">${t('setup.bar')} <button class="btn sm primary" onclick="enableNotifications()">${t('setup.on')}</button><button class="btn sm ghost" onclick="prefs.askedNotif=true;savePrefs();render()">${t('setup.later')}</button></div>` : ''}
+    ${needsNotif ? `<div class="setup-bar">${ic('bell')} ${t('setup.bar')} <button class="btn sm primary" onclick="enableNotifications()">${t('setup.on')}</button><button class="btn sm ghost" onclick="prefs.askedNotif=true;savePrefs();render()">${t('setup.later')}</button></div>` : ''}
     ${!needsNotif && showInstallBar() ? `<div class="setup-bar install-bar">${t('in.bar')} <button class="btn sm primary" onclick="doInstall()">${t('in.btn')}</button><button class="btn sm ghost" onclick="hideInstall()">${t('in.later')}</button></div>` : ''}
-    ${P.alerts.length ? `<div class="alerts">${P.alerts.map(b => `<div class="alert" onclick="select('${b.id}')"><span class="a-ic">🔔</span><div><b>${t('alert.new')} ${sp(b.pet_species)[0]} ${esc(b.pet_name)} · ${esc(b.service_name)}</b><span>${esc(dayLabel(b.date))}, ${esc(b.time)} · ${esc(b.client_name)}</span></div><button class="btn sm primary">${t('open')}</button><button class="x" onclick="event.stopPropagation();P.alerts=P.alerts.filter(a=>a.id!=='${b.id}');render()" aria-label="${t('hide')}">✕</button></div>`).join('')}</div>` : ''}
+    ${P.alerts.length ? `<div class="alerts">${P.alerts.map(b => `<div class="alert" onclick="select('${b.id}')"><span class="a-ic">${ic('bell')}</span><div><b>${t('alert.new')} ${sp(b.pet_species)[0]} ${esc(b.pet_name)} · ${esc(b.service_name)}</b><span>${esc(dayLabel(b.date))}, ${esc(b.time)} · ${esc(b.client_name)}</span></div><button class="btn sm primary">${t('open')}</button><button class="x" onclick="event.stopPropagation();P.alerts=P.alerts.filter(a=>a.id!=='${b.id}');render()" aria-label="${t('hide')}">✕</button></div>`).join('')}</div>` : ''}
     ${P.error ? `<div class="err-bar">${esc(P.error)}</div>` : ''}
     <div class="work ${single ? 'single' : ''} ${P.drawer && !single ? 'drawer-open' : ''}">
       <section class="list-pane">${body}</section>
