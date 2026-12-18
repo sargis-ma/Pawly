@@ -50,7 +50,7 @@ async function adRun(fn, okMsg){
   catch(e){ if(await adSessionGone(e)) return false; if(/mfa required/.test(e?.message || '')){ AD.mfa = null; AD.forceCode = true; render(); } toast(adErr(e)); return false; }
 }
 function setAdTab(k){ AD.tab = k; if(k === 'overview') AD.stats = null; render(); window.scrollTo(0, 0); }
-const adErrorCard = msg => `<div class="card empty"><div class="e">⚠️</div><p>${esc(msg)}</p><button class="btn" onclick="adReset();render()">${t('common.tryAgain')}</button></div>`;
+const adErrorCard = msg => `<div class="card empty"><div class="e">${ic('alert')}</div><p>${esc(msg)}</p><button class="btn" onclick="adReset();render()">${t('common.tryAgain')}</button></div>`;
 const adDate = s => s ? new Date(s).toLocaleDateString('ru-RU', {day: 'numeric', month: 'short', year: 'numeric'}) : '—';
 const adWhen = s => s ? new Date(s).toLocaleString('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
 const adPhone = p => { const d = String(p || '').replace(/[^\d]/g, ''); return d ? `<a href="tel:+${d}">${esc(p)}</a> · <a href="https://wa.me/${d}" target="_blank" rel="noopener">WhatsApp</a>` : '<span class="muted">нет телефона</span>'; };
@@ -100,14 +100,14 @@ function adMfaCard(){
   const m = AD.mfa, codeForm = label => `<form class="ad-code-form" onsubmit="event.preventDefault();adVerify(this)">
       <label class="fld"><span>${label}</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" required></label>
       <button class="btn primary">Подтвердить</button></form>`;
-  if(m.need === 'code') return `<div class="card ad-mfa"><div class="e">🔐</div><h2>Код из приложения</h2>
+  if(m.need === 'code') return `<div class="card ad-mfa"><div class="e">${ic('lock')}</div><h2>Код из приложения</h2>
     <p class="muted">Откройте Google Authenticator (или другое приложение для кодов) и введите 6 цифр для Pawly. Код спрашивается раз в ${MFA_HOURS} часов.</p>${codeForm('Код')}</div>`;
   if(m.need === 'enroll' && m.qr) return `<div class="card ad-mfa"><h2>Шаг 2. Отсканируйте QR-код</h2>
     <p class="muted">В Google Authenticator нажмите «+» → «Сканировать QR-код». Если сканировать нечем (вы на этом же телефоне), выберите «Ввести ключ» и вставьте ключ ниже.</p>
     <img class="ad-qr" src="${esc(m.qr)}" alt="QR-код для приложения с кодами">
     <p class="sm">Ключ: <code class="ad-secret">${esc(m.secret)}</code> <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${esc(m.secret)}').then(() => toast('Ключ скопирован'))">Копировать</button></p>
     ${codeForm('Шаг 3. Введите 6 цифр, которые показало приложение')}</div>`;
-  if(m.need === 'enroll') return `<div class="card ad-mfa"><div class="e">🔐</div><h2>Включите защиту админки</h2>
+  if(m.need === 'enroll') return `<div class="card ad-mfa"><div class="e">${ic('lock')}</div><h2>Включите защиту админки</h2>
     <p>Админка открывается только с <b>кодом из телефона</b>, а не только с паролем. Даже если кто-то узнает ваш пароль или войдёт в почту, без вашего телефона он в админку не попадёт.</p>
     <p class="muted"><b>Шаг 1.</b> Установите на телефон бесплатное приложение <b>Google Authenticator</b> (App Store / Google Play). Потом нажмите кнопку.</p>
     <button class="btn primary" onclick="adEnroll()">Подключить код</button></div>`;
@@ -117,8 +117,8 @@ function adMfaCard(){
 function vAdmin(){
   const back = backBtn(t('profile.back'), 'profile');
   if(M.me === undefined) return back + loadingCard();
-  if(!LIVE || !M.me) return back + `<div class="card empty"><div class="e">🔒</div><p>Войдите с админ-почтой, чтобы открыть админ-панель.</p>${LIVE ? `<button class="btn primary" onclick="openAuth('signin')">${t('mk.signin')}</button>` : ''}</div>`;
-  if(!amAdmin()) return back + (AD.checked ? `<div class="card empty"><div class="e">🔒</div><p>Этот раздел только для админ-аккаунта.</p></div>` : loadingCard());
+  if(!LIVE || !M.me) return back + `<div class="card empty"><div class="e">${ic('lock')}</div><p>Войдите с админ-почтой, чтобы открыть админ-панель.</p>${LIVE ? `<button class="btn primary" onclick="openAuth('signin')">${t('mk.signin')}</button>` : ''}</div>`;
+  if(!amAdmin()) return back + (AD.checked ? `<div class="card empty"><div class="e">${ic('lock')}</div><p>Этот раздел только для админ-аккаунта.</p></div>` : loadingCard());
   if(AD.mfa !== 'ok') return `${back}<h1>Админ-панель</h1><p class="sub">${esc(M.me.email || '')}</p>${adMfaCard()}`;
   const st = AD.stats && !AD.stats.error ? AD.stats : null, pend = st ? st.apps_pending : 0;
   const tabs = [['overview', 'Обзор'], ['apps', 'Заявки' + (pend ? ` · ${pend}` : '')], ['partners', 'Партнёры'], ['masters', 'Мастера'], ['users', 'Люди']];
@@ -128,11 +128,11 @@ function vAdmin(){
   <div class="ad-tabs">${seg(tabs, AD.tab, 'setAdTab')}</div>${body()}`;
 }
 
-const AD_KINDS = {vet: '🩺 Ветклиника', grooming: '✂️ Груминг', hotel: '🏨 Гостиница', training: '🎓 Дрессировка', shop: '🛍️ Магазин'};
-const AD_SPECIES = {dog: '🐕 Собаки', cat: '🐈 Кошки', bird: '🦜 Птицы', rabbit: '🐇 Кролики', fish: '🐠 Рыбки', reptile: '🦎 Рептилии', rodent: '🐹 Грызуны', other: '🐾 Другие'};
+const AD_KINDS = {vet: 'Ветклиника', grooming: 'Груминг', hotel: 'Гостиница', training: 'Дрессировка', shop: 'Магазин'};
+const AD_SPECIES = {dog: speciesIcon('dog') + ' Собаки', cat: speciesIcon('cat') + ' Кошки', bird: speciesIcon('bird') + ' Птицы', rabbit: speciesIcon('rabbit') + ' Кролики', fish: speciesIcon('fish') + ' Рыбки', reptile: speciesIcon('reptile') + ' Рептилии', rodent: speciesIcon('rodent') + ' Грызуны', other: speciesIcon('other') + ' Другие'};
 const AD_STATUS = {requested: 'Ждут ответа', accepted: 'Подтверждены', completed: 'Состоялись', declined: 'Отказ', cancelled: 'Отменены'};
 const AD_ROLE = {owner: 'Хозяин', specialist: 'Мастер', company: 'Компания'};
-const AD_CATS = {walking: '🦮 Выгул', sitting: '🏡 Передержка', visits: '🐈 Визиты на дом', grooming: '✂️ Груминг', training: '🎓 Дрессировка', vet: '🩺 Ветврач на дом', hotel: '🏨 Гостиница', other: '🐾 Другое'};
+const AD_CATS = {walking: 'Выгул', sitting: 'Передержка', visits: 'Визиты на дом', grooming: 'Груминг', training: 'Дрессировка', vet: 'Ветврач на дом', hotel: 'Гостиница', other: 'Другое'};
 
 /* ---------- overview: the numbers ---------- */
 function adOverview(){
@@ -165,7 +165,7 @@ function adOverview(){
   ${adJournal()}
   <p class="muted sm" style="text-align:center;margin-top:16px">Отзывов: ${num(s.reviews)} · Доставлено заказов на ${mkPrice(s.orders_sum || 0)}</p>`;
 }
-const AD_ACT = {'approve master': '✅ Одобрил мастера', 'reject master': '✖️ Отклонил заявку', 'add partner': '➕ Добавил партнёра', 'hide partner': '🙈 Скрыл партнёра', 'show partner': '👁 Показал партнёра', 'remove master': '➖ Снял роль мастера'};
+const AD_ACT = {'approve master': 'Одобрил мастера', 'reject master': 'Отклонил заявку', 'add partner': 'Добавил партнёра', 'hide partner': 'Скрыл партнёра', 'show partner': 'Показал партнёра', 'remove master': 'Снял роль мастера'};
 function adJournal(){
   const j = adNeed('journal', () => API.rpc('admin_journal'));
   if(!j || j.error) return '';
@@ -190,12 +190,12 @@ function adApps(){
   const filter = `<div class="row wrap" style="gap:8px;margin-bottom:14px"><button class="chip ${AD.appsAll ? '' : 'on'}" onclick="setAppsAll(false)">Новые</button><button class="chip ${AD.appsAll ? 'on' : ''}" onclick="setAppsAll(true)">Все</button></div>`;
   if(!list) return filter + loadingCard();
   if(list.error) return filter + adErrorCard(list.error);
-  if(!list.length) return filter + `<div class="card empty"><div class="e">📭</div><p>${AD.appsAll ? 'Заявок пока не было.' : 'Новых заявок нет. Когда кто-то подаст заявку, вам придёт push.'}</p></div>`;
+  if(!list.length) return filter + `<div class="card empty"><div class="e">${ic('inbox')}</div><p>${AD.appsAll ? 'Заявок пока не было.' : 'Новых заявок нет. Когда кто-то подаст заявку, вам придёт push.'}</p></div>`;
   const pill = {pending: '<span class="pill warn">Ждёт</span>', approved: '<span class="pill ok">Одобрена</span>', rejected: '<span class="pill bad">Отклонена</span>'};
   return filter + `<div class="grid g2">${list.map(a => `<div class="card">
     <div class="row" style="gap:12px;margin-bottom:8px;align-items:flex-start"><div class="grow"><b style="font-size:17px">${esc(a.name || 'Без имени')}</b><div class="muted sm">${esc(a.email)}</div></div>${pill[a.status] || ''}</div>
     <div class="sm" style="margin-bottom:8px">${adPhone(a.phone)}</div>
-    <div class="row wrap" style="gap:6px;margin-bottom:8px">${(a.services || []).map(c => `<span class="pill">${AD_CATS[c] || esc(c)}</span>`).join('')}</div>
+    <div class="row wrap" style="gap:6px;margin-bottom:8px">${(a.services || []).map(c => `<span class="pill">${SPEC_CATS[c] ? ic(SPEC_CATS[c]) + ' ' : ''}${AD_CATS[c] || esc(c)}</span>`).join('')}</div>
     ${(a.districts || []).length ? `<div class="sm" style="margin-bottom:8px"><span class="muted">Районы:</span> ${a.districts.map(esc).join(', ')}</div>` : ''}
     ${a.experience ? `<p class="ad-exp">${esc(a.experience)}</p>` : ''}
     <div class="muted sm">Подана ${adWhen(a.created_at)}${a.role === 'company' ? ' · это аккаунт компании' : ''}</div>

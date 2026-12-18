@@ -432,3 +432,11 @@ h3{font-size:13px;margin:0 0 10px;font-weight:600}
 [data-theme=dark] .dialog{border:1px solid var(--line)}
 [data-theme=dark] #modal{background:rgba(0,0,0,.6)}
 [data-theme=dark] .login-card{border:1px solid var(--line)}
+
+/* line icons (../icons.js) and origami species icons (../species.js) in place of emoji */
+.ico,.sp-ic{display:inline-block;vertical-align:-.14em;flex:none}
+.sp-ic{width:1.3em;height:1.3em;vertical-align:-.3em}
+.top-btn svg{display:block;margin:auto}
+.empty .e-ic,.detail-empty .e-ic{color:var(--accent,currentColor)}
+.empty .e-ic .ico,.detail-empty .e-ic .ico{stroke-width:1.5}
+.pf-logo.none{color:var(--muted)}
