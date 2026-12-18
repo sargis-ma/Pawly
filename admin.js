@@ -203,9 +203,9 @@ function adApps(){
     ${a.status === 'pending' ? `<div class="row wrap" style="margin-top:14px"><button class="btn primary" onclick="adApprove('${a.id}')">✓ Одобрить</button><button class="btn" onclick="adReject('${a.id}')">Отклонить</button></div>` : ''}
   </div>`).join('')}</div>`;
 }
-function adApprove(id){
+async function adApprove(id){
   const name = (Array.isArray(AD.apps) && AD.apps.find(a => a.id === id) || {}).name;
-  if(!confirm(`Сделать ${name || 'этого человека'} мастером? Он сразу появится в каталоге и получит push.`)) return;
+  if(!await ask({text:`Сделать ${name || 'этого человека'} мастером? Он сразу появится в каталоге и получит push.`, ok:'Сделать мастером'})) return;
   adRun(() => API.rpc('admin_answer_application', {p_id: id, p_approve: true, p_note: ''}), 'Готово: теперь это мастер');
 }
 function adReject(id){
@@ -255,8 +255,8 @@ function adMasters(){
     <button class="btn sm" onclick="adRemoveMaster('${m.id}')">Снять роль</button>
   </div>`).join('')}</div></div>`;
 }
-function adRemoveMaster(id){
-  if(!confirm('Снять роль мастера? Он пропадёт из каталога и станет обычным хозяином.')) return;
+async function adRemoveMaster(id){
+  if(!await ask({text:'Снять роль мастера? Он пропадёт из каталога и станет обычным хозяином.', ok:'Снять роль', danger:true})) return;
   adRun(() => API.rpc('admin_remove_master', {p_user: id}), 'Роль мастера снята');
 }
 

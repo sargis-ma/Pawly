@@ -17,6 +17,7 @@ const I18N = {
     'nav.today': 'Главная', 'nav.pets': 'Питомцы', 'nav.services': 'Услуги', 'nav.schedule': 'Записи', 'nav.more': 'Ещё',
 
     /* common */
+    'ask.keep': 'Не отменять', 'settings.demoOk': 'Заменить', 'mk.resendOk': 'Отправить ещё раз', 'sync.leaveOk': 'Всё равно выйти', 'sync.stay': 'Остаться', 'sync.useAccount': 'Взять из аккаунта', 'sync.usePhone': 'Оставить с телефона', 'mk.cancelOk': 'Отменить запись', 'sh.cancelOk': 'Отменить заказ',
     'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.delete': 'Удалить', 'common.deleteConfirm': 'Удалить эту запись?',
     'common.saved': 'Сохранено', 'common.tryAgain': 'Повторить', 'common.edit': 'Редактировать', 'common.optional': 'необязательно',
     'common.shared': 'Общее', 'common.sharedAll': 'Общее / все питомцы', 'common.allPets': 'Все питомцы',
@@ -125,7 +126,7 @@ const I18N = {
 
     /* profile */
     'profile.title': 'Профиль', 'profile.back': '← Профиль', 'profile.expenses': 'Расходы', 'profile.expensesSub': 'Сколько стоят питомцы: по месяцам, категориям и питомцам',
-    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · данные сохраняются в вашем аккаунте', 'sync.unsaved': 'Последние изменения ещё не сохранились в аккаунте (нет интернета?).\n\nОК — всё равно выйти (эти изменения пропадут с телефона).\nОтмена — остаться и попробовать позже.', 'sync.choose': 'В аккаунте уже есть питомцы: {names}.\n\nОК — загрузить данные из аккаунта.\nОтмена — оставить данные этого телефона (они заменят данные в аккаунте).',
+    'profile.settings': 'Настройки', 'profile.settingsSub': 'Язык, единицы, резервная копия', 'profile.footer': 'Pawly · данные хранятся на этом устройстве. Войдите, чтобы сохранить их в аккаунте', 'profile.footerCloud': 'Pawly · данные сохраняются в вашем аккаунте', 'sync.unsaved': 'Последние изменения ещё не сохранились в аккаунте (нет интернета?). Если выйти сейчас, они пропадут с этого телефона.', 'sync.choose': 'В аккаунте уже есть питомцы: {names}. Какие данные оставить? Если оставить данные с телефона, они заменят данные в аккаунте.',
 
     /* expenses */
     'exp.title': 'Расходы', 'exp.sub': 'Сколько на самом деле стоят питомцы', 'exp.add': '+ Добавить расход',
@@ -395,6 +396,7 @@ const I18N = {
 
     'nav.today': 'Home', 'nav.pets': 'Pets', 'nav.services': 'Services', 'nav.schedule': 'Appointments', 'nav.more': 'More',
 
+    'ask.keep': 'Keep it', 'settings.demoOk': 'Replace', 'mk.resendOk': 'Send again', 'sync.leaveOk': 'Sign out anyway', 'sync.stay': 'Stay', 'sync.useAccount': 'Use account data', 'sync.usePhone': 'Keep this phone’s data', 'mk.cancelOk': 'Cancel booking', 'sh.cancelOk': 'Cancel order',
     'common.save': 'Save', 'common.cancel': 'Cancel', 'common.delete': 'Delete', 'common.deleteConfirm': 'Delete this item?',
     'common.saved': 'Saved', 'common.tryAgain': 'Try again', 'common.edit': 'Edit', 'common.optional': 'optional',
     'common.shared': 'Shared', 'common.sharedAll': 'Shared / all pets', 'common.allPets': 'All pets',
@@ -494,7 +496,7 @@ const I18N = {
     'place.updated': 'Prices updated {date} · may change, check with the place.',
 
     'profile.title': 'Profile', 'profile.back': '← Profile', 'profile.expenses': 'Expenses', 'profile.expensesSub': 'What your pets cost: by month, category and pet',
-    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · your data is saved to your account', 'sync.unsaved': 'Your latest changes are not saved to your account yet (no internet?).\n\nOK: sign out anyway (these changes will be lost on this phone).\nCancel: stay signed in and try later.', 'sync.choose': 'Your account already has pets: {names}.\n\nOK: load the data from your account.\nCancel: keep this phone\'s data (it will replace the account copy).',
+    'profile.settings': 'Settings', 'profile.settingsSub': 'Language, units, backup', 'profile.footer': 'Pawly · data is stored on this device. Sign in to keep it in your account', 'profile.footerCloud': 'Pawly · your data is saved to your account', 'sync.unsaved': 'Your latest changes are not saved to your account yet (no internet?). If you sign out now, they will be lost on this phone.', 'sync.choose': 'Your account already has pets: {names}. Which data should stay? If you keep this phone’s data, it replaces the data in your account.',
 
     'exp.title': 'Expenses', 'exp.sub': 'Know what your pets really cost', 'exp.add': '+ Add expense',
     'exp.total': 'Total this month', 'exp.purchases': 'Purchases', 'exp.vsPrev': 'vs. previous month',
@@ -1012,8 +1014,8 @@ const I18N = {
     "profile.settingsSub": "Լեզու, միավորներ, պահուստային պատճեն",
     "profile.footer": "Pawly · տվյալները պահվում են այս սարքում։ Մուտք գործեք՝ դրանք ձեր հաշվում պահելու համար",
     "profile.footerCloud": "Pawly · ☁️ ձեր տվյալները պահվում են ձեր հաշվում",
-    "sync.unsaved": "Վերջին փոփոխությունները դեռ չեն պահվել հաշվում (ինտերնետ չկա՞)։\n\nOK՝ միևնույն է դուրս գալ (այս փոփոխությունները կկորչեն հեռախոսից)։\nՉեղարկել՝ մնալ և փորձել ավելի ուշ։",
-    "sync.choose": "Ձեր հաշվում արդեն կան կենդանիներ՝ {names}։\n\nOK՝ բեռնել տվյալները հաշվից։\nՉեղարկել՝ պահել այս հեռախոսի տվյալները (դրանք կփոխարինեն հաշվի պատճենը)։",
+    "sync.unsaved": "Վերջին փոփոխությունները դեռ չեն պահվել հաշվում (ինտերնետ չկա՞)։ Եթե հիմա դուրս գաք, դրանք կկորչեն այս հեռախոսից։",
+    "sync.choose": "Ձեր հաշվում արդեն կան կենդանիներ՝ {names}։ Ո՞ր տվյալները թողնել։ Եթե թողնեք հեռախոսինը, դրանք կփոխարինեն հաշվի տվյալները։",
     "exp.title": "Ծախսեր",
     "exp.sub": "Իմացեք, թե իրականում որքան են արժենում ձեր կենդանիները",
     "exp.add": "+ Ավելացնել ծախս",
@@ -1708,7 +1710,16 @@ const I18N = {
     "acc.typeWord": "Հաստատելու համար գրեք ՋՆՋԵԼ",
     "acc.typeWordHint": "Գրեք ՋՆՋԵԼ՝ հաստատելու համար",
     "acc.deleted": "Հաշիվը ջնջված է",
-    "acc.deleteWarn": "Ձեր հաշիվը, գրանցումները, պատվերները, կարծիքներն ու հայտերը կջնջվեն ընդմիշտ։ Կենդանիները, գործերն ու ծախսերը մնում են այս սարքում։"
+    "acc.deleteWarn": "Ձեր հաշիվը, գրանցումները, պատվերները, կարծիքներն ու հայտերը կջնջվեն ընդմիշտ։ Կենդանիները, գործերն ու ծախսերը մնում են այս սարքում։",
+    "ask.keep": "Չչեղարկել",
+    "settings.demoOk": "Փոխարինել",
+    "mk.resendOk": "Ուղարկել կրկին",
+    "sync.leaveOk": "Միևնույն է դուրս գալ",
+    "sync.stay": "Մնալ",
+    "sync.useAccount": "Վերցնել հաշվից",
+    "sync.usePhone": "Թողնել հեռախոսինը",
+    "mk.cancelOk": "Չեղարկել գրանցումը",
+    "sh.cancelOk": "Չեղարկել պատվերը"
   }
 };
 

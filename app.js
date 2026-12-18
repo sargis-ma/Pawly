@@ -1194,7 +1194,7 @@ function vData(){
     <div class="card"><h2>${t('settings.backup')}</h2><p class="muted sm" style="margin-top:0">${t('settings.backupSub')}</p>
       <div class="row wrap"><button class="btn" onclick="exportData()">${t('settings.export')}</button><button class="btn" onclick="document.getElementById('importFile').click()">${t('settings.import')}</button></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-      <div class="row wrap"><button class="btn sm" onclick="if(confirm(t('settings.demoConfirm'))){S=seed();save();go('today');toast(t('settings.demoDone'))}">${t('settings.demo')}</button><button class="btn danger sm" onclick="if(confirm(t('settings.clearConfirm'))){S={settings:S.settings,pets:[],tasks:[],done:{},health:[],reminders:[],expenses:[]};save();go('today');toast(t('settings.cleared'))}">${t('settings.clear')}</button></div></div>
+      <div class="row wrap"><button class="btn sm" onclick="ask({text:t('settings.demoConfirm'),ok:t('settings.demoOk'),danger:true}).then(y=>{if(y){S=seed();save();go('today');toast(t('settings.demoDone'))}})">${t('settings.demo')}</button><button class="btn danger sm" onclick="ask({text:t('settings.clearConfirm'),ok:t('settings.clear'),danger:true}).then(y=>{if(y){S={settings:S.settings,pets:[],tasks:[],done:{},health:[],reminders:[],expenses:[]};save();go('today');toast(t('settings.cleared'))}})">${t('settings.clear')}</button></div></div>
   </div>`;
 }
 function exportData(){ const b = new Blob([JSON.stringify(S,null,2)],{type:'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `pawly-backup-${todayISO()}.json`; a.click(); URL.revokeObjectURL(a.href); }
@@ -1227,7 +1227,7 @@ function openForm({title, fields, data={}, onSave, onSubmit, onDelete, after, su
       let ok = false; try { ok = await onSubmit(out); } finally { btn.disabled = false; btn.classList.remove('busy'); }
       if(ok){ closeModal(); render(); } return; }
     onSave(out); save(); closeModal(); render(); };
-  if(onDelete) document.getElementById('frmDel').onclick = () => { if(confirm(t('common.deleteConfirm'))){ onDelete(); save(); closeModal(); render(); } };
+  if(onDelete) document.getElementById('frmDel').onclick = () => ask({text:t('common.deleteConfirm'), ok:t('common.delete'), danger:true}).then(y => { if(y){ onDelete(); save(); closeModal(); render(); } });
   after && after(form);
   setTimeout(() => form.querySelector('input,select,textarea')?.focus(), 30);
 }
@@ -1275,8 +1275,8 @@ function resizeImage(file, max = 720){
     img.src = url;
   });
 }
-function deletePet(id){
-  const p = pet(id); if(!confirm(t('pet.removeConfirm',{name:p.name}))) return;
+async function deletePet(id){
+  const p = pet(id); if(!await ask({text:t('pet.removeConfirm',{name:p.name}), ok:t('common.delete'), danger:true})) return;
   S.pets = S.pets.filter(x => x.id!==id); ['tasks','health','reminders','expenses'].forEach(k => S[k] = S[k].filter(x => x.petId!==id));
   save(); go('pets'); toast(t('pet.removed',{name:p.name}));
 }

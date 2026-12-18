@@ -543,7 +543,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
         setTimeout(() => { if(cb) cb(); }, 0);
         return true;
       } catch(e){
-        if(e?.message === 'notConfirmed' && API.resendConfirm && confirm(t('mk.resendAsk', {email: d.email}))){
+        if(e?.message === 'notConfirmed' && API.resendConfirm && await ask({text:t('mk.resendAsk', {email: d.email}), ok:t('mk.resendOk')})){
           try { await API.resendConfirm(d.email); toast(t('mk.resent')); } catch(e2){ toast(errText(e2)); }
           return false;
         }
@@ -580,7 +580,7 @@ function openNewPassword(demoEmail){
 // (pets, name, photos, bookings, cart), so the next person who signs in here never sees it.
 async function signOut(){
   if(LIVE && M.me){
-    if(!await syncFlush() && !confirm(t('sync.unsaved'))) return;
+    if(!await syncFlush() && !await ask({text:t('sync.unsaved'), ok:t('sync.leaveOk'), cancel:t('sync.stay'), danger:true})) return;
     await pushLeave();
   }
   await API.signOut(); M.me = null; mkReset(); shReset();
@@ -707,7 +707,7 @@ function petInfo(p){
   return Object.fromEntries(Object.entries(i).filter(([,v]) => v != null && v !== '').map(([k,v]) => [k, typeof v === 'string' ? v.slice(0, 300) : v]));
 }
 async function setStatus(id, status){
-  if(status === 'cancelled' && !confirm(t('mk.cancelConfirm'))) return;
+  if(status === 'cancelled' && !await ask({text:t('mk.cancelConfirm'), ok:t('mk.cancelOk'), cancel:t('ask.keep'), danger:true})) return;
   await mkRun(() => API.setBookingStatus(id, status), t('st.' + status));
 }
 function openReview(bookingId){
