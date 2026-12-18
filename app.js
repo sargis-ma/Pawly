@@ -333,7 +333,8 @@ function navBack(){
 function navParent(){ return NAV_GROUP[view] || (view==='pets' && petSel ? 'pets' : view==='services' && placeSel ? 'services' : null); }
 // A sub-screen (e.g. Profile → «Мои записи», a pet, a product). Main tabs are not: there the swipe does nothing.
 const navNested = k => { const [v, p] = (k || '').split('|'); return !!NAV_GROUP[v] || ((v==='pets' || v==='services') && !!p); };
-if(window.SwipeNav) SwipeNav.init({
+const SWIPE_ON = (() => { try { return localStorage.getItem('pawly-swipe') === '1'; } catch(e){ return false; } })();   // swipe back is off for now (Sargis, 2026-12-17). To turn it on for everyone, make this true; tests turn it on with localStorage 'pawly-swipe' = '1'.
+if(SWIPE_ON && window.SwipeNav) SwipeNav.init({
   canBack: () => modalOpen() || !!navParent(),
   canForward: () => false,   // no forward swipe (Sargis asked to remove it, 2026-12-17)
   back(){ if(modalOpen()) closeModal(); else navBack(); },

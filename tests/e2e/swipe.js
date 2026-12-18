@@ -18,6 +18,7 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
   for(const dev of ['iPhone 13', 'iPhone SE']){
     const tag = dev === 'iPhone 13' ? '13' : 'SE';
     const c = await b.newContext({...devices[dev], locale: 'ru-RU', serviceWorkers: 'block'});
+    await c.addInitScript(() => localStorage.setItem('pawly-swipe', '1'));   // swipes are off by default; the suite tests them turned on
     const p = await c.newPage(); p.on('pageerror', e => errs.push(dev + ': ' + e.message)); p.on('dialog', d => d.accept());
     await p.route('**/config.js', r => r.fulfill({body: 'window.PAWLY_CONFIG={}', contentType: 'application/javascript'}));
     await p.route(/^https?:\/\/(?!localhost)/, r => r.abort());
@@ -146,6 +147,20 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     check(`${tag}: при свайпе видна стрелка`, await p.evaluate(() => document.querySelector('.swipe-tip.show.armed') !== null));
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []}); await sleep(200);
     check(`${tag}: отмена касания ничего не переключает`, await view() === 'help', await view());
+    await c.close();
+  }
+  { // off by default: a swipe does nothing, the arrow never shows
+    const c = await b.newContext({...devices['iPhone 13'], locale: 'ru-RU', serviceWorkers: 'block'});
+    const p = await c.newPage(); p.on('pageerror', e => errs.push('off: ' + e.message));
+    await p.route('**/config.js', r => r.fulfill({body: 'window.PAWLY_CONFIG={}', contentType: 'application/javascript'}));
+    await p.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    await p.goto('http://localhost:8765/index.html'); await sleep(500);
+    const cdp = await c.newCDPSession(p);
+    await p.click('nav .nav-btn:nth-child(6)'); await sleep(200); await p.click('text=Избранное'); await sleep(300);
+    await swipe(cdp, 60, 120, 260, 120);
+    check('Выключено: свайп ничего не делает', await p.evaluate(() => view) === 'favorites' && !(await p.$('.swipe-tip')), await p.evaluate(() => view));
+    await p.goBack({waitUntil: 'commit'}).catch(() => {}); await sleep(400);
+    check('Выключено: кнопка «назад» телефона по-прежнему работает', await p.evaluate(() => view) === 'profile', await p.evaluate(() => view));
     await c.close();
   }
   check('Нет ошибок JavaScript', !errs.length, errs.join(' | '));
