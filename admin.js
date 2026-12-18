@@ -193,7 +193,7 @@ function adApps(){
   if(!list.length) return filter + `<div class="card empty"><div class="e">${ic('inbox')}</div><p>${AD.appsAll ? 'Заявок пока не было.' : 'Новых заявок нет. Когда кто-то подаст заявку, вам придёт push.'}</p></div>`;
   const pill = {pending: '<span class="pill warn">Ждёт</span>', approved: '<span class="pill ok">Одобрена</span>', rejected: '<span class="pill bad">Отклонена</span>'};
   return filter + `<div class="grid g2">${list.map(a => `<div class="card">
-    <div class="row" style="gap:12px;margin-bottom:8px;align-items:flex-start"><div class="grow"><b style="font-size:17px">${esc(a.name || 'Без имени')}</b><div class="muted sm">${esc(a.email)}</div></div>${pill[a.status] || ''}</div>
+    <div class="row" style="gap:12px;margin-bottom:8px;align-items:flex-start"><div class="grow"><b style="font-size:18px">${esc(a.name || 'Без имени')}</b><div class="muted sm">${esc(a.email)}</div></div>${pill[a.status] || ''}</div>
     <div class="sm" style="margin-bottom:8px">${adPhone(a.phone)}</div>
     <div class="row wrap" style="gap:6px;margin-bottom:8px">${(a.services || []).map(c => `<span class="pill">${SPEC_CATS[c] ? ic(SPEC_CATS[c]) + ' ' : ''}${AD_CATS[c] || esc(c)}</span>`).join('')}</div>
     ${(a.districts || []).length ? `<div class="sm" style="margin-bottom:8px"><span class="muted">Районы:</span> ${a.districts.map(esc).join(', ')}</div>` : ''}
