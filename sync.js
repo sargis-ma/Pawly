@@ -129,7 +129,7 @@ async function syncPull(){
       if(!hasPetData(S)) return syncApply(remote);
       if(!hasPetData(remote.data)){ await syncPush(true); return; }
       const names = remote.data.pets.map(p => p.name).filter(Boolean).slice(0, 4).join(', ');
-      if(confirm(t('sync.choose', {names}))) return syncApply(remote);
+      if(await ask({text:t('sync.choose', {names}), ok:t('sync.useAccount'), cancel:t('sync.usePhone'), dismiss:false})) return syncApply(remote);
       SY.meta.uid = M.me.id; SY.meta.rev = remote.rev; syncSaveMeta();
       await syncPush(true); return;
     }

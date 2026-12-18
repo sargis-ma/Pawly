@@ -554,7 +554,7 @@ function vOrders(){
   : `<div class="card empty"><div class="e">${ic('box')}</div><p>${t('sh.noOrders')}</p><button class="btn primary" onclick="go('shop')">${t('sh.goShopping')}</button></div>`}`;
 }
 async function setOrder(id, status){
-  if(status === 'cancelled' && !confirm(t('sh.cancelConfirm'))) return;
+  if(status === 'cancelled' && !await ask({text:t('sh.cancelConfirm'), ok:t('sh.cancelOk'), cancel:t('ask.keep'), danger:true})) return;
   await shRun(() => API.setOrderStatus(id, status), t('os.' + status));
 }
 function openShopReview(orderId){

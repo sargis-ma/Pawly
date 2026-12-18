@@ -545,7 +545,7 @@ async function submitStaff(id, f){
   catch(e){ console.error(e); toast(t('err.generic'), 'err'); }
 }
 async function removeStaff(id){
-  if(!confirm(t('stf.delConfirm'))) return;
+  if(!await ask({text:t('stf.delConfirm'), ok:t('del'), danger:true})) return;
   try { await API.deleteStaff(id); toast(t('stf.deleted'), 'ok'); closeModal(); await refresh(); } catch(e){ console.error(e); toast(t('err.generic'), 'err'); }
 }
 const setStaff = (id, v) => run(() => API.setStaff(id, v), t('stf.moved', {name: staffById(v)?.name || t('stf.unassigned')}));
@@ -735,7 +735,7 @@ async function submitService(id, f){
   catch(e){ console.error(e); toast(t('sv.saveErr'), 'err'); }
 }
 async function removeService(id){
-  if(!confirm(t('sv.delConfirm'))) return;
+  if(!await ask({text:t('sv.delConfirm'), ok:t('del'), danger:true})) return;
   try { await API.deleteService(id); toast(t('sv.deleted'), 'ok'); closeModal(); loadServices(); } catch(e){ toast(t('sv.delErr'), 'err'); }
 }
 
