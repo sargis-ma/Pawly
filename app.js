@@ -237,6 +237,7 @@ function go(v, p=null, tab='overview'){
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
   // marketplace data can change on other devices: refresh it when opening these screens
   if(v==='services' && !p) M.specs = null;
+  if(v==='services' && p && !S.settings.seenPlace){ S.settings.seenPlace = true; save(); }   // «С чего начать» on the welcome screen
   if(v==='schedule' || v==='cabinet'){ M.my = null; M.inc = null; if(M.me) delete M.spec[M.me.id]; }
   if(v==='master' && p) delete M.spec[p];
   if(v==='shop'){ M.products = null; M.shops = null; }
@@ -265,6 +266,7 @@ function render(){
    Every screen is a browser-history entry, so Android's back button, iPhone Safari's edge swipe
    and our own swipe all move between screens. An open sheet/modal closes first. */
 let navIdx = 0, navMax = 0, navKeys = [], navLeaveY = null, navRestoring = false, navCollapse = null, navYs = [];
+let navPushNext = false;   // set by the welcome screen: the next main tab keeps Home behind it, so «back» returns to Home
 const navKey = () => view + '|' + ({pets:petSel, services:placeSel, master:masterSel, product:shopSel, store:shopSel}[view] || '');
 const navEntry = () => { const k = navKey(); return {pawly:1, i:navIdx, k, v:view, p:k.slice(k.indexOf('|')+1) || null, tab:petTab}; };
 const modalOpen = () => document.getElementById('modal').classList.contains('open');
@@ -279,9 +281,9 @@ function navInit(){   // before the first render. After a reload the app opens o
 }
 function navSync(){   // a new screen was shown: add a history entry for it
   if(navRestoring || navCollapse) return;   // while history is being reset, the popstate below syncs once it lands
-  const st = history.state, k = navKey();
+  const st = history.state, k = navKey(), push = navPushNext; navPushNext = false;
   if(st?.pawly && st.k === k) return;
-  if(!navNested(k)){   // a main tab: no history behind it, so nothing (swipe, phone back) jumps between tabs
+  if(!navNested(k) && !push){   // a main tab: no history behind it, so nothing (swipe, phone back) jumps between tabs
     const e = {pawly:1, i:0, k, v:view, p:null, tab:petTab};
     navKeys = [k]; navMax = 0; navIdx = 0; navLeaveY = null; navSave();
     if(st?.pawly && st.i > 0){
@@ -366,7 +368,7 @@ const photoSrc = p => /^data:image\/(jpeg|png|webp);base64,/.test(p.photo || '')
 const petAvatar = (p, cls='') => photoSrc(p) ? `<div class="avatar ${cls} photo"><img src="${photoSrc(p)}" alt=""></div>` : `<div class="avatar ${cls}">${SPECIES[p.species]||'🐾'}</div>`;
 
 function vToday(){
-  if(!S.pets.length) return `<h1>${t('today.welcome')}</h1><p class="sub">${t('today.welcomeSub')}</p><div class="card empty"><div class="e">🐶🐱</div><p>${t('today.welcomeCta')}</p><button class="btn primary" onclick="editPet()">${t('today.addPet')}</button></div>`;
+  if(!S.pets.length) return vWelcome();   // welcome.js: until the first pet is saved
   todayIdx = Math.min(todayIdx, S.pets.length-1);
   const h = new Date().getHours(), greet = t(h<12 ? 'today.morning' : h<18 ? 'today.afternoon' : 'today.evening'), name = S.settings.ownerName;
   const multi = S.pets.length > 1;
@@ -452,6 +454,7 @@ function setTodayPet(i){
   document.getElementById('dayCard').innerHTML = dayCard(S.pets[i]);
 }
 function afterTodayRender(){
+  if(!S.pets.length) return welAfter();
   const car = document.getElementById('petCar'); if(!car) return;
   car.scrollLeft = todayIdx * car.clientWidth;
 }
@@ -666,7 +669,7 @@ function loadPlaces(){
   fetch('data/places.json').then(r => { if(!r.ok) throw 0; return r.json(); })
     .then(d => { PL = normalizePlaces(d); plErr = false; })
     .catch(() => { plErr = true; })
-    .finally(() => { plLoading = false; if(view==='services') render(); });
+    .finally(() => { plLoading = false; if(view==='services') render(); else welPlacesLoaded(); });
 }
 // Accepts both file formats: hours as "10:00-20:00" strings or [[open,close]] lists,
 // prices as priceFrom (null = price on request) or price/priceMax.
@@ -1276,9 +1279,9 @@ document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); }
 const petOpts = (shared) => Object.assign(shared ? {'':t('common.sharedAll')} : {}, Object.fromEntries(S.pets.map(p => [p.id, `${SPECIES[p.species]} ${p.name}`])));
 function needPet(){ if(!S.pets.length){ toast(t('common.addPetFirst')); editPet(); return true; } return false; }
 
-function editPet(id){
+function editPet(id, preset){
   const p = id ? pet(id) : null;
-  openForm({ title: p ? t('form.petEdit',{name:esc(p.name)}) : t('form.petNew'), data: p || {species:'dog'},
+  openForm({ title: p ? t('form.petEdit',{name:esc(p.name)}) : t('form.petNew'), data: p || {species:'dog', ...preset},
     fields:[{k:'photo',l:t('form.photo'),type:'photo',icon:SPECIES[p?.species]||'📷'}, {k:'name',l:t('form.name'),req:1,ph:t('form.namePh')}, [{k:'species',l:t('pet.species'),type:'select',opts:optsOf(Object.keys(SPECIES),'species.',SPECIES)},{k:'breed',l:t('pet.breed'),ph:t('form.breedPh')}],
       [{k:'sex',l:t('pet.sex'),type:'select',opts:{'':'—',Female:t('sex.Female'),Male:t('sex.Male')}},{k:'birthday',l:t('pet.birthday'),type:'date'}], {k:'food',l:t('pet.diet'),ph:t('form.dietPh')},
       [{k:'vetName',l:t('pet.vet')},{k:'vetPhone',l:t('pet.vetPhone'),type:'tel'}], [{k:'microchip',l:t('pet.microchip')},{k:'insurance',l:t('pet.insurance')}], {k:'notes',l:t('pet.notes'),type:'textarea',ph:t('form.notesPh')}],

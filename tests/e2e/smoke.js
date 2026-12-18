@@ -53,8 +53,11 @@ const main = page => page.evaluate(() => document.getElementById('main').innerTe
   await page.evaluate(() => { localStorage.clear(); S = {settings:{unit:'kg',currency:'֏',lang:'ru'}, pets:[], tasks:[], done:{}, health:[], reminders:[], expenses:[], closed:{}}; save(); go('today'); });
   await page.waitForTimeout(300);
   const emptyText = await main(page);
-  check('Пустой экран Главной предлагает добавить питомца', 'high', /Добавить питомца/i.test(emptyText), emptyText.slice(0, 120));
-  await page.click('text=Добавить питомца');
+  check('Пустой экран Главной предлагает создать анкету питомца', 'high', /Создать анкету питомца/i.test(emptyText), emptyText.slice(0, 120));
+  await page.click('.wel-sp button[data-sp=cat]'); await page.fill('#welNameIn', 'Бублик');
+  check('Welcome: имя питомца сразу в облачке и в кнопке', 'medium', /Привет, я Бублик/.test(await main(page)) && /Создать анкету: Бублик/.test(await main(page)));
+  await page.click('#welCta'); await page.waitForTimeout(300);
+  check('Welcome: вид и имя доходят до формы', 'high', await page.evaluate(() => document.querySelector('#frm [name=species]').value === 'cat' && document.querySelector('#frm [name=name]').value === 'Бублик'));
   await page.fill('#frm [name=name]', 'Рекс ' + XSS);
   await page.selectOption('#frm [name=species]', 'dog');
   await page.fill('#frm [name=birthday]', '2022-05-01');

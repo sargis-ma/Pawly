@@ -6,7 +6,7 @@
  */
 const SYNC_KEY = 'pawly-sync';
 // settings that belong to this device, not to the account
-const DEVICE_ONLY = ['pushOn', 'installHidden', 'theme', 'bookSeen', 'bookCache', 'notifyLast', 'notified'];
+const DEVICE_ONLY = ['pushOn', 'installHidden', 'theme', 'bookSeen', 'bookCache', 'notifyLast', 'notified', 'seenPlace'];
 const SY = {timer: 0, busy: false, again: false, pulling: false, lastPull: 0,
   meta: (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch(e){ return {}; } })()};
 const syncSaveMeta = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SY.meta)); } catch(e){} };

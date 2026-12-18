@@ -540,7 +540,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
         if(!S.settings.ownerName && r.name && r.role !== 'company'){ S.settings.ownerName = r.name.split(' ')[0]; save(); }
         toast(t(up ? 'mk.welcome' : 'mk.signedIn', {name: displayName(r)}));
         const cb = mkAfterAuth; mkAfterAuth = null;
-        setTimeout(() => { if(cb) cb(); }, 0);
+        setTimeout(() => { if(cb) cb(); else if(up && !S.pets.length) go('today'); }, 0);   // new account, no pets yet: the welcome screen
         return true;
       } catch(e){
         if(e?.message === 'notConfirmed' && API.resendConfirm && confirm(t('mk.resendAsk', {email: d.email}))){

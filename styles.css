@@ -546,3 +546,79 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 @keyframes swipeIn{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes swipeInFwd{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){html[data-swipe] main{animation:none}.swipe-tip{transition:none}}
+
+/* ---------- welcome screen on Home (welcome.js), until the first pet ---------- */
+.wel{font-family:var(--font)}
+.wel-blk{margin-bottom:26px}
+.wel-blk:first-child{margin-bottom:12px}
+.wel-in{opacity:0;animation:wel-in .45s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:calc(var(--i) * 80ms)}
+@keyframes wel-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.wel button{transition:transform .12s}
+.wel button:active{transform:scale(.96)}
+.wel-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 2. hero card */
+.wel-hero{background:var(--accent);color:var(--accent-ink);border-radius:28px;padding:20px 18px 18px}
+.wel-meet{display:flex;align-items:center;gap:10px;min-height:112px}
+.wel-pet-wrap{flex:none;width:120px;height:112px}
+.wel-pet{display:block;transform-origin:60px 100px;animation:wel-sway 3.2s ease-in-out infinite}
+@keyframes wel-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-2px)}}
+.wel-bubble{position:relative;flex:1;min-width:0;background:var(--surface);color:var(--text);border-radius:20px;padding:12px 14px;font-weight:800;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.wel-bubble::before{content:"";position:absolute;left:-7px;top:50%;margin-top:-8px;border:8px solid transparent;border-left:0;border-right:9px solid var(--surface)}
+.wel-q,.wel-label{display:block;margin:16px 0 8px;font-weight:700;font-size:14px}
+.wel-sp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.wel-sp button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:6px 2px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--accent-ink) 35%,transparent);background:transparent;color:inherit;font-weight:700;font-size:13px;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.wel-sp button span{font-size:20px;line-height:1}
+.wel-sp button.on{background:var(--surface);color:var(--text);border-color:var(--surface)}
+.wel-input{width:100%;min-height:48px;border:0;border-radius:16px;padding:12px 16px;background:var(--surface);color:var(--text);font-size:16px;font-weight:600}
+.wel-input::placeholder{color:var(--muted);font-weight:500}
+.wel-input:focus-visible{outline:2.5px solid var(--accent-ink);outline-offset:2px}
+.wel-cta{display:block;width:100%;margin-top:12px;min-height:50px;border:0;border-radius:99px;background:var(--surface);color:var(--accent);font-weight:800;font-size:15.5px;cursor:pointer;padding:12px 16px;overflow-wrap:anywhere}
+.wel-hero :focus-visible{outline-color:var(--accent-ink)}
+/* 3. «Всё для …» */
+.wel-blk h2{overflow-wrap:anywhere}
+.wel-seg{margin-bottom:12px}
+.wel-seg .seg{display:flex;width:100%}
+.wel-seg .seg button{flex:1;min-height:44px;justify-content:center;padding:8px 6px;min-width:0}
+.wel-tile{min-height:118px}
+.wel-tile .gl-val{margin-bottom:2px}
+.wel-t-lav{background:var(--p-lav)}.wel-t-cream{background:var(--p-cream)}.wel-t-green{background:var(--p-green)}.wel-t-mustard{background:var(--p-mustard)}.wel-t-red{background:var(--p-red)}.wel-t-olive{background:var(--p-olive)}
+.wel-pop{animation:wel-pop .32s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i) * 40ms)}
+@keyframes wel-pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+/* 4. «Рядом с вами» */
+.wel-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.wel-chips .chip{min-height:44px;padding:10px 14px}
+.wel-map{height:230px;border-radius:24px;overflow:hidden;background:var(--surface2);border:var(--card-border);z-index:0;position:relative}
+.wel-map-wait{display:grid;place-items:center;height:100%;color:var(--muted);font-size:14px}
+.wel-map .pin.wel-sel{transform:rotate(-45deg) scale(1.22);box-shadow:0 0 0 3px var(--accent),0 3px 8px rgba(40,25,0,.35)}
+.wel-fallback{background:var(--surface);border-radius:24px;border:var(--card-border);padding:6px 10px;box-shadow:var(--shadow)}
+.wel-list .li{width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;align-items:center;min-height:56px;font:inherit;color:inherit}
+.wel-list .li:first-child{border-top:0}
+.wel-list .li.click{border-radius:0}
+.wel-list .pill{flex:none}
+.wel-place{display:flex;gap:12px;align-items:center;margin-top:12px;padding:14px}
+.wel-place .avatar{flex:none}
+.wel-place .t{font-weight:700}
+.wel-place .btn{min-height:44px;flex:none}
+.wel-pill{margin-top:6px}
+.wel-offline{padding:16px}
+/* 5. «С чего начать» */
+.wel-start{position:relative;overflow:hidden}
+.wel-start-h{gap:14px;align-items:center;margin-bottom:10px}
+.wel-start-h h2{margin:0 0 2px}.wel-start-h p{margin:0}
+.wel-ring{flex:none}
+.wel-ring circle:last-of-type{transition:stroke-dashoffset .6s ease}
+.wel-steps{display:flex;flex-direction:column;gap:8px}
+.wel-step{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 14px;border:var(--card-border);border-radius:18px;background:var(--surface2);color:var(--text);font-weight:650;font-size:15px;text-align:left;cursor:pointer}
+.wel-step.done{background:var(--accent-soft)}
+.wel-step .icon{color:var(--muted)}
+.wel-check{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--accent);background:var(--surface)}
+.wel-step.done .wel-check{border-color:var(--accent)}
+.wel-confetti{position:absolute;inset:0;pointer-events:none}
+.wel-confetti i{position:absolute;top:-10px;width:8px;height:12px;border-radius:2px;animation:wel-fall 1.6s ease-in forwards}
+@keyframes wel-fall{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--dx),260px) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .wel-in,.wel-pop,.wel-pet{animation:none;opacity:1;transform:none}
+  .wel button,.wel-ring circle{transition:none}
+  .wel button:active{transform:none}
+  .wel-confetti{display:none}
+}
