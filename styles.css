@@ -349,8 +349,8 @@ fieldset.fld legend{font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .prod:hover{transform:translateY(-3px)}
 .pimg{position:relative;aspect-ratio:1/1;border-radius:18px;display:grid;place-items:center;overflow:hidden;margin-bottom:6px}
 .pimg img,.pbig img,.cimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pemoji{font-size:64px;line-height:1;filter:drop-shadow(0 8px 10px rgba(30,30,45,.15))}
-.pemoji.big{font-size:150px}
+.pemoji{font-size:56px;line-height:1;color:var(--ink);opacity:.78}
+.pemoji.big{font-size:120px}
 .sale{position:absolute;top:10px;left:10px;background:var(--red);color:#fff;font-weight:800;font-size:13px;border-radius:99px;padding:3px 10px}
 .soldout{position:absolute;inset:auto 10px 10px 10px;background:rgba(31,29,26,.78);color:#fff;font-weight:700;font-size:13px;border-radius:12px;padding:5px;text-align:center}
 .pname{font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
@@ -626,3 +626,11 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 [hidden]{display:none!important}
 .demo-x,.oh-dist{position:relative}.demo-x::after{content:'';position:absolute;inset:-8px}.oh-dist::after{content:'';position:absolute;inset:-6px 0}
 .favbtn.corner~.t,.favbtn.corner~h1{padding-right:52px}
+
+/* line icons in place of emoji (ic() in app.js): 1em, follow the text colour; thinner stroke when big */
+.ico{display:inline-block;vertical-align:-.14em;flex:none}
+.gl-ic .ico,.li .ic .ico,.nudge .ic .ico,.news-ic .ico,.avatar .ico,.chip.cat .ci .ico{vertical-align:top}
+.empty .e .ico,.ap-status .e .ico,.pemoji .ico{stroke-width:1.4}
+.pemoji.big .ico{stroke-width:1.1}
+.empty .e{color:var(--accent)}
+.pin span{display:grid;place-items:center;color:#fff}.pin span .ico{width:17px;height:17px;stroke-width:2.2}

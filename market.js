@@ -6,7 +6,7 @@
  * Loaded before app.js; uses its helpers (t, esc, icon, openForm, render…) only at call time. */
 const CFG = window.PAWLY_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
-const SPEC_CATS = {walking:'🦮', sitting:'🏡', visits:'🐈', grooming:'✂️', training:'🎓', vet:'🩺', hotel:'🏨', other:'🐾'};
+const SPEC_CATS = {walking:'route', sitting:'home', visits:'door', grooming:'scissors', training:'cap', vet:'stetho', hotel:'bed', other:'paw'};   // icon names (ICONS in app.js)
 const ROLES = ['owner','specialist','company'];   // client · private master · company — fixed at sign-up
 const DISTRICTS = ['Аджапняк','Арабкир','Аван','Давташен','Эребуни','Канакер-Зейтун','Кентрон','Малатия-Себастия','Нор-Норк','Норк-Мараш','Нубарашен','Шенгавит'];
 const DURATIONS = [15,30,45,60,90,120,180,240,480,1440];
@@ -429,16 +429,16 @@ const ratingLine = s => s.review_count ? `<b class="rate">★ ${rate1(s.rating)}
 const verifiedBadge = () => `<span class="verified" title="${t('mk.verifiedHint')}">✓ ${t('mk.verified')}</span>`;
 const specAvatar = (u, cls='') => isImg(u.avatar) ? `<div class="avatar ${cls} photo"><img src="${u.avatar}" alt=""></div>`
   : `<div class="avatar ${cls} initial tone-${TONES[[...(u.name || '?')].reduce((a,c) => a + c.charCodeAt(0), 0) % TONES.length]}">${esc((u.name || '?')[0].toUpperCase())}</div>`;
-const catLabel = c => `${SPEC_CATS[c] || ''} ${t('cat.' + c)}`;
+const catLabel = c => t('cat.' + c);
 const demoHidden = () => { try { return localStorage.getItem('pawly-demo-hidden') === '1'; } catch(e){ return false; } };
 function hideDemo(){ try { localStorage.setItem('pawly-demo-hidden', '1'); } catch(e){} document.querySelectorAll('.demo-line').forEach(el => el.remove()); }
-const demoNote = () => LIVE || demoHidden() ? '' : `<div class="demo-note demo-line" role="note" title="${esc(t('mk.demoNote'))}"><span class="grow">🧪 ${t('mk.demoShort')}</span><button class="demo-x" onclick="hideDemo()" aria-label="${t('mk.hide')}">✕</button></div>`;
+const demoNote = () => LIVE || demoHidden() ? '' : `<div class="demo-note demo-line" role="note" title="${esc(t('mk.demoNote'))}"><span class="grow">${ic('flask')} ${t('mk.demoShort')}</span><button class="demo-x" onclick="hideDemo()" aria-label="${t('mk.hide')}">✕</button></div>`;
 const modeSeg = () => seg([['places', t('mk.places')], ['masters', t('mk.masters')]], MK.mode, 'setMkMode');
 function setMkMode(m){ MK.mode = m; render(); }
 const STATUS_PILL = {requested:'warn', accepted:'ok', declined:'bad', cancelled:'', completed:'ok', no_show:'bad'};
 const statusPill = s => `<span class="pill ${STATUS_PILL[s]}">${t('st.' + s)}</span>`;
 const loadingCard = () => `<div class="card empty">${t('mk.loading')}</div>`;
-const errorCard = () => `<div class="card empty"><div class="e">⚠️</div><p>${t('mk.error')}</p><button class="btn" onclick="mkReset();render()">${t('common.tryAgain')}</button></div>`;
+const errorCard = () => `<div class="card empty"><div class="e">${ic('alert')}</div><p>${t('mk.error')}</p><button class="btn" onclick="mkReset();render()">${t('common.tryAgain')}</button></div>`;
 
 /* ---------------- masters catalog ---------------- */
 function filterSpecs(all){
@@ -462,7 +462,7 @@ function vMasters(){
   return head + `
   <div class="search">${icon('search')}<input id="mkSearch" type="search" placeholder="${esc(t('mk.search'))}" value="${esc(MK.q)}" oninput="MK.q=this.value;renderMasterList()" autocomplete="off">
     <button class="filterbtn ${MK.showFilters?'on':''}" onclick="MK.showFilters=!MK.showFilters;render()" aria-expanded="${MK.showFilters}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
-  <div class="chips cats">${cat('all','🐾',t('mk.allCats'))}${Object.keys(SPEC_CATS).map(k => cat(k, SPEC_CATS[k], t('cat.'+k))).join('')}</div>
+  <div class="chips cats">${cat('all',ic('paw'),t('mk.allCats'))}${Object.keys(SPEC_CATS).map(k => cat(k, ic(SPEC_CATS[k]), t('cat.'+k))).join('')}</div>
   ${MK.showFilters ? `<div class="row wrap filters">
     <select class="select" aria-label="${esc(t('services.district'))}" onchange="MK.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${DISTRICTS.map(d => `<option ${MK.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
     <button class="chip ${MK.verified?'on':''}" onclick="MK.verified=!MK.verified;render()">${t('mk.verifiedOnly')}</button>
@@ -482,11 +482,11 @@ function renderMasterList(){
         <div class="t">${esc(shortName(s.name))} ${s.verified ? verifiedBadge() : ''}</div>
         <div class="sm">${ratingLine(s)}</div>
         <div class="muted sm">${(s.districts || []).slice(0,2).map(esc).join(', ')}</div></div></div>
-      <div class="row wrap" style="gap:6px;margin:12px 0">${specCats(s).map(c => `<span class="pill white">${catLabel(c)}</span>`).join('')}</div>
+      <div class="row wrap" style="gap:6px;margin:12px 0">${specCats(s).map(c => `<span class="pill white">${ic(SPEC_CATS[c])} ${catLabel(c)}</span>`).join('')}</div>
       ${s.about ? `<p class="sm clamp2" style="margin:0 0 12px">${esc(s.about)}</p>` : ''}
       <div class="row"><b class="grow">${mp != null ? t('services.from',{p:mkPrice(mp)}) : ''}</b><button class="btn primary sm" onclick="event.stopPropagation();openBooking('${s.id}')">${t('mk.book')}</button></div></div>`; }).join('')
-    || (all.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('mk.noMatch')}</p><button class="btn sm" onclick="Object.assign(MK,{q:'',cat:'all',district:'all',verified:false,min4:false});render()">${t('services.clear')}</button></div>`
-        : `<div class="card empty" style="grid-column:1/-1"><div class="e">🐾</div><p>${t('mk.emptyCatalog')}</p></div>`);
+    || (all.length ? `<div class="card empty" style="grid-column:1/-1"><div class="e">${ic('search')}</div><p>${t('mk.noMatch')}</p><button class="btn sm" onclick="Object.assign(MK,{q:'',cat:'all',district:'all',verified:false,min4:false});render()">${t('services.clear')}</button></div>`
+        : `<div class="card empty" style="grid-column:1/-1"><div class="e">${ic('paw')}</div><p>${t('mk.emptyCatalog')}</p></div>`);
 }
 
 /* ---------------- master page ---------------- */
@@ -500,13 +500,13 @@ function vMaster(){
   <div class="card mhero tone-lav">${specAvatar(s,'xl')}
     <div class="grow">${favBtn('master', s.id, 'corner')}<h1 style="margin:0">${esc(shortName(s.name))}</h1>${s.verified ? verifiedBadge() : ''}
       <div class="row wrap" style="gap:8px;margin-top:8px">${s.review_count ? `${stars(s.rating,'lg')}<b>${rate1(s.rating)}</b><span class="muted">${t('mk.reviews',{n:s.review_count})}</span>` : `<span class="muted">${t('mk.noReviews')}</span>`}</div>
-      <div class="row wrap" style="gap:6px;margin-top:10px">${specCats(s).map(c => `<span class="pill white">${catLabel(c)}</span>`).join('')}</div></div></div>
-  ${mine ? '' : `<div class="actions"><button class="btn primary big" onclick="openBooking('${s.id}')">📅 ${t('mk.book')}</button></div>`}
+      <div class="row wrap" style="gap:6px;margin-top:10px">${specCats(s).map(c => `<span class="pill white">${ic(SPEC_CATS[c])} ${catLabel(c)}</span>`).join('')}</div></div></div>
+  ${mine ? '' : `<div class="actions"><button class="btn primary big" onclick="openBooking('${s.id}')">${ic('calendar')} ${t('mk.book')}</button></div>`}
   <div class="grid g2">
     <div class="grid">
       <div class="card"><h2>${t('mk.about')}</h2>${s.about ? `<p style="margin:0 0 12px;white-space:pre-line">${esc(s.about)}</p>` : ''}
         <dl class="kv">${(s.districts || []).length ? `<dt>${t('mk.districts')}</dt><dd>${s.districts.map(esc).join(', ')}</dd>` : ''}<dt>${t('mk.sinceLabel')}</dt><dd>${fmtLong(s.created_at.slice(0,10))}</dd></dl></div>
-      <div class="card"><h2>${t('mk.services')}</h2><div class="list">${(s.services || []).map(x => `<div class="li"><div class="ic">${SPEC_CATS[x.category] || '🐾'}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ` · ⏱ ${fmtDuration(x.duration)}` : ''}</div></div>
+      <div class="card"><h2>${t('mk.services')}</h2><div class="list">${(s.services || []).map(x => `<div class="li"><div class="ic">${ic(SPEC_CATS[x.category])}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ` · ⏱ ${fmtDuration(x.duration)}` : ''}</div></div>
         <div style="text-align:right"><b class="price">${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}</b>${mine ? '' : `<div><button class="btn sm" style="margin-top:6px" onclick="openBooking('${s.id}','${x.id}')">${t('mk.choose')}</button></div>`}</div></div>`).join('') || `<p class="muted sm">${t('mk.noServices')}</p>`}</div></div>
     </div>
     <div class="card"><h2>${t('mk.reviewsTitle')}</h2>
@@ -527,7 +527,7 @@ function openAuth(mode = 'signin', after, role = 'owner'){
   if(after) mkAfterAuth = after;
   const up = mode === 'signup';
   openForm({ title: t(up ? 'mk.signupTitle' : 'mk.signinTitle'), data:{role}, submitLabel: t(up ? 'mk.signupBtn' : 'mk.signinBtn'),
-    intro: `<p class="muted" style="margin:-8px 0 16px">${t(up ? 'mk.signupIntro' : 'mk.signinIntro')}</p>${LIVE ? '' : `<div class="demo-note sm">🧪 ${t('mk.demoAuth')}</div>`}`,
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t(up ? 'mk.signupIntro' : 'mk.signinIntro')}</p>${LIVE ? '' : `<div class="demo-note sm">${ic('flask')} ${t('mk.demoAuth')}</div>`}`,
     fields: up ? [{k:'name',l:t('mk.yourName'),req:1,ac:'name'}, {k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,minlength:6,ac:'new-password'},
                   {k:'phone',l:t('mk.phone'),type:'tel',ph:'+374 …',ac:'tel'}]
               : [{k:'email',l:t('mk.email'),type:'email',req:1,ac:'email'}, {k:'password',l:t('mk.password'),type:'password',req:1,ac:'current-password'}],
@@ -680,12 +680,12 @@ async function openBooking(specId, svcId, prov){
   const times = await optsFor(day, svc0, '');
   openForm({ title: t('mk.bookTitle', {name: esc(prov ? s.name : shortName(s.name))}), submitLabel: t('mk.sendRequest'),
     data: {service: svc0, date: day, time: hours || staff.length ? Object.keys(times)[0] : '10:00', pet: S.pets[0]?.id || '', staff: ''},
-    fields: [{k:'service', l:t('mk.service'), type:'select', opts: Object.fromEntries(s.services.map(x => [x.id, `${SPEC_CATS[x.category] || ''} ${x.name} — ${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}`]))},
+    fields: [{k:'service', l:t('mk.service'), type:'select', opts: Object.fromEntries(s.services.map(x => [x.id, `${x.name} — ${x.price != null ? mkPrice(x.price) : t('place.priceOnRequest')}`]))},
       ...(staff.length ? [{k:'staff', l:t('mk.staff'), type:'select', opts:staffOpts(svc0)}] : []),
       pets ? {k:'pet', l:t('form.pet'), type:'select', opts:pets} : {k:'petName', l:t('mk.petName'), req:1},
       [{k:'date', l:t('form.date'), type:'date', req:1}, {k:'time', l:t('mk.time'), type:'select', opts:times, req:1}],
       {k:'comment', l:t('mk.comment'), type:'textarea', ph:t('mk.commentPh')}],
-    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>${hours ? `<p class="sm" style="margin:-8px 0 16px">🕘 ${esc(hoursText(hours))}${offText(hours) ? `<br>🌴 ${esc(offText(hours))}` : ''}</p>` : ''}`,
+    intro: `<p class="muted" style="margin:-8px 0 16px">${t('mk.bookIntro')}</p>${hours ? `<p class="sm" style="margin:-8px 0 16px">${ic('clock')} ${esc(hoursText(hours))}${offText(hours) ? `<br>${ic('sun')} ${esc(offText(hours))}` : ''}</p>` : ''}`,
     after: f => {
       f.date.min = todayISO(); f.date.max = addDays(todayISO(), 90);
       const fill = (el, opts, keep) => { const cur = el.value; el.innerHTML = Object.entries(opts).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(''); if(keep && cur in opts) el.value = cur; };
@@ -721,7 +721,7 @@ function openReply(reviewId){
 }
 function bookingRow(b, asMaster){
   const when = `${fmt(b.date, {weekday:'short', day:'numeric', month:'short'})}${b.time ? ', ' + fmtTime(b.time) : ''}`;
-  const tel = b.other_phone ? `<a class="btn sm" href="tel:${esc(b.other_phone.replace(/[^\d+]/g,''))}">📞 ${t('mk.call')}</a>` : '';
+  const tel = b.other_phone ? `<a class="btn sm" href="tel:${esc(b.other_phone.replace(/[^\d+]/g,''))}">${ic('phone')} ${t('mk.call')}</a>` : '';
   const acts = [];
   if(asMaster){
     if(b.status === 'requested') acts.push(`<button class="btn sm primary" onclick="setStatus('${b.id}','accepted')">${t('mk.accept')}</button>`, `<button class="btn sm danger" onclick="setStatus('${b.id}','declined')">${t('mk.decline')}</button>`);
@@ -735,8 +735,8 @@ function bookingRow(b, asMaster){
     <div class="row wrap" style="gap:8px"><b>${esc(b.service_name)}</b>${statusPill(b.status)}</div>
     <div class="muted sm">${asMaster ? t('mk.client') + ': ' : ''}${esc(b.other_name)}${b.staff_name ? ` (${esc(b.staff_name)})` : ''} · ${when}${b.pet_name ? ` · ${speciesIcon(b.pet_species)} ${esc(b.pet_name)}` : ''}${b.price != null ? ' · ' + mkPrice(b.price) : ''}</div>
     ${b.prev_date && ACTIVE.includes(b.status) ? `<div class="sm" style="margin-top:4px;color:var(--warn)">↻ ${t('mk.moved', {when: `${fmt(b.prev_date, {day:'numeric', month:'short'})}${b.prev_time ? ', ' + fmtTime(b.prev_time) : ''}`})}</div>` : ''}
-    ${b.partner_note && !asMaster ? `<div class="sm" style="margin-top:4px">🏥 ${esc(b.partner_note)}</div>` : ''}
-    ${b.comment ? `<div class="sm" style="margin-top:4px">💬 ${esc(b.comment)}</div>` : ''}
+    ${b.partner_note && !asMaster ? `<div class="sm" style="margin-top:4px">${ic('stetho')} ${esc(b.partner_note)}</div>` : ''}
+    ${b.comment ? `<div class="sm" style="margin-top:4px">${ic('chat')} ${esc(b.comment)}</div>` : ''}
     ${b.review ? `<div class="sm" style="margin-top:6px">${t('mk.yourReview')}: ${stars(b.review.rating)}</div>` : ''}
     ${acts.filter(Boolean).length ? `<div class="row wrap" style="gap:6px;margin-top:10px">${acts.join('')}</div>` : ''}</div></div>`;
 }
@@ -781,7 +781,7 @@ function vCabinet(home = false){
     </div>
     <div class="grid">
       <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${t('mk.services')}</h2><button class="btn sm primary" onclick="editService()">${t('mk.addService')}</button></div>
-        <div class="list">${s.services.map(x => `<div class="li click" onclick="editService('${x.id}')"><div class="ic">${SPEC_CATS[x.category]}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ' · ' + fmtDuration(x.duration) : ''}</div></div><b class="price">${x.price != null ? mkPrice(x.price) : '—'}</b></div>`).join('')
+        <div class="list">${s.services.map(x => `<div class="li click" onclick="editService('${x.id}')"><div class="ic">${ic(SPEC_CATS[x.category])}</div><div class="grow"><div class="t">${esc(x.name)}</div><div class="muted sm">${t('cat.'+x.category)}${x.duration ? ' · ' + fmtDuration(x.duration) : ''}</div></div><b class="price">${x.price != null ? mkPrice(x.price) : '—'}</b></div>`).join('')
           || `<p class="muted" style="margin:0">${t('mk.noServicesYet')}</p>`}</div></div>
       <div class="card"><h2>${t('mk.myReviews')}</h2><div class="list">${s.reviews.map(r => reviewRow(r, true)).join('') || `<p class="muted" style="margin:0">${t('mk.noReviewsYet')}</p>`}</div></div>
     </div>
@@ -795,9 +795,9 @@ async function toggleListed(cb){
 function editMasterProfile(){
   const me = M.me;
   openForm({ title: t('mk.profileTitle'), submitLabel: t('common.save'), data: {photo: isImg(me.avatar) ? me.avatar : '', name: me.name, about: me.about, phone: me.phone, districts: me.districts || []},
-    fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:'🙂'}, {k:'name', l:t('mk.yourName'), req:1}, {k:'about', l:t('mk.about'), type:'textarea', ph:t('mk.aboutPh')},
+    fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:ic('person')}, {k:'name', l:t('mk.yourName'), req:1}, {k:'about', l:t('mk.about'), type:'textarea', ph:t('mk.aboutPh')},
       {k:'phone', l:t('mk.phoneHidden'), type:'tel', ph:'+374 …'}, {k:'districts', l:t('mk.districtsPick'), type:'checks', opts:DISTRICTS}],
-    after: f => wirePhoto(f, '🙂', 320),
+    after: f => wirePhoto(f, ic('person'), 320),
     onSubmit: async d => { try { M.me = await API.updateMe({avatar: d.photo || null, name: d.name, about: d.about, phone: d.phone, districts: d.districts}); mkReset(); toast(t('common.saved')); return true; } catch(e){ toast(errText(e)); return false; } } });
 }
 function editService(id){

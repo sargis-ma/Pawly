@@ -1,10 +1,10 @@
 /* ---------- constants (labels live in i18n.js) ---------- */
 const KEY = 'pawly-v1';
-const TASK = {feed:'🍽️',walk:'🦮',meds:'💊',groom:'🧼',play:'🎾',other:'✅'};
-const HEALTH = {vaccine:'💉',vet:'🩺',medication:'💊',grooming:'✂️',weight:'⚖️',symptom:'📝'};
+const TASK = {feed:'bowl',walk:'route',meds:'pill',groom:'drop',play:'ball',other:'check'};   // icon names (ICONS)
+const HEALTH = {vaccine:'syringe',vet:'stetho',medication:'pill',grooming:'scissors',weight:'scale',symptom:'note'};
 const EXP = ['food','vet','grooming','supplies','insurance','other'];
 const REPEAT = ['none','weekly','monthly','yearly'];
-const optsOf = (keys, prefix, icons) => Object.fromEntries(keys.map(k => [k, `${icons?.[k] ? icons[k]+' ' : ''}${t(prefix+k)}`]));
+const optsOf = (keys, prefix) => Object.fromEntries(keys.map(k => [k, t(prefix+k)]));
 
 /* ---------- line icons (24px, stroke = currentColor) ---------- */
 const ICONS = {
@@ -36,9 +36,49 @@ const ICONS = {
   store:'<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.6 2.5s2.7-1.1 2.7-2.5c0 1.4 1.2 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 10.9 20 9.5M10 20v-5h4v5"/>',
   trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
-  moon:'<path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/>'
+  moon:'<path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10z"/>',
+  syringe:'<path d="m18 2.5 3.5 3.5M19.75 4.25 17 7M15.5 5.5l3 3L9 18H6v-3zM6 18l-2.5 2.5M10 11l1.5 1.5M12.5 8.5 14 10"/>',
+  stetho:'<path d="M5 3.5h2M13 3.5h2M6 3.5V8a4 4 0 0 0 8 0V3.5"/><path d="M10 12v3a4.5 4.5 0 0 0 9 0v-2"/><circle cx="19" cy="11" r="2"/>',
+  pill:'<rect x="2.8" y="8.5" width="18.4" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
+  bowl:'<path d="M3.5 11.5h17c0 4.4-3.8 7.5-8.5 7.5s-8.5-3.1-8.5-7.5z"/><path d="M8.5 8h.01M12 6.8h.01M15.5 8h.01" stroke-width="2.8"/>',
+  note:'<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5M9 12.5h7M9 16.5h5"/>',
+  route:'<circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.7"/>',
+  drop:'<path d="M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>',
+  ball:'<circle cx="12" cy="12" r="8.5"/><path d="M5.5 6.5c2.8 2.8 2.8 8.2 0 11M18.5 6.5c-2.8 2.8-2.8 8.2 0 11"/>',
+  door:'<path d="M6 20.5v-16a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16M3.5 20.5h17"/><path d="M14.5 12.5h.01" stroke-width="2.6"/>',
+  cap:'<path d="m2.5 9.5 9.5-5 9.5 5-9.5 5z"/><path d="M6.5 11.8V16c1.5 1.4 3.4 2.2 5.5 2.2s4-.8 5.5-2.2v-4.2M21.5 9.5v5"/>',
+  bed:'<path d="M3 5.5v14M3 15.5h18v4M21 15.5V12a2.5 2.5 0 0 0-2.5-2.5H11v6"/><circle cx="7" cy="12" r="2"/>',
+  phone:'<path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>',
+  chat:'<path d="M4.5 19.5V7A2.5 2.5 0 0 1 7 4.5h10A2.5 2.5 0 0 1 19.5 7v7a2.5 2.5 0 0 1-2.5 2.5H8z"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  truck:'<path d="M14 16.5V6.5H3v10h1.5M14 9.5h3.8l3.2 3.8v3.2h-1.5M9.2 16.5h6.1"/><circle cx="7" cy="17" r="2"/><circle cx="17.5" cy="17" r="2"/>',
+  flask:'<path d="M9 3.5h6M10.5 3.5V9L5 18.6A1.3 1.3 0 0 0 6.1 20.5h11.8a1.3 1.3 0 0 0 1.1-1.9L13.5 9V3.5M7.3 14.5h9.4"/>',
+  alert:'<path d="M10.3 4.7 2.9 17.5a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>',
+  mobile:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  hourglass:'<path d="M6.5 3.5h11M6.5 20.5h11M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5"/>',
+  repeat:'<path d="M4.5 11.5v-1A3.5 3.5 0 0 1 8 7h11.5M16.5 4l3 3-3 3M19.5 12.5v1A3.5 3.5 0 0 1 16 17H4.5M7.5 20l-3-3 3-3"/>',
+  xcircle:'<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  grid:'<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
+  foodbag:'<path d="M7 3.5h10l-1 3.5 2 3.5v9.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-9.5l2-3.5zM8 7h8"/><path d="M12 12.3a1.2 1.2 0 1 1 0 .01M9.5 16.5c.6-1.2 1.5-1.8 2.5-1.8s1.9.6 2.5 1.8"/>',
+  bone:'<path transform="rotate(-45 12 12)" d="M8 10.8h8a2.4 2.4 0 1 1 2.6 1.2A2.4 2.4 0 1 1 16 13.2H8a2.4 2.4 0 1 1-2.6-1.2A2.4 2.4 0 1 1 8 10.8z"/>',
+  shirt:'<path d="M9 3.5 4 6 2.5 10.5l3 1.2v8.8h13v-8.8l3-1.2L20 6l-5-2.5a3 3 0 0 1-6 0z"/>',
+  collar:'<circle cx="12" cy="9.5" r="6"/><path d="M12 15.5v1.3"/><circle cx="12" cy="19" r="2.2"/>',
+  bottle:'<path d="M10 3.5h4M10.8 3.5v3M13.2 3.5v3M9 6.5h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2zM7 11.5h10"/>',
+  litter:'<path d="M3.5 10.5h17l-1.8 9.5H5.3z"/><path d="M7 10.5c.3-2.5 2.4-4 5-4s4.7 1.5 5 4"/>',
+  fish:'<path d="M21 12c-2-3.4-5-5.3-8.5-5.3S6.4 9 4.8 12c1.6 3 4.2 5.3 7.7 5.3S19 15.4 21 12z"/><path d="M4.8 12 2.5 8.5M4.8 12l-2.3 3.5M16.5 11h.01" stroke-linejoin="round"/>',
+  carrier:'<rect x="3.5" y="8" width="17" height="12" rx="2.5"/><path d="M9 8V5.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V8M9.5 11.5v5M12 11.5v5M14.5 11.5v5"/>',
+  tag:'<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.4"/>',
+  compass:'<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  building:'<path d="M5 20.5V4.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 9.5h3a1 1 0 0 1 1 1v10M3 20.5h18M8.5 7.5h3M8.5 11h3M8.5 14.5h3"/>',
+  cloud:'<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.5 3.8 3.8 0 0 1-.3 7.5z"/>',
+  cake:'<path d="M4 20.5h16M5 20.5v-7a1.5 1.5 0 0 1 1.5-1.5h11a1.5 1.5 0 0 1 1.5 1.5v7M5 16c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0M12 12V8.5"/><path d="M12 4c1 1 1 2.5 0 3-1-.5-1-2 0-3z"/>',
+  person:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+  sparkle:'<path d="M12 3.5c.6 4.4 1.9 6.1 6.5 8.5-4.6 2.4-5.9 4.1-6.5 8.5-.6-4.4-1.9-6.1-6.5-8.5 4.6-2.4 5.9-4.1 6.5-8.5z"/>'
 };
 const icon = (n, s = 22) => `<svg class="icon" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+/* inline icon sized like text (1em), replaces emoji in tiles, chips and lists */
+const ic = (n, cls='') => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[n] || ICONS.paw}</svg>`;
 const pawSolid = s => `<svg class="icon paw" viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true">${ICONS.paw}</svg>`;
 
 /* ---------- date & number helpers (formatted for the current language) ---------- */
@@ -220,8 +260,8 @@ function seed(){
 function superseded(h){ return S.health.some(o => o !== h && o.petId===h.petId && o.kind===h.kind && o.title.trim().toLowerCase()===h.title.trim().toLowerCase() && o.date > h.date); }
 function dueItems(days){
   const end = addDays(todayISO(), days), out = [];
-  S.reminders.filter(r => !r.done && r.date <= end).forEach(r => out.push({type:'rem',id:r.id,date:r.date,time:r.time,title:r.title,petId:r.petId,icon:'📅',sub:r.notes}));
-  S.health.filter(h => h.nextDue && h.nextDue <= end && !superseded(h)).forEach(h => out.push({type:'health',id:h.id,date:h.nextDue,title:t('today.due',{title:h.title}),petId:h.petId,icon:HEALTH[h.kind],sub:t('health.'+h.kind)}));
+  S.reminders.filter(r => !r.done && r.date <= end).forEach(r => out.push({type:'rem',id:r.id,date:r.date,time:r.time,title:r.title,petId:r.petId,icon:ic('calendar'),sub:r.notes}));
+  S.health.filter(h => h.nextDue && h.nextDue <= end && !superseded(h)).forEach(h => out.push({type:'health',id:h.id,date:h.nextDue,title:t('today.due',{title:h.title}),petId:h.petId,icon:ic(HEALTH[h.kind]),sub:t('health.'+h.kind)}));
   return out.sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 }
 const overdueCount = () => dueItems(0).filter(i => i.date < todayISO()).length;
@@ -414,22 +454,22 @@ function dayCard(p){
   const breed = p.breed || t('species.'+p.species);
   const profile = [
     tile('lav', speciesIcon(p.species), t('pet.breed'), esc(breed), [p.sex && esc(t('sex.'+p.sex)), p.birthday && esc(age(p.birthday))].filter(Boolean).join(' · '), editP),
-    w ? tile('green', '⚖️', t('glance.weight'), `${num(w.value)} ${unit()}`, weightAgo(w.date), `go('pets','${p.id}','health')`)
-      : tile('green', '⚖️', t('glance.weight'), t('glance.noWeight'), add, `editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`),
-    h ? tile(h.nextDue < td ? 'red' : 'cream', HEALTH[h.kind], t('glance.health'), esc(h.title), h.nextDue < td ? t('glance.timeToBook') : rel(h.nextDue), `go('pets','${p.id}','health')`)
-      : tile('cream', '💉', t('glance.health'), t('glance.noVaccines'), add, `editHealth(null,{petId:'${p.id}',kind:'vaccine'})`),
-    p.food ? tile('mustard', '🥣', t('pet.diet'), esc(p.food), '', editP) : tile('mustard', '🥣', t('pet.diet'), t('glance.noFood'), add, editP)
+    w ? tile('green', ic('scale'), t('glance.weight'), `${num(w.value)} ${unit()}`, weightAgo(w.date), `go('pets','${p.id}','health')`)
+      : tile('green', ic('scale'), t('glance.weight'), t('glance.noWeight'), add, `editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`),
+    h ? tile(h.nextDue < td ? 'red' : 'cream', ic(HEALTH[h.kind]), t('glance.health'), esc(h.title), h.nextDue < td ? t('glance.timeToBook') : rel(h.nextDue), `go('pets','${p.id}','health')`)
+      : tile('cream', ic('syringe'), t('glance.health'), t('glance.noVaccines'), add, `editHealth(null,{petId:'${p.id}',kind:'vaccine'})`),
+    p.food ? tile('mustard', ic('bowl'), t('pet.diet'), esc(p.food), '', editP) : tile('mustard', ic('bowl'), t('pet.diet'), t('glance.noFood'), add, editP)
   ].join('');
   // 2. Записи к услугам (only this pet's, or bookings without a pet)
   let bookings = [];
   if(M.me){ const my = mkNeed('my', () => API.myBookings());
     if(Array.isArray(my)) bookings = my.filter(b => ACTIVE.includes(b.status) && b.date >= td && (!b.pet_name || b.pet_name === p.name)).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||''))); }
-  const bTiles = bookings.slice(0, 3).map(b => tile(b.status==='accepted' ? 'green' : 'lav', SPEC_CATS[b.category] || '🐾', `${rel(b.date)}${b.time ? ', ' + fmtTime(b.time) : ''}`, esc(b.service_name), esc(b.other_name), `go('schedule')`, `<span class="gl-pill">${statusPill(b.status)}</span>`)).join('');
+  const bTiles = bookings.slice(0, 3).map(b => tile(b.status==='accepted' ? 'green' : 'lav', ic(SPEC_CATS[b.category]), `${rel(b.date)}${b.time ? ', ' + fmtTime(b.time) : ''}`, esc(b.service_name), esc(b.other_name), `go('schedule')`, `<span class="gl-pill">${statusPill(b.status)}</span>`)).join('');
   const bookAdd = `<button class="gl gl-add" onclick="go('services')"><span class="gl-ic">＋</span><span class="gl-val">${t('home.book')}</span><span class="gl-sub">${t('home.bookSub')}</span></button>`;
   // 3. Напоминания (this pet's and shared ones, overdue first, then upcoming)
   const rems = S.reminders.filter(r => !r.done && (r.petId===p.id || !r.petId)).sort((a,b) => (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
   const rTiles = rems.slice(0, 3).map(r => { const late = r.date < td;
-    return `<div class="gl tone-${late ? 'red' : 'cream'}" role="button" tabindex="0" onclick="editReminder('${r.id}')"><span class="gl-ic">📅</span><span class="gl-label">${rel(r.date)}${r.time ? ', ' + fmtTime(r.time) : ''}</span><span class="gl-val">${esc(r.title)}</span><span class="gl-sub">${r.petId ? esc(p.name) : t('common.allPets')}</span>
+    return `<div class="gl tone-${late ? 'red' : 'cream'}" role="button" tabindex="0" onclick="editReminder('${r.id}')"><span class="gl-ic">${ic('calendar')}</span><span class="gl-label">${rel(r.date)}${r.time ? ', ' + fmtTime(r.time) : ''}</span><span class="gl-val">${esc(r.title)}</span><span class="gl-sub">${r.petId ? esc(p.name) : t('common.allPets')}</span>
       <button class="gl-done" onclick="event.stopPropagation();completeReminder('${r.id}')" aria-label="${t('today.markDone')}">✓</button></div>`; }).join('');
   const remAdd = `<button class="gl gl-add" onclick="editReminder(null,'${p.id}')"><span class="gl-ic">＋</span><span class="gl-val">${t('home.addReminder')}</span><span class="gl-sub">${t('home.addReminderSub')}</span></button>`;
   const allLink = (to, n) => `<button class="btn ghost sm" onclick="go('${to}')">${t('home.all')}${n > 3 ? ' · ' + n : ''} ›</button>`;
@@ -468,21 +508,21 @@ function nudges(){
   const td = todayISO(), out = [];
   S.health.filter(h => (h.kind==='vaccine' || h.kind==='medication') && h.nextDue && !superseded(h) && pet(h.petId) && diffDays(td, h.nextDue) <= 14).forEach(h => {
     const n = diffDays(td, h.nextDue);
-    out.push({sort:n, urgent:n<0, icon:HEALTH[h.kind], title:t(h.kind==='vaccine' ? 'nudge.vaccine' : 'nudge.med', {pet:esc(petName(h.petId)), title:esc(h.title), when:rel(h.nextDue).toLowerCase()}),
+    out.push({sort:n, urgent:n<0, icon:ic(HEALTH[h.kind]), title:t(h.kind==='vaccine' ? 'nudge.vaccine' : 'nudge.med', {pet:esc(petName(h.petId)), title:esc(h.title), when:rel(h.nextDue).toLowerCase()}),
       sub:t(h.kind==='vaccine' ? 'nudge.vaccineSub' : 'nudge.medSub'), go:['vet', t('nudge.findVet')], alt:[`logAgain('${h.id}')`, t('nudge.done')]});
   });
   const neverGroomed = [];
   S.pets.forEach(p => {
     if(GROOMED.includes(p.species)){ const last = lastGrooming(p.id), days = last ? diffDays(last, td) : null;
       if(!last) neverGroomed.push(p);
-      else if(days > 42) out.push({sort:20, icon:'✂️', title: t('nudge.grooming',{pet:esc(p.name), ago:t('nudge.weeksAgo',{n:Math.floor(days/7)})}),
+      else if(days > 42) out.push({sort:20, icon:ic('scissors'), title: t('nudge.grooming',{pet:esc(p.name), ago:t('nudge.weeksAgo',{n:Math.floor(days/7)})}),
         sub:t('nudge.groomingSub'), go:['grooming', t('nudge.findGroomer')], alt:[`editHealth(null,{petId:'${p.id}',kind:'grooming',title:t('health.grooming')})`, t('nudge.done')]}); }
     const w = latestWeight(p.id), wd = w ? diffDays(w.date, td) : null;
-    if(wd == null || wd > 30) out.push({sort: w ? 30 : 38, icon:'⚖️', title: w ? t('nudge.weight',{pet:esc(p.name), ago:t('nudge.daysAgo',{n:wd})}) : t('nudge.weightNever',{pet:esc(p.name)}),
+    if(wd == null || wd > 30) out.push({sort: w ? 30 : 38, icon:ic('scale'), title: w ? t('nudge.weight',{pet:esc(p.name), ago:t('nudge.daysAgo',{n:wd})}) : t('nudge.weightNever',{pet:esc(p.name)}),
       sub:t('nudge.weightSub'), go:['vet', t('nudge.findVet')], alt:[`editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`, t('nudge.logWeight')]});
   });
   // no grooming records at all: one gentle hint for all such pets instead of one per pet
-  if(neverGroomed.length) out.push({sort:45, icon:'✂️', title: t('nudge.groomingNever',{pet: esc(new Intl.ListFormat(locale(), {type:'conjunction'}).format(neverGroomed.map(p => p.name)))}),
+  if(neverGroomed.length) out.push({sort:45, icon:ic('scissors'), title: t('nudge.groomingNever',{pet: esc(new Intl.ListFormat(locale(), {type:'conjunction'}).format(neverGroomed.map(p => p.name)))}),
     sub:t('nudge.groomingSub'), go:['grooming', t('nudge.findGroomer')], alt:[`editHealth(null,{petId:'${neverGroomed[0].id}',kind:'grooming',title:t('health.grooming')})`, t('nudge.done')]});
   return out.sort((a,b) => a.sort - b.sort);
 }
@@ -499,7 +539,7 @@ function bookingNews(){
 function newsText({b, kind}){
   const when = `${rel(b.date).toLowerCase()}${b.time ? ", " + fmtTime(b.time) : ""}`;
   const sub = [esc(b.service_name), b.other_name && esc(b.other_name)].filter(Boolean).join(' · ');
-  return {icon: {accepted:'✅', declined:'❌', moved:'🔁'}[kind], title: t('news.' + kind), sub: `${sub} — ${kind === 'moved' ? t('news.newTime', {when}) : when}`, note: b.partner_note || ''};
+  return {icon: {accepted:'check', declined:'xcircle', moved:'repeat'}[kind], title: t('news.' + kind), sub: `${sub} — ${kind === 'moved' ? t('news.newTime', {when}) : when}`, note: b.partner_note || ''};
 }
 function seenNews(id){
   const b = (Array.isArray(M.my) ? M.my : []).find(x => x.id === id); if(!b) return;
@@ -508,7 +548,7 @@ function seenNews(id){
 function newsBlock(){
   const ns = bookingNews(); if(!ns.length) return '';
   return `<div class="news">${ns.slice(0, 3).map(n => { const x = newsText(n);
-    return `<div class="news-i ${n.kind}" role="button" tabindex="0" onclick="seenNews('${n.b.id}');go('schedule')"><span class="news-ic">${x.icon}</span><div class="grow"><div class="t">${x.title}</div><div class="sm">${x.sub}</div>${x.note ? `<div class="sm muted">«${esc(x.note)}»</div>` : ''}</div>
+    return `<div class="news-i ${n.kind}" role="button" tabindex="0" onclick="seenNews('${n.b.id}');go('schedule')"><span class="news-ic">${ic(x.icon)}</span><div class="grow"><div class="t">${x.title}</div><div class="sm">${x.sub}</div>${x.note ? `<div class="sm muted">«${esc(x.note)}»</div>` : ''}</div>
       <button class="news-x" onclick="event.stopPropagation();seenNews('${n.b.id}')" aria-label="${t('news.close')}">✕</button></div>`; }).join('')}</div>`;
 }
 // without push from the server: a notification while Pawly is open, once per answer
@@ -516,7 +556,7 @@ function newsNotify(){
   if(S.settings.pushOn) return;
   const sent = S.settings.notified ||= {};
   bookingNews().forEach(n => { const key = `s|${n.b.id}|${n.b.updated_at}`; if(sent[key]) return; const x = newsText(n);
-    notify(`${x.icon} ${x.title}`, new DOMParser().parseFromString(x.sub, 'text/html').body.textContent + (x.note ? '\n' + x.note : ''), 'pawly-' + key).then(ok => { if(ok){ sent[key] = Date.now(); save(); } }); });
+    notify(x.title, new DOMParser().parseFromString(x.sub, 'text/html').body.textContent + (x.note ? '\n' + x.note : ''), 'pawly-' + key).then(ok => { if(ok){ sent[key] = Date.now(); save(); } }); });
 }
 function nudgeBlock(){
   const ns = nudges(), shown = nudgeAll ? ns : ns.slice(0, 1), more = ns.length - 1;
@@ -529,13 +569,13 @@ function nudgeBlock(){
 const ACTIVE_ORDER = ['new','confirmed','delivering'];
 function upcomingItems(days = 7){
   const td = todayISO(), end = addDays(td, days), out = [];
-  S.reminders.filter(r => !r.done && r.date <= end).forEach(r => out.push({kind:'rem', key:r.date + (r.time || '99'), date:r.date, time:r.time, icon:'📅', title:r.title, sub:petName(r.petId)}));
+  S.reminders.filter(r => !r.done && r.date <= end).forEach(r => out.push({kind:'rem', key:r.date + (r.time || '99'), date:r.date, time:r.time, icon:ic('calendar'), title:r.title, sub:petName(r.petId)}));
   if(M.me){
     const my = mkNeed('my', () => API.myBookings()), os = mkNeed('orders', () => API.myOrders());
     if(Array.isArray(my)) my.filter(b => ACTIVE.includes(b.status) && b.date >= td).forEach(b =>
-      out.push({kind:'book', key:b.date + (b.time || '99'), date:b.date, time:b.time, icon:SPEC_CATS[b.category] || '🐾', title:b.service_name, sub:b.other_name, status:b.status}));
+      out.push({kind:'book', key:b.date + (b.time || '99'), date:b.date, time:b.time, icon:ic(SPEC_CATS[b.category]), title:b.service_name, sub:b.other_name, status:b.status}));
     if(Array.isArray(os)) os.filter(o => ACTIVE_ORDER.includes(o.status)).forEach(o =>
-      out.push({kind:'order', key:td + '00', icon:'📦', title:o.shop_name, sub:`${t('sh.count',{n:o.items.reduce((a,l) => a + l.qty, 0)})} · ${mkPrice(o.total)}`, status:o.status}));
+      out.push({kind:'order', key:td + '00', icon:ic('box'), title:o.shop_name, sub:`${t('sh.count',{n:o.items.reduce((a,l) => a + l.qty, 0)})} · ${mkPrice(o.total)}`, status:o.status}));
   }
   return out.sort((a,b) => a.key.localeCompare(b.key));
 }
@@ -550,7 +590,7 @@ function ordersMini(){
   const os = mkNeed('orders', () => API.myOrders()); if(!Array.isArray(os)) return '';
   const act = os.filter(o => ACTIVE_ORDER.includes(o.status));
   return `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">${t('schedule.orders')}</h2><button class="btn sm" onclick="go('orders')">${t('schedule.allOrders')}</button></div>
-    <div class="list">${act.map(o => upRow({kind:'order', icon:'📦', title:o.shop_name, sub:`${t('sh.count',{n:o.items.reduce((a,l) => a + l.qty, 0)})} · ${mkPrice(o.total)}`, status:o.status})).join('') || `<p class="muted" style="margin:6px 0">${t('schedule.noOrders')}</p>`}</div></div>`;
+    <div class="list">${act.map(o => upRow({kind:'order', icon:ic('box'), title:o.shop_name, sub:`${t('sh.count',{n:o.items.reduce((a,l) => a + l.qty, 0)})} · ${mkPrice(o.total)}`, status:o.status})).join('') || `<p class="muted" style="margin:6px 0">${t('schedule.noOrders')}</p>`}</div></div>`;
 }
 const stat = (n,l,c='') => `<div class="card stat"><div class="n" style="${c?`color:${c}`:''}">${n}</div><div class="l">${l}</div></div>`;
 function resolveBtn(i){ return i.type==='rem' ? `<button class="btn sm" onclick="completeReminder('${i.id}')">${t('today.markDone')}</button>` : `<button class="btn sm" onclick="logAgain('${i.id}')">${t('today.logIt')}</button>`; }
@@ -571,7 +611,7 @@ function vPets(){
       <div class="pc-name">${esc(p.name)}</div>
       <div class="pc-label">${t(p.birthday ? 'pet.age' : 'pet.breed')}</div><div class="pc-val">${esc(p.birthday ? age(p.birthday) : speciesLabel(p))}</div>
       <div class="pc-pill">${w ? t('pets.weightPill',{v:`${num(w.value)} ${unit()}`}) : t('pets.dailyTasks',{n})}</div></div>`; }).join('')}</div>`
-  : `<div class="card empty"><div class="e">🐾</div><p>${t('pets.empty')}</p><button class="btn primary" onclick="editPet()">${t('pets.addFirst')}</button></div>`}`;
+  : `<div class="card empty"><div class="e">${ic('paw')}</div><p>${t('pets.empty')}</p><button class="btn primary" onclick="editPet()">${t('pets.addFirst')}</button></div>`}`;
 }
 const TONES = ['lav','cream','red','green','olive'];
 const latestWeight = pid => S.health.filter(h => h.petId===pid && h.kind==='weight' && h.value!=null).sort(byDateDesc)[0];
@@ -602,7 +642,7 @@ function vPetOverview(p){
   return `<div class="grid g2">
     <div class="card"><h2>${t('pet.profile')}</h2><dl class="kv">${kv.map(([k,v]) => `<dt>${t(k)}</dt><dd>${v}</dd>`).join('')}</dl></div>
     <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${t('pet.routine')}</h2><button class="btn sm" onclick="editTask(null,'${p.id}')">${t('routine.addTask')}</button></div>
-      <div class="list">${ts.map(x => `<div class="li click" onclick="editTask('${x.id}')"><div class="ic">${TASK[x.type]||'✅'}</div><div class="grow"><div class="t">${esc(x.title)}</div><div class="muted sm">${t('task.'+x.type)}</div></div><span class="muted sm">${fmtTime(x.time)||t('common.anyTime')}</span></div>`).join('') || `<p class="muted sm">${t('pet.noTasks')}</p>`}</div></div>
+      <div class="list">${ts.map(x => `<div class="li click" onclick="editTask('${x.id}')"><div class="ic">${ic(TASK[x.type]||'check')}</div><div class="grow"><div class="t">${esc(x.title)}</div><div class="muted sm">${t('task.'+x.type)}</div></div><span class="muted sm">${fmtTime(x.time)||t('common.anyTime')}</span></div>`).join('') || `<p class="muted sm">${t('pet.noTasks')}</p>`}</div></div>
     <div class="card"><h2>${t('pet.spending')}</h2><div class="grid" style="grid-template-columns:1fr 1fr"><div><div style="font-size:22px;font-weight:700">${money(monthSpend(m,p.id))}</div><div class="muted sm">${t('pet.thisMonth')}</div></div><div><div style="font-size:22px;font-weight:700">${money(yearSpend)}</div><div class="muted sm">${t('pet.thisYear')}</div></div></div>
       <button class="btn sm" style="margin-top:14px" onclick="editExpense(null,{petId:'${p.id}'})">${t('pet.addExpense')}</button></div>
   </div>
@@ -616,7 +656,7 @@ function vPetHealth(p){
     <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">${t('weight.title')}</h2><button class="btn sm" onclick="editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})">${t('weight.add')}</button></div>${weightChart(p.id)}</div>
   </div>
   <div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">${t('health.history')}</h2><button class="btn sm" onclick="editHealth(null,{petId:'${p.id}'})">${t('pet.addHealth')}</button></div>
-    ${any ? `<div class="chips">${chip(t('health.allTypes'), hf.kind==='all', "hf.kind='all'")}${Object.keys(HEALTH).map(k => chip(`${HEALTH[k]} ${t('health.'+k)}`, hf.kind===k, `hf.kind='${k}'`)).join('')}</div>` : ''}
+    ${any ? `<div class="chips">${chip(t('health.allTypes'), hf.kind==='all', "hf.kind='all'")}${Object.keys(HEALTH).map(k => chip(`${ic(HEALTH[k])} ${t('health.'+k)}`, hf.kind===k, `hf.kind='${k}'`)).join('')}</div>` : ''}
     <div class="list">${list.map(healthRow).join('') || `<p class="muted sm">${any ? t('health.noMatch') : t('health.noRecords')}</p>`}</div></div>`;
 }
 function weightChart(pid){
@@ -637,7 +677,7 @@ function weightChart(pid){
 function healthRow(h){
   const live = h.nextDue && !superseded(h), n = live ? diffDays(todayISO(), h.nextDue) : null;
   const pill = live ? `<span class="pill ${n<0?'bad':n<=14?'warn':'ok'}">${n<0 ? t('health.pillOverdue',{when:rel(h.nextDue)}) : t('health.pillNext',{date:fmtLong(h.nextDue)})}</span>` : '';
-  return `<div class="li click" onclick="editHealth('${h.id}')"><div class="ic">${HEALTH[h.kind]||'📝'}</div><div class="grow"><div class="t">${esc(h.title)}${h.kind==='weight'&&h.value!=null?` · ${num(h.value)} ${unit()}`:''}</div><div class="muted sm">${t('health.'+h.kind)} · ${fmtLong(h.date)}</div>${h.notes?`<div class="sm" style="margin-top:3px">${esc(h.notes)}</div>`:''}</div>${pill}</div>`;
+  return `<div class="li click" onclick="editHealth('${h.id}')"><div class="ic">${ic(HEALTH[h.kind]||'note')}</div><div class="grow"><div class="t">${esc(h.title)}${h.kind==='weight'&&h.value!=null?` · ${num(h.value)} ${unit()}`:''}</div><div class="muted sm">${t('health.'+h.kind)} · ${fmtLong(h.date)}</div>${h.notes?`<div class="sm" style="margin-top:3px">${esc(h.notes)}</div>`:''}</div>${pill}</div>`;
 }
 const chip = (label, on, act) => `<button class="chip ${on?'on':''}" onclick="${act};render()">${label}</button>`;
 
@@ -646,19 +686,19 @@ function vSchedule(){
   const td = todayISO(), open = S.reminders.filter(r => !r.done).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const groups = [['overdue', open.filter(r => r.date < td)], ['today', open.filter(r => r.date === td)], ['week', open.filter(r => r.date > td && diffDays(td,r.date) <= 7)], ['later', open.filter(r => diffDays(td,r.date) > 7)]];
   const done = S.reminders.filter(r => r.done).sort(byDateDesc).slice(0,10);
-  const row = r => `<div class="li"><label class="check ${r.done?'on':''}" style="border:0;padding:4px" onclick="event.stopPropagation()"><input type="checkbox" ${r.done?'checked':''} onchange="${r.done?`reopenReminder('${r.id}')`:`completeReminder('${r.id}')`}"><span class="tick"></span></label><div class="grow click" style="cursor:pointer" onclick="editReminder('${r.id}')"><div class="t ${r.done?'muted':''}" style="${r.done?'text-decoration:line-through':''}">${esc(r.title)}</div><div class="muted sm">${petIcon(r.petId)} ${esc(petName(r.petId))}${r.time?` · ${fmtTime(r.time)}`:''}${r.repeat&&r.repeat!=='none'?` · 🔁 ${t('repeat.'+r.repeat)}`:''}${r.notes?` · ${esc(r.notes)}`:''}</div></div><span class="pill ${!r.done&&r.date<td?'bad':''}">${r.done?fmt(r.date):rel(r.date)}</span></div>`;
+  const row = r => `<div class="li"><label class="check ${r.done?'on':''}" style="border:0;padding:4px" onclick="event.stopPropagation()"><input type="checkbox" ${r.done?'checked':''} onchange="${r.done?`reopenReminder('${r.id}')`:`completeReminder('${r.id}')`}"><span class="tick"></span></label><div class="grow click" style="cursor:pointer" onclick="editReminder('${r.id}')"><div class="t ${r.done?'muted':''}" style="${r.done?'text-decoration:line-through':''}">${esc(r.title)}</div><div class="muted sm">${petIcon(r.petId)} ${esc(petName(r.petId))}${r.time?` · ${fmtTime(r.time)}`:''}${r.repeat&&r.repeat!=='none'?` · ${ic('repeat')} ${t('repeat.'+r.repeat)}`:''}${r.notes?` · ${esc(r.notes)}`:''}</div></div><span class="pill ${!r.done&&r.date<td?'bad':''}">${r.done?fmt(r.date):rel(r.date)}</span></div>`;
   return `${backBtn(t('profile.back'),'profile')}<div class="head"><div><h1>${t('schedule.title')}</h1><p class="sub">${t('schedule.sub')}</p></div><button class="btn primary" onclick="editReminder()">${t('schedule.add')}</button></div>
   ${bookingsBlock()}
   ${ordersMini()}
   <h2 style="margin-top:8px">${t('schedule.reminders')}</h2>
-  <div class="grid">${groups.filter(g => g[1].length).map(([k,rs]) => `<div class="card"><h2 style="${k==='overdue'?'color:var(--danger)':''}">${t('schedule.'+k)}</h2><div class="list">${rs.map(row).join('')}</div></div>`).join('') || `<div class="card empty"><div class="e">📅</div><p>${t('schedule.empty')}</p></div>`}
+  <div class="grid">${groups.filter(g => g[1].length).map(([k,rs]) => `<div class="card"><h2 style="${k==='overdue'?'color:var(--danger)':''}">${t('schedule.'+k)}</h2><div class="list">${rs.map(row).join('')}</div></div>`).join('') || `<div class="card empty"><div class="e">${ic('calendar')}</div><p>${t('schedule.empty')}</p></div>`}
   ${done.length ? `<div class="card"><h2 class="muted">${t('schedule.done')}</h2><div class="list">${done.map(row).join('')}</div></div>` : ''}</div>`;
 }
 
 /* ---------- views: services (places from data/places.json) ---------- */
 let PL = null, plErr = false, placeSel = null, pf = {q:'', type:'all', district:'all', openNow:false, mode:'list', me:null, locating:false, recenter:false, mapView:null};
 const DAYS = ['sun','mon','tue','wed','thu','fri','sat'];
-const PLACE_ICON = {vet:'🩺',grooming:'✂️',shop:'🛍️',hotel:'🏨',training:'🎓'};
+const PLACE_ICON = {vet:'stetho',grooming:'scissors',shop:'bag',hotel:'bed',training:'cap'};   // icon names
 const CUR = {AMD:'֏',USD:'$',EUR:'€',RUB:'₽'};
 const typeLabel = k => hasT('placeType.'+k) ? t('placeType.'+k) : (PL?.types?.[k] || k);
 let plLoading = false;
@@ -717,7 +757,7 @@ function distKm(a, b){ const R = 6371, r = x => x*Math.PI/180, dLat = r(b.lat-a.
 const hasGeo = p => p.lat != null && p.lng != null;
 const placeDist = p => pf.me && hasGeo(p) ? distKm(pf.me, p) : null;
 const fmtDist = km => km < 1 ? `${num(Math.round(km*100)*10)} ${t('unit.m')}` : `${num(km,{maximumFractionDigits: km < 10 ? 1 : 0})} ${t('unit.km')}`;
-const distPill = p => { const d = placeDist(p); return d == null ? '' : `<span class="pill">📍 ${fmtDist(d)}</span>`; };
+const distPill = p => { const d = placeDist(p); return d == null ? '' : `<span class="pill">${ic('pin')} ${fmtDist(d)}</span>`; };
 function filteredPlaces(){
   const q = pf.q.trim().toLowerCase();
   return (PL?.places||[]).filter(p => (pf.type==='all' || p.type===pf.type) && (pf.district==='all' || p.district===pf.district) && (!pf.openNow || openState(p).open)
@@ -740,7 +780,7 @@ function companiesBlock(){
   const list = [...cs].sort((a,b) => bayes(b) - bayes(a));
   return `<h2>${t('co.registered')}</h2><div class="grid g2" style="margin-bottom:22px">${list.map(c => `<div class="card mcard tone-lav" role="button" tabindex="0" onclick="go('store','${c.id}')" onkeydown="if(event.key==='Enter')go('store','${c.id}')">
     <div class="row" style="align-items:flex-start;gap:14px">${shopLogo(c,'lg')}<div class="grow">${favBtn('company', c.id, 'corner')}<div class="t">${esc(c.name)} ${c.verified ? verifiedBadge() : ''}</div><div class="sm">${ratingLine(c)}</div>
-      ${c.address ? `<div class="muted sm">📍 ${esc(c.address)}</div>` : ''}${c.about ? `<div class="sm co-about">${esc(c.about)}</div>` : ''}</div></div>
+      ${c.address ? `<div class="muted sm">${ic('pin')} ${esc(c.address)}</div>` : ''}${c.about ? `<div class="sm co-about">${esc(c.about)}</div>` : ''}</div></div>
     <div class="row wrap" style="gap:6px;margin-top:10px">${kindPills(c)}</div></div>`).join('')}</div><h2>${t('co.directory')}</h2>`;
 }
 function vServices(){
@@ -748,7 +788,7 @@ function vServices(){
   if(MK.mode === 'masters') return vMasters();
   const head = `<div class="head"><div><h1>${t('services.title')}</h1><p class="sub">${t('services.sub')}</p></div>
     <div class="row wrap">${modeSeg()}${seg([['list',`${icon('list',18)}<span class="sr">${t('services.list')}</span>`],['map',`${icon('map',18)}<span class="sr">${t('services.map')}</span>`]], pf.mode, 'setPlaceMode')}</div></div>`;
-  if(plErr) return head + `<div class="card empty"><div class="e">📍</div><p>${t('services.loadError')}<br><span class="sm">${t('services.loadErrorHint')}</span></p><button class="btn" onclick="plErr=false;loadPlaces();render()">${t('common.tryAgain')}</button></div>`;
+  if(plErr) return head + `<div class="card empty"><div class="e">${ic('pin')}</div><p>${t('services.loadError')}<br><span class="sm">${t('services.loadErrorHint')}</span></p><button class="btn" onclick="plErr=false;loadPlaces();render()">${t('common.tryAgain')}</button></div>`;
   if(!PL){ loadPlaces(); return head + `<div class="card empty">${t('services.loading')}</div>`; }
   const types = Object.keys(PL.types || {}), districts = [...new Set(PL.places.map(p => p.district).filter(Boolean))].sort((a,b) => a.localeCompare(b, locale()));
   const nF = (pf.district!=='all') + pf.openNow + !!pf.me;
@@ -756,11 +796,11 @@ function vServices(){
   return head + `${pf.mode === 'list' ? companiesBlock() : ''}
   <div class="search">${icon('search')}<input id="placeSearch" type="search" placeholder="${esc(t('services.search'))}" value="${esc(pf.q)}" oninput="pf.q=this.value;renderPlaceList()" autocomplete="off">
     <button class="filterbtn ${pf.showFilters?'on':''}" onclick="pf.showFilters=!pf.showFilters;render()" aria-label="${t('services.filters')}" aria-expanded="${!!pf.showFilters}">${icon('sliders',20)}<span>${t('services.filters')}</span>${nF ? `<i class="fcount">${nF}</i>` : ''}</button></div>
-  <div class="chips cats">${cat('all','🐾',t('services.allTypes'))}${types.map(k => cat(k, PLACE_ICON[k]||'📍', typeLabel(k))).join('')}</div>
+  <div class="chips cats">${cat('all',ic('paw'),t('services.allTypes'))}${types.map(k => cat(k, ic(PLACE_ICON[k]||'pin'), typeLabel(k))).join('')}</div>
   ${pf.showFilters ? `<div class="row wrap filters">
     <select class="select" aria-label="${esc(t('services.district'))}" onchange="pf.district=this.value;render()"><option value="all">${t('services.allDistricts')}</option>${districts.map(d => `<option ${pf.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
     <button class="chip ${pf.openNow?'on':''}" onclick="pf.openNow=!pf.openNow;render()">${t('services.openNow')}</button>
-    <button class="chip ${pf.me?'on':''}" onclick="nearMe()" ${pf.locating?'disabled':''}>${t(pf.locating ? 'services.locating' : pf.me ? 'services.nearMeOn' : 'services.nearMe')}</button>
+    <button class="chip ${pf.me?'on':''}" onclick="nearMe()" ${pf.locating?'disabled':''}>${pf.locating ? '' : ic('pin') + ' '}${t(pf.locating ? 'services.locating' : pf.me ? 'services.nearMeOn' : 'services.nearMe')}</button>
   </div>` : ''}
   <div class="row" style="margin-bottom:12px"><span class="muted sm" id="placeCount"></span></div>
   ${pf.mode==='map' ? `<div class="mapwrap card"><div id="placeMap"></div><div class="legend">${types.map(k => `<span><i class="dot t-${k}"></i>${esc(typeLabel(k))}</span>`).join('')}</div></div>` : `<div class="grid g2" id="placeList"></div>`}`;
@@ -772,10 +812,10 @@ function renderPlaceList(){
   if(pf.mode==='map') return renderPlaceMap(list);
   document.getElementById('placeList').innerHTML = list.map(p => { const mp = minPrice(p);
     return `<div class="card placecard tone-${p.type}" role="button" tabindex="0" onclick="go('services','${p.id}')" onkeydown="if(event.key==='Enter')go('services','${p.id}')">
-      <div class="row" style="align-items:flex-start"><div class="avatar">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</div></div>${favBtn('place', p.id)}</div>
+      <div class="row" style="align-items:flex-start"><div class="avatar">${ic(PLACE_ICON[p.type]||'pin')}</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</div></div>${favBtn('place', p.id)}</div>
       <div class="muted sm" style="margin:10px 0">${esc(p.address)}</div>
       <div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}${mp!=null?`<span class="pill white">${t('services.from',{p:priceFmt(mp)})}</span>`:''}</div></div>`; }).join('')
-    || `<div class="card empty" style="grid-column:1/-1"><div class="e">🔎</div><p>${t('services.noMatch')}</p><button class="btn sm" onclick="Object.assign(pf,{q:'',type:'all',district:'all',openNow:false});render()">${t('services.clear')}</button></div>`;
+    || `<div class="card empty" style="grid-column:1/-1"><div class="e">${ic('search')}</div><p>${t('services.noMatch')}</p><button class="btn sm" onclick="Object.assign(pf,{q:'',type:'all',district:'all',openNow:false});render()">${t('services.clear')}</button></div>`;
 }
 
 /* ---------- map (Leaflet + OpenStreetMap, loaded on first use) ---------- */
@@ -793,7 +833,7 @@ function renderPlaceMap(list){
   const el = document.getElementById('placeMap'); if(!el) return;
   if(!window.L){
     el.innerHTML = `<div class="empty">${t('map.loading')}</div>`;
-    loadLeaflet().then(() => renderPlaceList()).catch(() => { el.innerHTML = `<div class="empty"><div class="e">🗺</div><p>${t('map.offline')}</p><button class="btn sm" onclick="renderPlaceList()">${t('common.tryAgain')}</button></div>`; });
+    loadLeaflet().then(() => renderPlaceList()).catch(() => { el.innerHTML = `<div class="empty"><div class="e">${ic('map')}</div><p>${t('map.offline')}</p><button class="btn sm" onclick="renderPlaceList()">${t('common.tryAgain')}</button></div>`; });
     return;
   }
   if(!LMAP || LMAP.getContainer() !== el){                            // the view was re-rendered: build a fresh map
@@ -806,7 +846,7 @@ function renderPlaceMap(list){
   LMARKERS.clearLayers();
   list.filter(hasGeo).forEach(p => {
     const open = openState(p).open, d = placeDist(p);
-    const icon = L.divIcon({className:'', html:`<div class="pin t-${p.type} ${open?'':'closed'}"><span>${PLACE_ICON[p.type]||'📍'}</span></div>`, iconSize:[34,34], iconAnchor:[17,34]});
+    const icon = L.divIcon({className:'', html:`<div class="pin t-${p.type} ${open?'':'closed'}"><span>${ic(PLACE_ICON[p.type]||'pin')}</span></div>`, iconSize:[34,34], iconAnchor:[17,34]});
     L.marker([p.lat, p.lng], {icon, title:p.name, keyboard:true}).addTo(LMARKERS)
       .bindTooltip(`<b>${esc(p.name)}</b><br>${esc(typeLabel(p.type))} · ${t(open ? 'open.short' : 'open.shortClosed')}${d!=null?` · ${fmtDist(d)}`:''}`, {direction:'top', offset:[0,-30]})
       .on('click', () => go('services', p.id));
@@ -823,11 +863,11 @@ function vPlace(p){
   const tel = p.phone ? `tel:${esc(p.phone.replace(/[^\d+]/g,''))}` : '';
   const hours = is247(p) ? `<p style="margin:0">${t('place.allDay')}</p>` : `<dl class="kv hours">${order.map(d => `<dt class="${d===today?'today':''}">${dayName(d)}</dt><dd class="${d===today?'today':''}">${(p.hours?.[d]||[]).length ? p.hours[d].map(([a,b]) => `${fmtTime(a)} – ${fmtTime(b)}`).join(', ') : `<span class="muted">${t('place.dayOff')}</span>`}</dd>`).join('')}</dl>`;
   return `${backBtn(t('place.back'),'services')}
-  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${PLACE_ICON[p.type]||'📍'}</div><div class="grow"><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div>${favBtn('place', p.id)}</div></div>
+  <div class="head"><div class="row" style="align-items:flex-start"><div class="avatar lg">${ic(PLACE_ICON[p.type]||'pin')}</div><div class="grow"><h1>${esc(p.name)}</h1><p class="sub" style="margin:2px 0 8px">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</p><div class="row wrap" style="gap:6px">${openPill(p)}${distPill(p)}</div></div>${favBtn('place', p.id)}</div></div>
   <div class="actions">
-    ${tel ? `<a class="btn" href="${tel}">${t('place.call')}</a>` : ''}
-    <a class="btn" href="${route}" target="_blank" rel="noopener">${t('place.route')}</a>
-    <button class="btn primary" onclick="toast(t('place.bookSoon'))">${t('place.book')}</button>
+    ${tel ? `<a class="btn" href="${tel}">${ic('phone')} ${t('place.call')}</a>` : ''}
+    <a class="btn" href="${route}" target="_blank" rel="noopener">${ic('compass')} ${t('place.route')}</a>
+    <button class="btn primary" onclick="toast(t('place.bookSoon'))">${ic('calendar')} ${t('place.book')}</button>
   </div>
   <div class="grid g2">
     <div class="grid">
@@ -847,7 +887,7 @@ const dashHead = (title, sub) => `<div class="head"><div class="grow"><h1>${titl
   <button class="iconbtn" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots')}</button></div>`;
 const ownerName = () => S.settings.ownerName || M.me?.name || '';
 const ownerAvatar = (cls = '') => isImg(S.settings.ownerPhoto) ? `<div class="avatar ${cls} photo"><img src="${S.settings.ownerPhoto}" alt=""></div>`
-  : `<div class="avatar ${cls} initial tone-lav">${ownerName() ? esc(ownerName()[0].toUpperCase()) : '🙂'}</div>`;
+  : `<div class="avatar ${cls} initial tone-lav">${ownerName() ? esc(ownerName()[0].toUpperCase()) : ic('person')}</div>`;
 function openProfileMenu(){
   const me = M.me;
   const it = (ic, label, act, cls='') => `<button class="menu-item ${cls}" onclick="closeModal();${act}">${icon(ic,20)}<span class="grow">${label}</span>${cls ? '' : '<span class="muted">›</span>'}</button>`;
@@ -865,9 +905,9 @@ function openProfileMenu(){
 function editOwnerProfile(){
   openForm({ title: t('op.editTitle'), submitLabel: t('common.save'),
     data: {photo: isImg(S.settings.ownerPhoto) ? S.settings.ownerPhoto : '', name: ownerName(), district: S.settings.district || ''},
-    fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:'🙂'}, {k:'name', l:t('op.name'), req:1, ph:t('profile.namePh')},
+    fields: [{k:'photo', l:t('form.photo'), type:'photo', icon:ic('person')}, {k:'name', l:t('op.name'), req:1, ph:t('profile.namePh')},
       {k:'district', l:t('op.district'), type:'select', opts:{'':'—', ...Object.fromEntries(DISTRICTS.map(d => [d, d]))}}],
-    after: f => wirePhoto(f, '🙂'),
+    after: f => wirePhoto(f, ic('person')),
     onSave: d => {
       const before = S.settings.ownerPhoto;
       S.settings.ownerName = d.name; S.settings.district = d.district; if(d.photo) S.settings.ownerPhoto = d.photo; else delete S.settings.ownerPhoto;
@@ -942,7 +982,7 @@ function toggleFav(k, id, btn){
 }
 function vFavorites(){
   const f = favs(), back = backBtn(t('profile.back'), 'profile'), total = FAV_KINDS.reduce((a,k) => a + f[k].length, 0);
-  if(!total) return `${back}<h1>${t('fav.title')}</h1><div class="card empty"><div class="e">♡</div><p>${t('fav.empty')}</p><div class="row wrap" style="justify-content:center"><button class="btn primary" onclick="go('services')">${t('nav.services')}</button><button class="btn" onclick="go('shop')">${t('nav.shop')}</button></div></div>`;
+  if(!total) return `${back}<h1>${t('fav.title')}</h1><div class="card empty"><div class="e">${ic('heart')}</div><p>${t('fav.empty')}</p><div class="row wrap" style="justify-content:center"><button class="btn primary" onclick="go('services')">${t('nav.services')}</button><button class="btn" onclick="go('shop')">${t('nav.shop')}</button></div></div>`;
   const specs = f.master.length ? mkNeed('specs', () => API.listSpecialists()) : [], shops = f.company.length ? mkNeed('shops', () => API.listShops()) : [], prods = f.product.length ? mkNeed('products', () => API.listProducts()) : [];
   if(f.place.length && !PL) loadPlaces();
   const row = (go_, ic, title, sub, k, id) => `<div class="li click" onclick="${go_}"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${favBtn(k, id)}</div>`;
@@ -955,7 +995,7 @@ function vFavorites(){
   ${sec(t('mk.masters'), f.master.length, masters ? `<div class="card"><div class="list">${masters.map(s => row(`go('master','${s.id}')`, specAvatar(s), esc(shortName(s.name)), `${s.review_count ? '★ ' + rate1(s.rating) + ' · ' : ''}${specCats(s).map(c => t('cat.' + c)).join(', ')}`, 'master', s.id)).join('') || `<p class="muted">${t('fav.gone')}</p>`}</div></div>` : loadingCard())}
   ${sec(t('fav.places'), f.company.length + f.place.length, (companies && places) || (!f.company.length && places) || (!f.place.length && companies) ? `<div class="card"><div class="list">${[
       ...(companies || []).map(c => row(`go('store','${c.id}')`, shopLogo(c), esc(c.name), (c.kinds || []).map(k => t('ck.' + k)).join(', '), 'company', c.id)),
-      ...(places || []).map(p => row(`go('services','${p.id}')`, PLACE_ICON[p.type] || '📍', esc(p.name), `${esc(typeLabel(p.type))} · ${esc(districtOf(p))}`, 'place', p.id))].join('') || `<p class="muted">${t('fav.gone')}</p>`}</div></div>` : loadingCard())}
+      ...(places || []).map(p => row(`go('services','${p.id}')`, ic(PLACE_ICON[p.type] || 'pin'), esc(p.name), `${esc(typeLabel(p.type))} · ${esc(districtOf(p))}`, 'place', p.id))].join('') || `<p class="muted">${t('fav.gone')}</p>`}</div></div>` : loadingCard())}
   ${sec(t('sh.products'), f.product.length, products ? `<div class="prodgrid">${products.map(productCard).join('') || `<p class="muted">${t('fav.gone')}</p>`}</div>` : loadingCard())}`;
 }
 
@@ -975,7 +1015,7 @@ function vAddresses(){
   return `${backBtn(t('profile.back'), 'profile')}<div class="head"><div><h1>${t('addr.title')}</h1><p class="sub">${t('addr.sub')}</p></div><button class="btn primary" onclick="editAddress()">${t('addr.add')}</button></div>
   <div class="card"><div class="list">${list.map(a => `<div class="li click" onclick="editAddress('${a.id}')"><div class="ic">${icon('pin',20)}</div><div class="grow"><div class="t">${esc(a.label || t('addr.other'))}</div><div class="muted sm">${esc(a.text)}</div></div>
       ${a.main ? `<span class="pill ok">${t('addr.main')}</span>` : `<button class="btn sm" onclick="event.stopPropagation();setMainAddress('${a.id}')">${t('addr.makeMain')}</button>`}</div>`).join('')
-    || `<div class="empty"><div class="e">📍</div><p>${t('addr.empty')}</p></div>`}</div></div>`;
+    || `<div class="empty"><div class="e">${ic('pin')}</div><p>${t('addr.empty')}</p></div>`}</div></div>`;
 }
 function setMainAddress(id){ addresses().forEach(a => a.main = a.id === id); save(); render(); toast(t('common.saved')); }
 function editAddress(id){
@@ -1019,7 +1059,7 @@ function timedItems(){
 function notifyLines(){
   const nt = notifySettings(), td = todayISO(), now = Date.now(), out = [];
   if(nt.vaccines) S.health.filter(h => (h.kind === 'vaccine' || h.kind === 'medication') && h.nextDue && !superseded(h) && pet(h.petId) && diffDays(td, h.nextDue) <= 3)
-    .forEach(h => out.push(`${HEALTH[h.kind]} ${petName(h.petId)}: ${h.title} — ${rel(h.nextDue).toLowerCase()}`));
+    .forEach(h => out.push(`🩺 ${petName(h.petId)}: ${h.title} — ${rel(h.nextDue).toLowerCase()}`));
   if(nt.bookings){
     // a booking or reminder whose time has already passed is not worth a notification
     S.reminders.filter(r => !r.done && r.date <= addDays(td, 1) && !(r.time && atLocal(r.date, r.time) < now)).forEach(r => out.push(`📅 ${r.title} — ${rel(r.date).toLowerCase()}${r.time ? ', ' + fmtTime(r.time) : ''}`));
@@ -1116,7 +1156,7 @@ function hideInstall(){ S.settings.installHidden = todayISO(); save(); render();
 function installCard(closable){
   const ios = isIOS();
   return `<div class="card tone-cream install">${closable ? `<button class="iconbtn sm install-x" onclick="hideInstall()" aria-label="${t('inst.later')}">✕</button>` : ''}
-    <h2>📲 ${t('inst.title')}</h2><p class="muted" style="margin:0 0 10px">${t('inst.why')}</p>
+    <h2>${ic('mobile')} ${t('inst.title')}</h2><p class="muted" style="margin:0 0 10px">${t('inst.why')}</p>
     ${ios ? `<ol><li>${t('inst.step1', {icon: shareIcon})}</li><li>${t('inst.step2')}</li><li>${t('inst.step3')}</li></ol>`
           : `<button class="btn primary" onclick="installNow()">${t('inst.btn')}</button>`}</div>`;
 }
@@ -1140,12 +1180,12 @@ function vNotify(){
 function vHelp(){
   const phone = (window.PAWLY_CONFIG || {}).partnerPhone || '', digits = phone.replace(/[^\d]/g, '');
   const faq = [1,2,3,4,5].map(i => `<details class="faq"><summary>${t('help.q' + i)}</summary><p>${t('help.a' + i)}</p></details>`).join('');
-  const contact = digits ? `<div class="row wrap"><a class="btn primary" href="tel:+${digits}">📞 ${t('mk.call')}</a><a class="btn" href="https://wa.me/${digits}" target="_blank" rel="noopener">💬 WhatsApp</a></div>`
+  const contact = digits ? `<div class="row wrap"><a class="btn primary" href="tel:+${digits}">${ic('phone')} ${t('mk.call')}</a><a class="btn" href="https://wa.me/${digits}" target="_blank" rel="noopener">${ic('chat')} WhatsApp</a></div>`
     : `<p class="muted" style="margin:0">${t('help.noPhone')}</p>`;
   return `${backBtn(t('profile.back'), 'profile')}<h1>${t('help.title')}</h1><p class="sub">${t('help.sub')}</p>
   <div class="card" style="margin-bottom:16px"><h2>${t('help.faq')}</h2>${faq}</div>
   <div class="card tone-lav" style="margin-bottom:16px"><h2>${t('help.partnerTitle')}</h2><p style="margin:0 0 14px">${t('help.partnerText')}</p>${contact}</div>
-  <a class="btn" href="privacy.html#${LANG === 'en' ? 'en' : 'ru'}" target="_blank" rel="noopener">🔒 ${t('legal.link')}</a>`;
+  <a class="btn" href="privacy.html#${LANG === 'en' ? 'en' : 'ru'}" target="_blank" rel="noopener">${ic('lock')} ${t('legal.link')}</a>`;
 }
 
 /* ---------- become a master: application checked by the admin ---------- */
@@ -1173,10 +1213,10 @@ function applicationForm(){
     }});
 }
 function showApplicationStatus(a){
-  const st = {pending:['⏳','ap.pending','ap.pendingText'], approved:['✅','ap.approved','ap.approvedText'], rejected:['✖️','ap.rejected','ap.rejectedText']}[a.status] || ['⏳','ap.pending','ap.pendingText'];
+  const st = {pending:['hourglass','ap.pending','ap.pendingText'], approved:['check','ap.approved','ap.approvedText'], rejected:['xcircle','ap.rejected','ap.rejectedText']}[a.status] || ['hourglass','ap.pending','ap.pendingText'];
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="apTitle">
-    <div class="ap-status"><div class="e">${st[0]}</div><h3 id="apTitle">${t(st[1])}</h3><p>${t(st[2])}</p>
+    <div class="ap-status"><div class="e">${ic(st[0])}</div><h3 id="apTitle">${t(st[1])}</h3><p>${t(st[2])}</p>
       ${a.created_at ? `<p class="muted sm">${t('ap.sentOn', {date: fmtLong(a.created_at.slice(0,10))})}</p>` : ''}
       ${a.status === 'rejected' && a.admin_note ? `<div class="reply" style="text-align:left"><b>${t('ap.note')}</b><p style="margin:4px 0 0">${esc(a.admin_note)}</p></div>` : ''}</div>
     <div class="row wrap" style="justify-content:center;margin-top:18px">${a.status === 'rejected' ? `<button class="btn primary" onclick="closeModal();applicationForm()">${t('ap.again')}</button>` : ''}<button class="btn" onclick="closeModal()">${t('ap.ok')}</button></div></div>`;
@@ -1239,7 +1279,7 @@ function field(f, v){
   const val = esc(v ?? f.def ?? ''), req = f.req ? 'required' : '';
   let inp;
   if(f.type==='select') inp = `<select name="${f.k}" ${req}>${Object.entries(f.opts).map(([k,l]) => `<option value="${esc(k)}" ${String(v??f.def??'')===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
-  else if(f.type==='photo') return `<div class="fld"><span>${f.l}</span><div class="photo-field"><div class="avatar lg photo-prev" id="photoPrev">${v ? `<img src="${esc(v)}" alt="">` : (f.icon||'📷')}</div>
+  else if(f.type==='photo') return `<div class="fld"><span>${f.l}</span><div class="photo-field"><div class="avatar lg photo-prev" id="photoPrev">${v ? `<img src="${esc(v)}" alt="">` : (f.icon||ic('camera'))}</div>
       <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" onclick="document.getElementById('photoIn').click()" id="photoBtn">${t(v ? 'form.photoChange' : 'form.photoAdd')}</button><button type="button" class="btn sm ghost" id="photoDel" ${v?'':'hidden'}>${t('form.photoRemove')}</button></div>
       <input type="file" id="photoIn" accept="image/*" hidden><input type="hidden" name="${f.k}" value="${esc(v||'')}"></div></div>`;
   else if(f.type==='checks') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${f.opts.map(o => `<label class="chk"><input type="checkbox" name="${f.k}" value="${esc(o)}" ${(v||[]).includes(o)?'checked':''}><span>${esc(f.labels?.[o] ?? o)}</span></label>`).join('')}</div></fieldset>`;
@@ -1328,7 +1368,7 @@ function editHealth(id, preset={}){
   if(needPet()) return;
   const h = id ? S.health.find(x => x.id===id) : null;
   openForm({ title: t(h ? 'form.healthEdit' : 'form.healthNew'), data: h || {kind:'vet', date:todayISO(), ...preset, petId: preset.petId || petSel || S.pets[0].id},
-    fields:[[{k:'petId',l:t('form.pet'),type:'select',opts:petOpts(false)},{k:'kind',l:t('form.type'),type:'select',opts:optsOf(Object.keys(HEALTH),'health.',HEALTH)}],
+    fields:[[{k:'petId',l:t('form.pet'),type:'select',opts:petOpts(false)},{k:'kind',l:t('form.type'),type:'select',opts:optsOf(Object.keys(HEALTH),'health.')}],
       {k:'title',l:t('form.title'),ph:t('form.titlePh')}, [{k:'date',l:t('form.date'),type:'date',req:1},{k:'nextDue',l:t('form.nextDue'),type:'date',id:'fDue'}],
       {k:'value',l:t('form.weight',{unit:unit()}),type:'number',id:'fVal'}, {k:'notes',l:t('pet.notes'),type:'textarea'}],
     after: form => { const sync = () => { const k = form.kind.value; document.getElementById('fVal').style.display = k==='weight' ? '' : 'none'; form.value.required = k==='weight'; }; form.kind.onchange = sync; sync(); },

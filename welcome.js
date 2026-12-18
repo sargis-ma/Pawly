@@ -30,13 +30,13 @@ const WEL_TONES = ['lav','cream','green','mustard'];
 const welCount = type => (PL?.places || []).filter(p => p.type === type).length;
 function welTiles(){
   const tile = (i, ic, title, sub, act) => `<button class="gl wel-tile tone-${WEL_TONES[i % 4]}" onclick="${act}"><span class="gl-ic">${ic}</span><span class="gl-val">${title}</span><span class="gl-sub">${sub}</span></button>`;
-  const master = (k, i) => tile(i, SPEC_CATS[k] || '🐾', esc(t('cat.' + k)), t('wel.m.' + k), `welMasters('${k}')`);
-  if(WEL.tab === 'shop') return WEL_SHOP_TILES[WEL.sp].map((k, i) => tile(i, SHOP_CATS[k] || '🐾', esc(t('sc.' + k)), t('wel.shopSub'), `welShop('${k}')`)).join('');
+  const master = (k, i) => tile(i, ic(SPEC_CATS[k]), esc(t('cat.' + k)), t('wel.m.' + k), `welMasters('${k}')`);
+  if(WEL.tab === 'shop') return WEL_SHOP_TILES[WEL.sp].map((k, i) => tile(i, ic(SHOP_CATS[k]), esc(t('sc.' + k)), t('wel.shopSub'), `welShop('${k}')`)).join('');
   if(WEL.tab === 'masters') return WEL_MASTER_TILES[WEL.sp].map(master).join('');
   return WEL_SERVICE_TILES[WEL.sp].map((x, i) => { const [kind, k] = x.split(':');
     if(kind === 'm') return master(k, i);
     const n = welCount(k), sub = !PL ? '…' : k === 'vet' ? t('wel.vetsIn', {n}) : t('wel.salons', {n});
-    return tile(i, PLACE_ICON[k] || '📍', k === 'vet' ? t('wel.clinics') : esc(typeLabel(k)), sub, `welPlaces('${k}')`); }).join('');
+    return tile(i, ic(PLACE_ICON[k] || 'pin'), k === 'vet' ? t('wel.clinics') : esc(typeLabel(k)), sub, `welPlaces('${k}')`); }).join('');
 }
 function welForBlock(){
   const tab = (k, label) => `<button role="tab" aria-selected="${WEL.tab===k}" class="${WEL.tab===k?'on':''}" onclick="welTab('${k}')">${label}</button>`;
@@ -53,7 +53,7 @@ function welNearBlock(){
   if(plErr) return '';
   const all = PL?.places || [], chip = (k, label, n) => `<button class="chip ${WEL.near===k?'on':''}" onclick="welNear('${k}')" aria-pressed="${WEL.near===k}">${label} · ${n}</button>`;
   const list = welNearList().slice(0, 3).map(p => `<div class="wel-place" role="button" tabindex="0" onclick="go('services','${p.id}')" onkeydown="if(event.key==='Enter')go('services','${p.id}')">
-      <span class="wel-pin pin t-${p.type}"><span>${PLACE_ICON[p.type] || '📍'}</span></span>
+      <span class="wel-pin pin t-${p.type}"><span>${ic(PLACE_ICON[p.type] || 'pin')}</span></span>
       <div class="grow"><div class="t">${esc(p.name)}</div><div class="muted sm">${esc(typeLabel(p.type))} · ${esc(districtOf(p))}</div><div class="wel-open">${openPill(p)}${distPill(p)}</div></div>${icon('chevR', 18)}</div>`).join('');
   return `<h2>${t('wel.near')}</h2>
     <div class="chips wel-chips">${chip('all', t('wel.all'), all.length)}${chip('vet', t('wel.clinicsShort'), welCount('vet'))}${chip('grooming', esc(typeLabel('grooming')), welCount('grooming'))}</div>
@@ -63,7 +63,7 @@ function welNearBlock(){
 }
 function welMap(){
   const el = document.getElementById('welMap'); if(!el || !PL) return;
-  if(!window.L){ loadLeaflet().then(welMap).catch(() => { el.innerHTML = `<div class="empty sm">🗺 ${t('map.offline')}</div>`; }); return; }
+  if(!window.L){ loadLeaflet().then(welMap).catch(() => { el.innerHTML = `<div class="empty sm">${ic('map')} ${t('map.offline')}</div>`; }); return; }
   if(!WMAP || WMAP.getContainer() !== el){
     if(WMAP) WMAP.remove();
     const touch = matchMedia('(hover:none)').matches;   // on phones the page scrolls over the map; the list and pins still open places
@@ -73,7 +73,7 @@ function welMap(){
   }
   WMARKERS.clearLayers();
   const ps = welNearList().filter(hasGeo);
-  ps.forEach(p => L.marker([p.lat, p.lng], {title:p.name, icon:L.divIcon({className:'', html:`<div class="pin t-${p.type}"><span>${PLACE_ICON[p.type]||'📍'}</span></div>`, iconSize:[34,34], iconAnchor:[17,34]})})
+  ps.forEach(p => L.marker([p.lat, p.lng], {title:p.name, icon:L.divIcon({className:'', html:`<div class="pin t-${p.type}"><span>${ic(PLACE_ICON[p.type]||'pin')}</span></div>`, iconSize:[34,34], iconAnchor:[17,34]})})
     .addTo(WMARKERS).on('click', () => go('services', p.id)));
   if(ps.length) WMAP.fitBounds(L.latLngBounds(ps.map(p => [p.lat, p.lng])).pad(0.15), {maxZoom:14, animate:false});
 }
