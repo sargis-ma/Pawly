@@ -1,0 +1,19 @@
+{
+  "name": "pawly-native",
+  "private": true,
+  "description": "Store builds of Pawly and Pawly Partner (Android, iPhone, Windows, Mac, Linux). Names and ids live in apps.json.",
+  "type": "module",
+  "scripts": {
+    "android": "node android/make-twa.mjs",
+    "assetlinks": "node android/assetlinks.mjs",
+    "desktop": "node desktop/build.mjs",
+    "ios": "node ios/make-ios.mjs"
+  },
+  "devDependencies": {
+    "@bubblewrap/core": "1.28.1",
+    "jimp": "0.22.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

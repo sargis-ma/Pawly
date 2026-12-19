@@ -1,0 +1,38 @@
+{
+  "_readme": "ONE place for app names and ids. Change a name here and rebuild. appId can NOT be changed after the first upload to Google Play / App Store.",
+  "site": "https://sargis-ma.github.io",
+  "version": "1.0.0",
+  "build": 1,
+  "apps": {
+    "pawly": {
+      "name": "Pawly",
+      "fullName": "Pawly — уход за питомцами",
+      "appId": "am.pawly.app",
+      "url": "https://sargis-ma.github.io/Pawly/",
+      "icon": "icons/icon-512.png",
+      "maskableIcon": "icons/icon-maskable-512.png",
+      "themeColor": "#4056A1",
+      "backgroundColor": "#F2F0EA",
+      "orientation": "portrait",
+      "description": "Уход, здоровье и всё нужное для питомцев — в одном месте.",
+      "playSigning": ""
+    },
+    "partner": {
+      "name": "Pawly Partner",
+      "fullName": "Pawly Partner",
+      "appId": "am.pawly.partner",
+      "url": "https://sargis-ma.github.io/Pawly/partner/",
+      "icon": "partner/icon-512.png",
+      "maskableIcon": "partner/icon-512.png",
+      "themeColor": "#151A30",
+      "backgroundColor": "#F3F4F7",
+      "orientation": "default",
+      "description": "Записи из Pawly для ветклиник и груминг-салонов.",
+      "playSigning": ""
+    }
+  },
+  "androidFingerprints": {
+    "_readme": "SHA-256 of keys allowed to open the site full-screen on Android. 'upload' = our upload key. After the first upload, copy each app's 'App signing key certificate SHA-256' from Play Console → Test and release → App integrity into playSigning, then run: npm run assetlinks",
+    "upload": "82:7B:A4:6C:31:03:97:EE:60:7E:B4:97:A7:4E:17:0E:25:79:D2:5B:75:EC:1C:AF:03:AC:8F:45:25:2A:76:B6"
+  }
+}

@@ -1,0 +1,128 @@
+# Store/desktop builds of Pawly and Pawly Partner. Names and ids: native/apps.json.
+# - On every pull request that touches native/: builds everything to check it still works
+#   (files are kept 14 days under the run's "Artifacts").
+# - On a tag like v1.0.0: also makes a GitHub Release with the desktop installers and
+#   Android .apk files, so people can download them from the Releases page.
+# Optional repository secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD   – Google Play upload key
+#   MAC_CERT_P12_BASE64, MAC_CERT_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+#                                                          – Apple Developer ID (sign + notarize Mac app)
+name: Native apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['native/**', '.github/workflows/native-apps.yml', 'icons/**', 'partner/icon-*.png']
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm, cache-dependency-path: native/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+        working-directory: native
+      - name: Upload key (real one from secrets, or a throwaway one for test builds)
+        working-directory: native
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"; echo "KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            P=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/upload.keystore" -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 -validity 30 -storepass "$P" -keypass "$P" -dname "CN=Test build"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: Android files are signed with a throwaway test key (fine for testing, not for Google Play)."
+            echo "KEYSTORE_PASSWORD=$P" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+      - run: ./android/build.sh
+        working-directory: native
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: native/dist/android/*, retention-days: 14 }
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, flag: --linux }
+          - { os: windows-latest, flag: --win }
+          - { os: macos-latest, flag: --mac }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: npm ci --no-audit --no-fund
+        working-directory: native
+      - run: npm ci --no-audit --no-fund
+        working-directory: native/desktop
+      - name: Build installers
+        working-directory: native
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          [ -n "$CSC_LINK" ] || unset CSC_LINK CSC_KEY_PASSWORD
+          node desktop/build.mjs ${{ matrix.flag }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          retention-days: 14
+          path: |
+            native/dist/desktop/*/*.exe
+            native/dist/desktop/*/*.dmg
+            native/dist/desktop/*/*.zip
+            native/dist/desktop/*/*.AppImage
+            native/dist/desktop/*/*.deb
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: npm ci --no-audit --no-fund
+        working-directory: native
+      - run: node ios/make-ios.mjs
+        working-directory: native
+      - name: Build for the iPhone simulator (checks the Xcode projects compile; no Apple account needed)
+        working-directory: native
+        run: |
+          for APP in pawly partner; do
+            xcodebuild -project build/ios/$APP/ios/App/App.xcodeproj -scheme App -configuration Release \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -3
+          done
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, desktop, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find files -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) > list.txt
+          cat list.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Pawly $GITHUB_REF_NAME" \
+            --notes "Скачать Pawly и Pawly Partner: Windows (.exe), Mac (.dmg), Linux (.AppImage/.deb), Android (.apk)." \
+            $(cat list.txt)

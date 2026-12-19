@@ -1,0 +1,26 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "am.pawly.app",
+      "sha256_cert_fingerprints": [
+        "82:7B:A4:6C:31:03:97:EE:60:7E:B4:97:A7:4E:17:0E:25:79:D2:5B:75:EC:1C:AF:03:AC:8F:45:25:2A:76:B6"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "am.pawly.partner",
+      "sha256_cert_fingerprints": [
+        "82:7B:A4:6C:31:03:97:EE:60:7E:B4:97:A7:4E:17:0E:25:79:D2:5B:75:EC:1C:AF:03:AC:8F:45:25:2A:76:B6"
+      ]
+    }
+  }
+]
