@@ -1,0 +1,16 @@
+{
+  "name": "pawly-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pawly for Windows, Mac and Linux",
+  "author": "Pawly",
+  "homepage": "https://sargis-ma.github.io/Pawly/",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
