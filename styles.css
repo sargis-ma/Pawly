@@ -711,3 +711,9 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 .menu-sheet>h2{margin:0 52px 8px 0}
 @media (min-width:900px){.prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-items:start}}
 .prof-sec .li{align-items:center}
+/* profile ⋯ menu: small groups */
+.menu-grp{margin-top:14px}
+.menu-h{margin:0 8px 2px;font-size:13px;font-weight:600;color:var(--muted)}
+.menu-grp .menu-item:first-of-type{border-top:0}
+.menu-item .mi-val{font-weight:400;font-size:14px;margin-left:auto}
+.menu-item .mi-val+.muted{margin-left:0}

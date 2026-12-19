@@ -815,16 +815,23 @@ const ownerName = () => S.settings.ownerName || M.me?.name || '';
 const ownerAvatar = (cls = '') => isImg(S.settings.ownerPhoto) ? `<div class="avatar ${cls} photo"><img src="${S.settings.ownerPhoto}" alt=""></div>`
   : `<div class="avatar ${cls} initial tone-lav">${ownerName() ? esc(ownerName()[0].toUpperCase()) : ic('person')}</div>`;
 function openProfileMenu(){
-  const me = M.me;
-  const it = (ic, label, act, cls='') => `<button class="menu-item ${cls}" onclick="closeModal();${act}">${icon(ic,20)}<span class="grow">${label}</span>${cls ? '' : '<span class="muted">›</span>'}</button>`;
+  // everything secondary lives here: app settings, help, becoming a master, sign-out
+  const me = M.me, role = me?.role;
+  const it = (ic, label, act, val = '', cls = '') => `<button class="menu-item ${cls}" onclick="closeModal();${act}">${icon(ic,20)}<span class="grow">${label}</span>${val ? `<span class="muted mi-val">${val}</span>` : ''}${cls ? '' : '<span class="muted" aria-hidden="true">›</span>'}</button>`;
+  const grp = (title, items) => `<div class="menu-grp"><div class="menu-h">${title}</div>${items}</div>`;
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="sheet menu-sheet" role="dialog" aria-modal="true" aria-label="${t('pm.menu')}">
-    <div class="row" style="gap:14px;margin-bottom:14px">${ownerAvatar('lg')}<div class="grow"><b style="font-size:18px">${esc(ownerName() || t('op.noName'))}</b><div class="muted sm">${esc(me?.email || t('op.notSignedIn'))}</div></div>
-      <button class="iconbtn sm" onclick="closeModal()" aria-label="${t('common.cancel')}">✕</button></div>
-    ${it('paw', t('ap.become'), 'openMasterApplication()')}
-    ${it('help', t('help.title'), "go('help')")}
-    ${typeof amAdmin === 'function' && amAdmin() ? it('key', 'Админ-панель', "go('admin')") : ''}
-    ${me ? it('logout', t('mk.signout'), 'signOut()', 'warn') + it('trash', t('acc.delete'), 'deleteAccount()', 'danger') : it('user', t('mk.signin'), "openAuth('signin')")}
+    <div class="row" style="gap:14px;margin-bottom:6px">${ownerAvatar('lg')}<div class="grow" style="min-width:0"><b style="font-size:18px">${esc(ownerName() || t('op.noName'))}</b><div class="muted sm">${esc(me?.email || t('op.notSignedIn'))}</div></div></div>
+    ${grp(t('prof.secApp'),
+      it('globe', t('settings.language'), 'pickLanguage()', esc(I18N[LANG]._name)) +
+      it('moon', t('settings.theme'), 'pickTheme()', t('theme.' + (S.settings.theme || 'system'))) +
+      it('sliders', t('prof.more'), "go('data')"))}
+    ${grp(t('prof.secHelp'),
+      (role === 'specialist' || role === 'company' ? '' : it('paw', t('ap.become'), 'openMasterApplication()')) +
+      it('help', t('help.title'), "go('help')"))}
+    ${grp(t('prof.secAccount'), me
+      ? it('logout', t('mk.signout'), 'signOut()', '', 'warn') + it('trash', t('acc.delete'), 'deleteAccount()', '', 'danger')
+      : it('user', t('mk.signin'), "openAuth('signin')"))}
   </div>`;
   m.classList.add('open');
 }
@@ -868,7 +875,7 @@ function vProfile(){
   const dist = S.settings.district, role = me?.role;
   const work = role === 'specialist' ? row(`go('cabinet')`, icon('briefcase'), t('mk.cabinet'), t('prof.cabSub'))
     : role === 'company' ? row(`go('seller')`, icon('store'), t('co.cabinet'), t('prof.coSub'), badge(Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status === 'new').length : 0))
-    : row('openMasterApplication()', icon('paw'), t('ap.become'), t('prof.becomeSub'));
+    : '';   // «Стать мастером» lives in the ⋯ menu
   return `<div class="card owner-head">
     <div class="oh-top">
       <button class="oh-ava" onclick="editOwnerProfile()" aria-label="${t('op.photo')}">${ownerAvatar('xl')}<span class="oh-cam">${icon('camera',15)}</span></button>
@@ -877,7 +884,10 @@ function vProfile(){
         <div class="muted sm oh-mail">${esc(me?.email || t('op.notSignedIn'))}</div>
         <button class="oh-dist ${dist ? '' : 'empty'}" onclick="pickDistrict()">${icon(dist ? 'pin' : 'plus',15)}<span>${esc(dist || t('op.addDistrict'))}</span></button>
       </div>
-      <button class="iconbtn sm oh-edit" onclick="editOwnerProfile()" aria-label="${t('op.edit')}">${icon('pencil',18)}</button>
+      <div class="oh-acts">
+        <button class="iconbtn sm" onclick="editOwnerProfile()" aria-label="${t('op.edit')}">${icon('pencil',18)}</button>
+        <button class="iconbtn sm" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots',18)}</button>
+      </div>
     </div>
     ${me === null ? `<div class="oh-login"><p>${t('mk.loginPrompt')}</p><div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>` : ''}
   </div>
@@ -886,19 +896,12 @@ function vProfile(){
   ${sec(t('prof.secPets'),
     row(`go('pets')`, icon('paw'), t('op.pets'), S.pets.length ? S.pets.map(p => esc(p.name)).join(', ') : t('op.noPets')) +
     row(`go('schedule')`, icon('calendar'), t('profile.bookings'), recSub, badge(late + rev)) +
-    row(`go('expenses')`, icon('dollar'), t('profile.expenses'), spent ? t('prof.spent', {sum: money(spent)}) : t('prof.noSpend')))}
+    row(`go('expenses')`, icon('dollar'), t('profile.expenses'), spent ? t('prof.spent', {sum: money(spent)}) : t('prof.noSpend')) +
+    row(`go('notify')`, icon('bell'), t('nt.title'), ntSub))}
   ${sec(t('prof.secShop'),
     row(`go('favorites')`, icon('heart'), t('fav.title'), favN ? t('fav.count', {n:favN}) : t('fav.emptyShort')) +
     row(`go('addresses')`, icon('pin'), t('addr.title'), addr ? esc(addr) : t('addr.none')))}
-  ${sec(t('prof.secApp'),
-    row(`go('notify')`, icon('bell'), t('nt.title'), ntSub) +
-    row('pickLanguage()', icon('globe'), t('settings.language'), esc(I18N[LANG]._name)) +
-    row('pickTheme()', icon('moon'), t('settings.theme'), t('theme.' + (S.settings.theme || 'system'))) +
-    row(`go('data')`, icon('sliders'), t('prof.more'), t('prof.moreSub')))}
-  ${sec(t('prof.secWork'), work + row(`go('help')`, icon('help'), t('help.title'), t('prof.helpSub')))}
-  ${me ? sec(t('prof.secAccount'),
-    row('signOut()', icon('logout'), t('mk.signout'), '') +
-    row('deleteAccount()', icon('trash'), t('acc.delete'), t('prof.deleteSub'), '', 'li-danger')) : ''}
+  ${work ? sec(t('prof.secWork'), work) : ''}
   </div>
   <p class="muted sm" style="text-align:center;margin-top:24px">${t(LIVE && me ? 'profile.footerCloud' : 'profile.footer')}</p>`;
 }
