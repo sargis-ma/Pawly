@@ -105,8 +105,8 @@ const main = page => page.evaluate(() => document.getElementById('main').innerTe
   await page.evaluate(() => { S.pets = S.pets.filter(p => !/^p\d+$/.test(p.id)); save(); });
 
   /* 6. Account + booking with a master (demo backend) */
-  await page.evaluate(() => go('services')); await page.waitForTimeout(400);
-  await page.locator('button:has-text("Записаться")').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { MK.mode = 'masters'; go('services'); }); await page.waitForTimeout(600);   // Services opens on companies; masters are the second tab
+  await page.locator('#mkList button:has-text("Записаться")').first().click(); await page.waitForTimeout(300);
   check('«Записаться» без входа открывает регистрацию', 'high', await page.isVisible('#frm [name=email]'));
   await page.fill('#frm [name=name]', 'Тест');
   await page.fill('#frm [name=email]', 'test@pawly.test');

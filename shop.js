@@ -408,7 +408,7 @@ function vProduct(){
       ${p.sizes?.length ? `<fieldset class="fld"><legend>${t('sh.size')}</legend><div class="checks">${p.sizes.map(z => `<label class="chk"><input type="radio" name="psize" value="${esc(z)}" ${pickSize===z?'checked':''} onchange="pickSize=this.value;render()"><span>${esc(z)}</span></label>`).join('')}</div></fieldset>` : ''}
       ${out ? '' : `<div class="row wrap" style="gap:12px;margin-bottom:16px">
         <div class="stepper big"><button aria-label="−" onclick="pickQty=Math.max(1,pickQty-1);render()">${icon('minus',20)}</button><b>${pickQty}</b><button aria-label="+" ${pickQty >= max ? 'disabled' : ''} onclick="pickQty=Math.min(${max},pickQty+1);render()">${icon('plus',20)}</button></div>
-        <button class="btn primary big grow" onclick="addFromPage('${p.id}')">${icon('bag',20)} ${t('sh.toCart')} · ${mkPrice(p.price * pickQty)}</button></div>`}
+        <button class="btn primary big grow buybtn" onclick="addFromPage('${p.id}')">${icon('bag',20)} ${t('sh.toCart')} · ${mkPrice(p.price * pickQty)}</button></div>`}
       ${p.description ? `<div class="card" style="margin-bottom:14px"><h2>${t('sh.description')}</h2><p style="margin:0;white-space:pre-line">${esc(p.description)}</p></div>` : ''}
       <div class="card row" style="gap:14px;cursor:pointer" onclick="go('store','${s.id}')">${shopLogo(s)}<div class="grow"><b>${esc(s.name || '')}</b> ${s.verified ? verifiedBadge() : ''}
         <div class="sm">${ratingLine(s)}</div><div class="muted sm">${ic('truck')} ${deliveryText(s)}</div></div>${icon('chevR')}</div>
@@ -470,7 +470,7 @@ function vCart(){
   return `${back}<h1>${t('sh.cart')}</h1><p class="sub">${t('sh.cartSub', {n: gs.length})}</p>
   <div class="grid g2"><div class="grid">${gs.map(g => `<div class="card">
     <div class="row" style="margin-bottom:6px">${shopLogo(g.shop || {})}<b class="grow">${esc(g.shop?.name || '—')}</b></div>
-    <div class="list">${g.lines.map(l => !l.p ? `<div class="li"><div class="grow muted">${t('sh.errGone')}</div><button class="btn sm ghost" onclick="setCartQty('${l.id}','${esc(l.size)}',0)">${icon('trash',18)}</button></div>`
+    <div class="list">${g.lines.map(l => !l.p ? `<div class="li"><div class="grow muted">${t('sh.errGone')}</div><button class="btn sm ghost" onclick="setCartQty('${l.id}','${esc(l.size)}',0)" aria-label="${t('common.delete')}">${icon('trash',18)}</button></div>`
       : `<div class="li cartline"><div class="cimg tone-${CAT_TONE[l.p.category] || 'cream'}" onclick="go('product','${l.p.id}')">${productImg(l.p)}</div><div class="grow"><div class="t">${esc(l.p.name)}</div>
         <div class="muted sm">${l.size ? `${t('sh.size')}: ${esc(l.size)} · ` : ''}${mkPrice(l.p.price)}${l.p.stock === 0 ? ` · <span class="late">${t('sh.outOfStock')}</span>` : ''}</div>
         <div class="row" style="margin-top:8px">${stepper(l.id, l.size, l.qty, l.p.stock ?? 99)}<span class="grow"></span><b>${mkPrice(l.p.price * l.qty)}</b></div></div></div>`).join('')}</div>

@@ -14,7 +14,7 @@ const addDays = (s,n) => { const d = new Date(s+'T00:00'); d.setDate(d.getDate()
 const addMonths = (s,n) => { const d = new Date(s+'T00:00'); d.setMonth(d.getMonth()+n); return iso(d); };
 const diffDays = (a,b) => Math.round((new Date(b+'T00:00') - new Date(a+'T00:00'))/864e5);
 const cap = s => s ? s[0].toUpperCase()+s.slice(1) : '';
-const num = (n, o) => Number(n).toLocaleString(locale(), o);
+const num = (n, o) => Number(n).toLocaleString(numLocale(), o);
 const fmt = (s,opt={month:'short',day:'numeric'}) => s ? fmtDate(new Date(s+'T00:00'),opt) : '';
 const fmtLong = s => fmt(s,{month:'short',day:'numeric',year:'numeric'});
 const fmtTime = tm => { if(!tm) return ''; const [h,m] = tm.split(':'); const d = new Date(); d.setHours(+h,+m); return fmtDate(d,{hour:'numeric',minute:'2-digit'}); };
@@ -522,7 +522,7 @@ const stat = (n,l,c='') => `<div class="card stat"><div class="n" style="${c?`co
 function resolveBtn(i){ return i.type==='rem' ? `<button class="btn sm" onclick="completeReminder('${i.id}')">${t('today.markDone')}</button>` : `<button class="btn sm" onclick="logAgain('${i.id}')">${t('today.logIt')}</button>`; }
 function dueRow(i){
   const n = diffDays(todayISO(), i.date), cls = n<0 ? 'bad' : n<=2 ? 'warn' : '';
-  return `<div class="li"><div class="ic">${i.icon}</div><div class="grow"><div class="t">${esc(i.title)}</div><div class="muted sm">${petIcon(i.petId)} ${esc(petName(i.petId))}${i.time?` · ${fmtTime(i.time)}`:''}${i.sub?` · ${esc(i.sub)}`:''}</div></div><div style="text-align:right"><span class="pill ${cls}">${rel(i.date)}</span><div style="margin-top:6px">${resolveBtn(i)}</div></div></div>`;
+  return `<div class="li"><div class="ic">${i.icon}</div><div class="grow"><div class="t">${esc(i.title)}</div><div class="muted sm">${petIcon(i.petId)} ${esc(petName(i.petId))}${i.time?` · ${fmtTime(i.time)}`:''}${i.sub?` · ${esc(i.sub)}`:''}</div><div class="li-pill"><span class="pill ${cls}">${rel(i.date)}</span></div></div><div class="li-act">${resolveBtn(i)}</div></div>`;
 }
 
 /* ---------- views: pets ---------- */
@@ -603,7 +603,7 @@ function weightChart(pid){
 function healthRow(h){
   const live = h.nextDue && !superseded(h), n = live ? diffDays(todayISO(), h.nextDue) : null;
   const pill = live ? `<span class="pill ${n<0?'bad':n<=14?'warn':'ok'}">${n<0 ? t('health.pillOverdue',{when:rel(h.nextDue)}) : t('health.pillNext',{date:fmtLong(h.nextDue)})}</span>` : '';
-  return `<div class="li click" onclick="editHealth('${h.id}')"><div class="ic">${ic(HEALTH[h.kind]||'note')}</div><div class="grow"><div class="t">${esc(h.title)}${h.kind==='weight'&&h.value!=null?` · ${num(h.value)} ${unit()}`:''}</div><div class="muted sm">${t('health.'+h.kind)} · ${fmtLong(h.date)}</div>${h.notes?`<div class="sm" style="margin-top:3px">${esc(h.notes)}</div>`:''}</div>${pill}</div>`;
+  return `<div class="li click" onclick="editHealth('${h.id}')"><div class="ic">${ic(HEALTH[h.kind]||'note')}</div><div class="grow"><div class="t">${esc(h.title)}${h.kind==='weight'&&h.value!=null?` · ${num(h.value)} ${unit()}`:''}</div><div class="muted sm">${t('health.'+h.kind)} · ${fmtLong(h.date)}</div>${h.notes?`<div class="sm" style="margin-top:3px">${esc(h.notes)}</div>`:''}${pill ? `<div class="li-pill">${pill}</div>` : ''}</div></div>`;
 }
 const chip = (label, on, act) => `<button class="chip ${on?'on':''}" onclick="${act};render()">${label}</button>`;
 

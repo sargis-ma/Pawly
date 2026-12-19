@@ -8,7 +8,7 @@ const pc=await b.newContext({...devices['iPad (gen 7) landscape'],serviceWorkers
 await pp.route(/^https?:\/\/(?!localhost)/,r=>r.abort());
 await pp.goto('http://localhost:8765/partner/?demo');await pp.waitForTimeout(1200);
 await pp.evaluate(()=>go('services'));await pp.waitForTimeout(400);
-await pp.click('text=Указать');await pp.waitForTimeout(300);
+await pp.click('[onclick="openHours()"]');await pp.waitForTimeout(300);
 await pp.click('.day:has([name=d6]) span');await pp.selectOption('[name=open_to]','18:00');await pp.selectOption('[name=capacity]','2');
 await pp.screenshot({path:'tests/e2e/out/14-partner-hours-form.png'});
 await pp.click('.dlg-actions .btn.primary');await pp.waitForTimeout(400);
