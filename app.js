@@ -324,7 +324,7 @@ function exactAge(b){
   if(d < 0){ m--; d += new Date(n.getFullYear(), n.getMonth(), 0).getDate(); }
   if(m < 0){ y--; m += 12; }
   const parts = [y ? t('age.y',{n:y}) : '', m ? t('age.m',{n:m}) : '', d ? t('age.d',{n:d}) : ''].filter(Boolean);
-  return parts.length ? new Intl.ListFormat(locale(), {type:'conjunction'}).format(parts) : t('age.d',{n:0});
+  return parts.length ? listJoin(parts) : t('age.d',{n:0});
 }
 const isBirthday = b => b && b.slice(5) === todayISO().slice(5);
 const photoSrc = p => /^data:image\/(jpeg|png|webp);base64,/.test(p.photo || '') ? esc(p.photo) : '';
@@ -448,7 +448,7 @@ function nudges(){
       sub:t('nudge.weightSub'), go:['vet', t('nudge.findVet')], alt:[`editHealth(null,{petId:'${p.id}',kind:'weight',title:t('health.weighIn')})`, t('nudge.logWeight')]});
   });
   // no grooming records at all: one gentle hint for all such pets instead of one per pet
-  if(neverGroomed.length) out.push({sort:45, icon:ic('scissors'), title: t('nudge.groomingNever',{pet: esc(new Intl.ListFormat(locale(), {type:'conjunction'}).format(neverGroomed.map(p => p.name)))}),
+  if(neverGroomed.length) out.push({sort:45, icon:ic('scissors'), title: t('nudge.groomingNever',{pet: esc(listJoin(neverGroomed.map(p => p.name)))}),
     sub:t('nudge.groomingSub'), go:['grooming', t('nudge.findGroomer')], alt:[`editHealth(null,{petId:'${neverGroomed[0].id}',kind:'grooming',title:t('health.grooming')})`, t('nudge.done')]});
   return out.sort((a,b) => a.sort - b.sort);
 }

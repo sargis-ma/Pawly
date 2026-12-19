@@ -774,7 +774,7 @@ const I18N = {
     "common.edit": "Խմբագրել",
     "common.optional": "ըստ ցանկության",
     "common.shared": "Ընդհանուր",
-    "common.sharedAll": "🏠 Ընդհանուր / բոլոր կենդանիները",
+    "common.sharedAll": "Ընդհանուր / բոլոր կենդանիները",
     "common.allPets": "Բոլոր կենդանիները",
     "common.addPetFirst": "Նախ ավելացրեք կենդանի",
     "common.anyTime": "Ցանկացած ժամի",
@@ -839,7 +839,7 @@ const I18N = {
     "today.statWeek": "Առաջիկա 7 օրում",
     "today.statOverdue": "Ուշացած",
     "today.statSpent": "Ծախսված այս ամիս",
-    "today.attention": "⚠️ Ուշադրություն դարձրեք",
+    "today.attention": "Ուշադրություն դարձրեք",
     "today.upcoming": "Առաջիկա 14 օրը",
     "today.addReminder": "+ Հիշեցում",
     "today.nothing": "Ոչինչ նախատեսված չէ։ Վայելեք հանգիստը 🌿",
@@ -969,8 +969,8 @@ const I18N = {
     "services.district": "Շրջան",
     "services.noDistrict": "Շրջանը նշված չէ",
     "services.openNow": "● Հիմա բաց է",
-    "services.nearMe": "📍 Մոտակայքում",
-    "services.nearMeOn": "📍 Մոտակայքում ✕",
+    "services.nearMe": "Մոտակայքում",
+    "services.nearMeOn": "Մոտակայքում",
     "services.locating": "⏳ Որոշում ենք տեղը…",
     "services.count": {"one": "{n} վայր", "other": "{n} վայր"},
     "services.noMatch": "Համապատասխան վայրեր չկան։",
@@ -994,9 +994,9 @@ const I18N = {
     "map.you": "Դուք այստեղ եք",
     "map.attribution": "մասնակիցներ",
     "place.back": "← Բոլոր ծառայությունները",
-    "place.call": "📞 Զանգել",
-    "place.route": "🧭 Երթուղի",
-    "place.book": "📅 Գրանցվել",
+    "place.call": "Զանգել",
+    "place.route": "Երթուղի",
+    "place.book": "Գրանցվել",
     "place.bookSoon": "Առցանց գրանցումը շուտով",
     "place.about": "Վայրի մասին",
     "place.address": "Հասցե",
@@ -1017,7 +1017,7 @@ const I18N = {
     "profile.settings": "Կարգավորումներ",
     "profile.settingsSub": "Լեզու, միավորներ, պահուստային պատճեն",
     "profile.footer": "Pawly · տվյալները պահվում են այս սարքում։ Մուտք գործեք՝ դրանք ձեր հաշվում պահելու համար",
-    "profile.footerCloud": "Pawly · ☁️ ձեր տվյալները պահվում են ձեր հաշվում",
+    "profile.footerCloud": "Pawly · ձեր տվյալները պահվում են ձեր հաշվում",
     "sync.unsaved": "Վերջին փոփոխությունները դեռ չեն պահվել հաշվում (ինտերնետ չկա՞)։ Եթե հիմա դուրս գաք, դրանք կկորչեն այս հեռախոսից։",
     "sync.choose": "Ձեր հաշվում արդեն կան կենդանիներ՝ {names}։ Ո՞ր տվյալները թողնել։ Եթե թողնեք հեռախոսինը, դրանք կփոխարինեն հաշվի տվյալները։",
     "exp.title": "Ծախսեր",
@@ -1028,7 +1028,7 @@ const I18N = {
     "exp.vsPrev": "Նախորդ ամսվա համեմատ",
     "exp.byCategory": "Ըստ կատեգորիայի",
     "exp.byPet": "Ըստ կենդանու",
-    "exp.sharedRow": "🏠 Ընդհանուր",
+    "exp.sharedRow": "Ընդհանուր",
     "exp.noneMonth": "Այս ամիս ծախսեր չկան։",
     "exp.transactions": "Գործարքներ",
     "exp.noneLogged": "Այս ամսվա համար ծախսեր գրանցված չեն։",
@@ -1091,8 +1091,8 @@ const I18N = {
     "health.grooming": "Գրումինգ",
     "today.hello": "{greet}, {name} 👋",
     "today.helloAnon": "{greet} 👋",
-    "today.birthday": "🎂 Այսօր ծննդյան օրն է։",
-    "today.addPhoto": "📷 Ավելացնել լուսանկար",
+    "today.birthday": "Այսօր ծննդյան օրն է։",
+    "today.addPhoto": "Ավելացնել լուսանկար",
     "today.prevPet": "Նախորդ կենդանին",
     "today.nextPet": "Հաջորդ կենդանին",
     "today.showPet": "Ցույց տալ՝ {name}",
@@ -1153,7 +1153,7 @@ const I18N = {
     "tile.expense": "Ծախս",
     "tile.grooming": "Գրումինգ",
     "form.photo": "Լուսանկար",
-    "form.photoAdd": "📷 Ընտրել լուսանկար",
+    "form.photoAdd": "Ընտրել լուսանկար",
     "form.photoChange": "Փոխել լուսանկարը",
     "form.photoRemove": "Հեռացնել",
     "form.photoError": "Չհաջողվեց բացել այս լուսանկարը",
@@ -1245,8 +1245,8 @@ const I18N = {
     "mk.password": "Գաղտնաբառ (առնվազն 6 նիշ)",
     "mk.phone": "Հեռախոս",
     "mk.iAm": "Ո՞վ եք դուք",
-    "mk.roleOwner": "🐾 Հաճախորդ՝ կենդանու տեր",
-    "mk.roleSpecialist": "🧑 Մասնավոր վարպետ՝ զբոսանք, ժամանակավոր խնամք, գրումինգ…",
+    "mk.roleOwner": "Հաճախորդ՝ կենդանու տեր",
+    "mk.roleSpecialist": "Մասնավոր վարպետ՝ զբոսանք, ժամանակավոր խնամք, գրումինգ…",
     "mk.haveAccount": "Արդեն ունե՞ք հաշիվ։ Մուտք գործեք",
     "mk.noAccount": "Հաշիվ չունե՞ք։ Ստեղծեք",
     "mk.checkEmail": "Մենք ձեզ նամակ ենք ուղարկել․ հաստատեք էլ. փոստը, ապա մուտք գործեք",
@@ -1378,7 +1378,7 @@ const I18N = {
     "sh.sortCheap": "Ավելի էժան",
     "sh.sortDear": "Ավելի թանկ",
     "sh.sortNew": "Նորույթներ",
-    "sh.sale": "🏷 Զեղչով",
+    "sh.sale": "Զեղչով",
     "sh.count": {"one": "{n} ապրանք", "other": "{n} ապրանք"},
     "sh.noMatch": "Ոչինչ չի գտնվել։ Փորձեք այլ կատեգորիա։",
     "sh.toCart": "Զամբյուղ",
@@ -1491,7 +1491,7 @@ const I18N = {
     "sh.noProductsYet": "Ավելացրեք ձեր առաջին ապրանքը, և խանութը կբացվի գնորդների համար։",
     "sh.shopReviews": "Խանութի մասին կարծիքներ",
     "mk.accountType": "Հաշվի տեսակ",
-    "mk.roleCompany": "🏢 Ընկերություն՝ խանութ, վետկլինիկա, սրահ, հյուրանոց",
+    "mk.roleCompany": "Ընկերություն՝ խանութ, վետկլինիկա, սրահ, հյուրանոց",
     "mk.roleShort.owner": "Հաճախորդ",
     "mk.roleShort.specialist": "Մասնավոր վարպետ",
     "mk.roleShort.company": "Ընկերություն",
@@ -1788,6 +1788,12 @@ const DISTRICT_NAMES = {
 };
 const distName = d => DISTRICT_NAMES[LANG]?.[d] || d;
 const distLabels = () => Object.fromEntries(DISTRICTS.map(d => [d, distName(d)]));
+/** "a, b and c" in the current language. Many phones have no Armenian list data (it came out as "a, b, and c"). */
+function listJoin(parts){
+  if(LANG === 'hy'){ let ok = false; try { ok = Intl.ListFormat.supportedLocalesOf(['hy']).length > 0; } catch(e){}
+    if(!ok) return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' և ' + parts[parts.length - 1]; }
+  return new Intl.ListFormat(locale(), {type:'conjunction'}).format(parts);
+}
 const hasT = key => key in (I18N[LANG] || {}) || key in I18N[DEFAULT_LANG];
 
 /** Translate `key`, filling {placeholders} from `p`; picks the plural form by p.n. */
