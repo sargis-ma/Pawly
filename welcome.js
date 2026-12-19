@@ -104,7 +104,7 @@ function vWelcome(){
   if(!PL && !plErr) loadPlaces();
   const sp = (k) => `<button class="wel-sp ${WEL.sp===k?'on':''}" onclick="welSpecies('${k}')" aria-pressed="${WEL.sp===k}"><span class="wel-sp-ic">${speciesIcon(k)}</span>${k === 'other' ? t('wel.other') : t('species.' + k)}</button>`;
   return `<div class="today welcome">
-  <div class="topbar"><div class="grow"><p class="muted sm">${cap(new Date().toLocaleDateString(locale(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${t('today.welcome')}</h1></div>
+  <div class="topbar"><div class="grow"><p class="muted sm">${cap(fmtDate(new Date(),{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${t('today.welcome')}</h1></div>
     ${themeBtn()}<button class="iconbtn me" onclick="go('profile')" aria-label="${t('nav.profile')}">${icon('user')}</button></div>
   <section class="wel-hero">
     <div class="wel-meet"><button class="mascot" id="welMascot" onclick="welPoke()" aria-label="${esc(t('wel.poke'))}">${welMascot(WEL.sp, !!WEL.name.trim())}</button>
