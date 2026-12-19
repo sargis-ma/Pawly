@@ -21,7 +21,9 @@ const fmt = (s, o) => fmtDate(parse(s), o);
 const dayLabel = s => s === today() ? t('d.today') : s === addDays(today(), 1) ? t('d.tomorrow') : s === addDays(today(), -1) ? t('d.yesterday') : fmt(s, {weekday:'short', day:'numeric', month:'short'});
 // "today / tomorrow / yesterday" in the middle of a sentence
 const dayLow = s => s === today() || s === addDays(today(), 1) || s === addDays(today(), -1) ? dayLabel(s).toLowerCase() : dayLabel(s);
-const money = n => n == null ? '—' : new Intl.NumberFormat(locale()).format(n) + ' ֏';
+// many phones have no Armenian number data ("30,500"); Armenian writes 30 500 like Russian
+const numLocale = () => { const l = locale(); if(LANG !== 'hy') return l; try { return Intl.NumberFormat.supportedLocalesOf([l]).length ? l : 'ru-RU'; } catch(e){ return 'ru-RU'; } };
+const money = n => n == null ? '—' : new Intl.NumberFormat(numLocale()).format(n) + ' ֏';
 const minutes = n => !n ? '' : n < 60 ? t('u.min', {n}) : n % 60 ? t('u.hmin', {h: n / 60 | 0, m: n % 60}) : t('u.h', {h: n / 60});
 const ago = ts => { const m = Math.round((Date.now() - new Date(ts)) / 6e4); return m < 1 ? t('ago.now') : m < 60 ? t('ago.min', {n: m}) : m < 1440 ? t('ago.h', {n: Math.round(m / 60)}) : fmtDate(new Date(ts), {day:'numeric', month:'short'}); };
 const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');

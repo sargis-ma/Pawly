@@ -717,3 +717,15 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 .menu-grp .menu-item:first-of-type{border-top:0}
 .menu-item .mi-val{font-weight:400;font-size:14px;margin-left:auto}
 .menu-item .mi-val+.muted{margin-left:0}
+
+/* narrow phones (2026-12-19 full test): nothing squeezes or spills */
+.li-pill{margin-top:6px}.li-act{flex:none;align-self:center;margin-left:auto}
+.list .li:has(> .li-act){flex-wrap:wrap}.list .li:has(> .li-act) > .grow{flex-basis:130px}   /* on a very narrow screen the button drops under the text */
+.row:has(> h2.grow){flex-wrap:wrap;row-gap:8px}.row > h2.grow{flex:1 1 150px}   /* card title + button: the button drops under a long title */
+.wel-start-h{padding-right:36px}   /* the title never runs under ✕ */
+.buybtn{flex:1 0 auto}   /* «В корзину · price» moves under the stepper rather than cutting the price */
+@media (max-width:420px){.btn.big{padding:14px 20px}}
+@media (max-width:340px){   /* iPhone SE 1st gen, small Androids: tab labels fit */
+  nav.side{left:8px;right:8px;gap:2px}
+  .nav-btn .lbl,html[lang=hy] .nav-btn .lbl{font-size:11px;letter-spacing:-.2px}
+}

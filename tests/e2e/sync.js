@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 
 /* ---------- helpers ---------- */
 const results = [];
-const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail });
+const check = (name, ok, detail = '') => { if (process.env.DEBUG) console.log(ok ? 'ok ' : 'NO ', name, detail); results.push({ name, ok: !!ok, detail }); };
 const PHOTO = 'data:image/jpeg;base64,' + 'B'.repeat(2000);
 let base, browser;
 async function phone(dialogAnswer = true) {
@@ -64,6 +64,13 @@ async function phone(dialogAnswer = true) {
   page.errors = []; page.on('pageerror', e => page.errors.push(e.message));
   if (process.env.DEBUG) page.on('console', m => { if (m.type() !== 'log') console.log('CONSOLE', m.type(), m.text().slice(0, 200)); });
   page.dialogs = []; page.on('dialog', d => { page.dialogs.push(d.message()); dialogAnswer ? d.accept() : d.dismiss(); });
+  // Pawly asks with its own dialog (ask.js), not the browser's confirm(): record it and answer it the same way
+  await page.exposeFunction('__askSeen', msg => { page.dialogs.push(msg); return dialogAnswer; });
+  await page.addInitScript(() => new MutationObserver(() => {
+    const bg = document.querySelector('.ask-bg:not([data-seen])'); if (!bg) return;
+    bg.dataset.seen = '1';
+    window.__askSeen(bg.querySelector('#askText')?.textContent || '').then(yes => bg.querySelector(yes ? '.ask-yes' : '.ask-no').click());
+  }).observe(document, { childList: true, subtree: true }));
   await page.route('**/config.js', r => r.fulfill({ contentType: 'application/javascript', body: "window.PAWLY_CONFIG={supabaseUrl:'https://fake.supabase.test',supabaseAnonKey:'x',vapidPublicKey:'',partnerPhone:''};" }));
   await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
   // registered after the catch-all, so it wins (Playwright tries the newest route first)

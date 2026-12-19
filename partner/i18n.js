@@ -394,7 +394,7 @@ function pluralCat(n){
 }
 /** Translate `key`, filling {placeholders} from `p`; picks the plural form by p.n. Missing keys fall back to Russian. */
 function t(key, p = {}){
-  let v = PL[LANG][key] ?? PL.ru[key] ?? key;
+  let v = PL[LANG][key] ?? PL.ru[key] ?? String(key).replace(/[<>&"']/g, '');   // an unknown key is shown as is: never as HTML
   if(v && typeof v === 'object' && !Array.isArray(v)) v = v[pluralCat(p.n ?? 0)] ?? v.other;
   return Array.isArray(v) ? v : String(v).replace(/\{(\w+)\}/g, (_, k) => p[k] ?? '');
 }

@@ -1794,11 +1794,15 @@ function listJoin(parts){
     if(!ok) return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' և ' + parts[parts.length - 1]; }
   return new Intl.ListFormat(locale(), {type:'conjunction'}).format(parts);
 }
+/** Locale for numbers. Many phones have no Armenian number data and show "30,500";
+ *  Armenian writes 30 500 and 2,5 — the same as Russian, so that is the fallback. */
+const numLocale = () => { const l = locale(); if(LANG !== 'hy') return l;
+  try { return Intl.NumberFormat.supportedLocalesOf([l]).length ? l : 'ru-RU'; } catch(e){ return 'ru-RU'; } };
 const hasT = key => key in (I18N[LANG] || {}) || key in I18N[DEFAULT_LANG];
 
 /** Translate `key`, filling {placeholders} from `p`; picks the plural form by p.n. */
 function t(key, p = {}){
-  let v = I18N[LANG]?.[key] ?? I18N[DEFAULT_LANG][key] ?? key;
+  let v = I18N[LANG]?.[key] ?? I18N[DEFAULT_LANG][key] ?? String(key).replace(/[<>&"']/g, '');   // an unknown key is shown as is: never as HTML (keys can carry data, e.g. 'sp.' + product.pet)
   if(typeof v === 'object') v = v[new Intl.PluralRules(locale()).select(p.n ?? 0)] ?? v.other;
   return String(v).replace(/\{(\w+)\}/g, (_, k) => p[k] ?? '');
 }
