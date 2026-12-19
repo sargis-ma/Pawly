@@ -843,15 +843,15 @@ function vStats(){
 }
 
 /* ---------- views ---------- */
-const pill = s => `<span class="pill ${STATUS[s]}">${t('st.' + s)}</span>`;
+const pill = (s, id) => `<span class="pill ${STATUS[s]}"${id ? ` data-bid="${id}"` : ''}>${t('st.' + s)}</span>`;
 const petLine = b => { const [e, l] = sp(b.pet_species), i = b.pet_info || {}; return `${e} <b>${esc(b.pet_name || t('pet'))}</b><span class="muted"> · ${esc(i.breed || l)}${i.birthday ? ', ' + ageText(i.birthday) : ''}</span>`; };
 function row(b, opts = {}){
   const isNew = b.status === 'requested', fresh = isNew && !b.seen_at;
-  return `<button class="row ${STATUS[b.status]} ${P.sel === b.id ? 'sel' : ''} ${fresh ? 'fresh' : ''}" onclick="select('${b.id}')">
+  return `<button class="row ${STATUS[b.status]} ${P.sel === b.id ? 'sel' : ''} ${fresh ? 'fresh' : ''}" data-bid="${b.id}" onclick="select('${b.id}')">
     <span class="r-time">${opts.date ? `<small>${esc(dayLabel(b.date))}</small>` : ''}${esc(b.time || '—')}</span>
     <span class="r-main"><span class="r-pet">${petLine(b)}</span><span class="r-svc">${esc(b.service_name)}${staffList().length && staffById(b.staff_id) ? ` · <span class="who">${esc(staffById(b.staff_id).name)}</span>` : ''}${b.prev_date ? ` · <span class="moved">${t('moved')}</span>` : ''}</span></span>
     <span class="r-owner">${esc(b.client_name)}<small>${esc(b.client_phone || '')}</small></span>
-    <span class="r-st">${fresh ? `<span class="dot" title="${esc(t('dot.title'))}"></span>` : ''}${pill(b.status)}${isNew && opts.ago !== false ? `<small>${esc(ago(b.created_at))}</small>` : ''}</span>
+    <span class="r-st">${fresh ? `<span class="dot" title="${esc(t('dot.title'))}"></span>` : ''}${pill(b.status, b.id)}${isNew && opts.ago !== false ? `<small>${esc(ago(b.created_at))}</small>` : ''}</span>
   </button>`;
 }
 function vRequests(){
@@ -912,7 +912,7 @@ function vDetail(){
     ? `${b.date <= today() ? `<button class="btn ok big" onclick="completeBooking('${b.id}')">${t('dt.done')}</button><button class="btn big" onclick="noShow('${b.id}')">${t('dt.noShow')}</button>` : ''}<button class="btn big" onclick="openReschedule('${b.id}')">${t('dt.resched')}</button><button class="btn danger ghost big" onclick="openDecline('${b.id}')">${t('dt.cancel')}</button>`
     : b.status === 'no_show' ? `<button class="btn big" onclick="completeBooking('${b.id}')">${t('dt.cameAfter')}</button>`
     : b.status === 'completed' ? `<button class="btn ghost sm" onclick="noShow('${b.id}')">${t('dt.noShow')}</button>` : '';
-  return `<div class="d-top"><button class="btn icon close" onclick="closeDrawer()" aria-label="${t('close')}">✕</button>${pill(b.status)}<span class="muted sm">${esc(t('dt.req', {ago: ago(b.created_at)}))}</span></div>
+  return `<div class="d-top"><button class="btn icon close" onclick="closeDrawer()" aria-label="${t('close')}">✕</button>${pill(b.status, b.id)}<span class="muted sm">${esc(t('dt.req', {ago: ago(b.created_at)}))}</span></div>
     <div class="d-when"><b>${esc(dayLabel(b.date))}, ${esc(b.time || '—')}</b><span>${esc(fmt(b.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</span>
       ${b.prev_date ? `<span class="moved">${esc(t('dt.movedFrom', {when: `${dayLow(b.prev_date)}, ${b.prev_time || ''}`}))}</span>` : ''}</div>
     <div class="d-svc"><span>${esc(b.service_name)}</span><b>${money(b.price)}</b></div>
