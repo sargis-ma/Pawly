@@ -855,43 +855,63 @@ function setDistrict(d){
   if(M.me) API.updateMe({districts: d ? [d] : []}).then(u => { M.me = u; }).catch(() => {});
 }
 function vProfile(){
-  const name = ownerName(), favN = FAV_KINDS.reduce((a,k) => a + favs()[k].length, 0), addr = mainAddress(), nt = notifySettings();
-  const item = (to, ic, title, sub, extra='') => `<div class="li click" onclick="go('${to}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')go('${to}')"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div><div class="muted sm">${sub}</div></div>${extra}<span class="muted">›</span></div>`;
+  const name = ownerName(), me = M.me, favN = FAV_KINDS.reduce((a,k) => a + favs()[k].length, 0), addr = mainAddress(), nt = notifySettings();
+  // one row = icon, what it is, what is inside now (short), optional badge, ›
+  const row = (act, ic, title, sub, extra = '', cls = '') => `<div class="li click ${cls}" onclick="${act}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()"><div class="ic">${ic}</div><div class="grow"><div class="t">${title}</div>${sub ? `<div class="muted sm">${sub}</div>` : ''}</div>${extra}<span class="muted" aria-hidden="true">›</span></div>`;
+  const sec = (title, rows) => `<section class="prof-sec"><h2 class="prof-h">${title}</h2><div class="card"><div class="list">${rows}</div></div></section>`;
   const badge = n => n ? `<span class="badge">${n}</span>` : '';
-  const ntOn = ['vaccines','bookings','meds'].filter(k => nt[k]).map(k => t('nt.' + k)).join(', ');
-  const stat = (to, n, label) => `<button class="oh-stat" onclick="go('${to}')"><b>${n}</b><span>${label}</span></button>`;
-  const dist = S.settings.district;
+  const late = overdueCount(), ahead = upcomingItems().length, rev = mkBadge();
+  const recSub = [late ? `<span class="bad">${t('prof.overdue', {n: late})}</span>` : '', ahead ? t('prof.ahead', {n: ahead}) : '', rev ? t('prof.toReview', {n: rev}) : ''].filter(Boolean).join(' · ') || t('prof.nothingAhead');
+  const ntKeys = ['vaccines','bookings','meds'], ntOnN = ntKeys.filter(k => nt[k]).length;
+  const ntSub = ntOnN === ntKeys.length ? t('prof.ntAll') : ntOnN ? ntKeys.filter(k => nt[k]).map(k => t('nt.' + k)).join(', ') : t('nt.allOff');
+  const spent = monthSpend(todayISO().slice(0, 7));
+  const dist = S.settings.district, role = me?.role;
+  const work = role === 'specialist' ? row(`go('cabinet')`, icon('briefcase'), t('mk.cabinet'), t('prof.cabSub'))
+    : role === 'company' ? row(`go('seller')`, icon('store'), t('co.cabinet'), t('prof.coSub'), badge(Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status === 'new').length : 0))
+    : row('openMasterApplication()', icon('paw'), t('ap.become'), t('prof.becomeSub'));
   return `<div class="card owner-head">
     <div class="oh-top">
       <button class="oh-ava" onclick="editOwnerProfile()" aria-label="${t('op.photo')}">${ownerAvatar('xl')}<span class="oh-cam">${icon('camera',15)}</span></button>
       <div class="grow oh-id">
         <div class="oh-name">${esc(name || t('op.noName'))}</div>
-        <div class="muted sm oh-mail">${esc(M.me?.email || t('op.notSignedIn'))}</div>
+        <div class="muted sm oh-mail">${esc(me?.email || t('op.notSignedIn'))}</div>
         <button class="oh-dist ${dist ? '' : 'empty'}" onclick="pickDistrict()">${icon(dist ? 'pin' : 'plus',15)}<span>${esc(dist || t('op.addDistrict'))}</span></button>
       </div>
-      <div class="oh-acts">
-        <button class="iconbtn sm" onclick="editOwnerProfile()" aria-label="${t('op.edit')}">${icon('pencil',18)}</button>
-        <button class="iconbtn sm" onclick="openProfileMenu()" aria-label="${t('pm.menu')}" aria-haspopup="dialog">${icon('dots',18)}</button>
-      </div>
+      <button class="iconbtn sm oh-edit" onclick="editOwnerProfile()" aria-label="${t('op.edit')}">${icon('pencil',18)}</button>
     </div>
-    <div class="oh-stats">
-      ${stat('pets', S.pets.length, t('op.statPets'))}
-      ${stat('schedule', upcomingItems().length, t('op.statBookings'))}
-      ${stat('favorites', favN, t('fav.title'))}
-    </div></div>
+    ${me === null ? `<div class="oh-login"><p>${t('mk.loginPrompt')}</p><div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>` : ''}
+  </div>
   ${typeof adminEntry === 'function' ? adminEntry() : ''}
-  ${M.me === null ? `<div class="card tone-lav" style="margin-bottom:16px"><p style="margin:0 0 12px">${t('mk.loginPrompt')}</p><div class="row wrap"><button class="btn primary" onclick="openAuth('signup')">${t('mk.signup')}</button><button class="btn" onclick="openAuth('signin')">${t('mk.signin')}</button></div></div>` : ''}
-  <div class="card"><div class="list">
-    ${item('pets', icon('paw'), t('op.pets'), S.pets.length ? S.pets.map(p => esc(p.name)).join(', ') : t('op.noPets'), badge(0))}
-    ${item('schedule', icon('calendar'), t('profile.bookings'), t('profile.bookingsSub'), badge(upcomingItems().length))}
-    ${item('favorites', icon('heart'), t('fav.title'), favN ? t('fav.count', {n:favN}) : t('fav.emptyShort'))}
-    ${item('addresses', icon('pin'), t('addr.title'), addr ? esc(addr) : t('addr.none'))}
-    ${item('notify', icon('bell'), t('nt.title'), ntOn || t('nt.allOff'))}
-    ${item('expenses', icon('dollar'), t('profile.expenses'), t('profile.expensesSub'))}
-    ${item('data', icon('sliders'), t('profile.settings'), t('profile.settingsSub'))}
-  </div></div>
-  <p class="muted sm" style="text-align:center;margin-top:24px">${t(LIVE && M.me ? 'profile.footerCloud' : 'profile.footer')}</p>`;
+  <div class="prof-grid">
+  ${sec(t('prof.secPets'),
+    row(`go('pets')`, icon('paw'), t('op.pets'), S.pets.length ? S.pets.map(p => esc(p.name)).join(', ') : t('op.noPets')) +
+    row(`go('schedule')`, icon('calendar'), t('profile.bookings'), recSub, badge(late + rev)) +
+    row(`go('expenses')`, icon('dollar'), t('profile.expenses'), spent ? t('prof.spent', {sum: money(spent)}) : t('prof.noSpend')))}
+  ${sec(t('prof.secShop'),
+    row(`go('favorites')`, icon('heart'), t('fav.title'), favN ? t('fav.count', {n:favN}) : t('fav.emptyShort')) +
+    row(`go('addresses')`, icon('pin'), t('addr.title'), addr ? esc(addr) : t('addr.none')))}
+  ${sec(t('prof.secApp'),
+    row(`go('notify')`, icon('bell'), t('nt.title'), ntSub) +
+    row('pickLanguage()', icon('globe'), t('settings.language'), esc(I18N[LANG]._name)) +
+    row('pickTheme()', icon('moon'), t('settings.theme'), t('theme.' + (S.settings.theme || 'system'))) +
+    row(`go('data')`, icon('sliders'), t('prof.more'), t('prof.moreSub')))}
+  ${sec(t('prof.secWork'), work + row(`go('help')`, icon('help'), t('help.title'), t('prof.helpSub')))}
+  ${me ? sec(t('prof.secAccount'),
+    row('signOut()', icon('logout'), t('mk.signout'), '') +
+    row('deleteAccount()', icon('trash'), t('acc.delete'), t('prof.deleteSub'), '', 'li-danger')) : ''}
+  </div>
+  <p class="muted sm" style="text-align:center;margin-top:24px">${t(LIVE && me ? 'profile.footerCloud' : 'profile.footer')}</p>`;
 }
+// small bottom sheet with a list of choices (language, theme)
+function pickOption(title, opts, cur, onPick){
+  const m = document.getElementById('modal');
+  window._pickFn = onPick;
+  m.innerHTML = `<div class="sheet menu-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>
+    ${opts.map(([k, label]) => `<button class="menu-item" aria-pressed="${k === cur}" onclick="closeModal();_pickFn('${k}')"><span class="grow">${esc(label)}</span>${k === cur ? `<span class="pick-on">${icon('check',20)}</span>` : ''}</button>`).join('')}</div>`;
+  m.classList.add('open');
+}
+const pickLanguage = () => pickOption(t('settings.language'), Object.entries(I18N).map(([k, v]) => [k, v._name]), LANG, k => { setLanguage(k); toast(t('common.saved')); });
+const pickTheme = () => pickOption(t('settings.theme'), ['system','light','dark'].map(k => [k, t('theme.' + k)]), S.settings.theme || 'system', k => { setTheme(k); toast(t('common.saved')); });
 
 /* ---------- favourites (♥ on masters, places, companies and products) ---------- */
 const FAV_KINDS = ['master','place','company','product'];

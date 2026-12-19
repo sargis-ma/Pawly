@@ -695,3 +695,19 @@ html[data-swipe="fwd"] main{animation:swipeInFwd .26s ease-out}
 .gl.d3-flip{animation:d3away .4s cubic-bezier(.5,0,.75,.4) forwards;pointer-events:none}
 @keyframes d3away{0%{transform:perspective(700px) rotateY(0)}100%{transform:perspective(700px) rotateY(-95deg) scale(.92);opacity:0}}
 @media (prefers-reduced-motion:reduce){.slide-emoji .sp-ic,.hero-emoji .sp-ic,.sp-ic.d3-unfold,.sp-ic.d3-spin,.mascot.flip .m-svg,.gl.d3-flip{animation:none}.mascot,.hero-emoji{transition:none}}
+/* ---------- profile: grouped sections (like iOS Settings) ---------- */
+.oh-edit{align-self:flex-start;background:var(--surface);border:var(--card-border);box-shadow:none}
+.oh-login{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.oh-login p{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.prof-sec{margin-top:20px}
+.prof-sec .card{padding-top:6px;padding-bottom:6px}
+.prof-h{margin:0 4px 8px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.2px;text-transform:none}
+.prof-sec .li .t{font-weight:600}
+.prof-sec .li .sm{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.prof-sec .li .grow{min-width:0}
+.prof-sec .bad{color:var(--danger);font-weight:600}
+.li-danger .t,.li-danger .ic{color:var(--danger)}
+.pick-on{color:var(--accent);display:grid}
+.menu-sheet>h2{margin:0 52px 8px 0}
+@media (min-width:900px){.prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-items:start}}
+.prof-sec .li{align-items:center}
