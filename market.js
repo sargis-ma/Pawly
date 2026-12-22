@@ -90,6 +90,7 @@ const LocalAPI = {
     ['bookings','orders'].forEach(k => { if(d[k]) d[k] = d[k].filter(x => x.client_id !== id && x.specialist_id !== id); });
     ['reviews','shop_reviews'].forEach(k => { if(d[k]) d[k] = d[k].filter(x => x.client_id !== id); });
     if(d.applications) d.applications = d.applications.filter(x => x.user_id !== id);
+    const c = CommLocal.db(); c.posts = c.posts.filter(p => p.author_id !== id); c.comments = c.comments.filter(x => x.author_id !== id && c.posts.some(p => p.id === x.post_id)); CommLocal.save();
     d.session = null; this.save();
   },
   async getSpecialist(id){
@@ -403,6 +404,7 @@ async function mkInit(){
   // Pawly Partner's «View in Pawly» opens the company page: ?store=<id>
   const store = new URLSearchParams(location.search).get('store');
   if(store && /^[\w-]{1,64}$/.test(store)){ history.replaceState(history.state, '', location.pathname); go('store', store); }
+  commFromLink();   // ?post=<id>: a shared post or a push about a comment
   if(recovery && M.me) setTimeout(() => openNewPassword(), 300);
   else if(fromLink && M.me) toast(t('mk.emailConfirmed', {name: displayName(M.me)}));
   else if(linkError){ toast(t(linkError === 'otp_expired' ? 'mk.linkExpired' : 'mk.linkFailed')); setTimeout(() => openAuth('signin'), 400); }

@@ -194,11 +194,11 @@ const overdueCount = () => dueItems(0).filter(i => i.date < todayISO()).length;
 const monthSpend = (m, pid) => S.expenses.filter(e => e.date.startsWith(m) && (!pid || e.petId===pid)).reduce((a,e) => a + (+e.amount||0), 0);
 
 /* ---------- navigation: 5 tabs; Expenses & Settings live under "More" ---------- */
-const NAV = [['today','home'],['services','pin'],['shop','bag'],['pets','paw'],['profile','user']];
-const NAV_GROUP = {favorites:'profile', addresses:'profile', notify:'profile', help:'profile', schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', admin:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
+const NAV = [['today','home'],['services','pin'],['feed','users'],['shop','bag'],['profile','user']];   // pets open from Home (photo) and Profile → «Мои питомцы»
+const NAV_GROUP = {pets:'today', post:'feed', favorites:'profile', addresses:'profile', notify:'profile', help:'profile', schedule:'profile', expenses:'profile', data:'profile', cabinet:'profile', seller:'profile', admin:'profile', master:'services', product:'shop', store:'shop', cart:'shop', orders:'shop'};
 function go(v, p=null, tab='overview'){
   navLeaveY = scrollY;
-  view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null;
+  view = v; petSel = v==='pets' ? p : null; placeSel = v==='services' ? p : null; masterSel = v==='master' ? p : null; shopSel = (v==='product' || v==='store') ? p : null; postSel = v==='post' ? p : null;
   if(v==='pets'){ petTab = tab; hf.kind = 'all'; }
   // marketplace data can change on other devices: refresh it when opening these screens
   if(v==='services' && !p) M.specs = null;
@@ -209,20 +209,21 @@ function go(v, p=null, tab='overview'){
   if(v==='product'){ pickQty = 1; pickSize = ''; }
   if(v==='orders' || v==='seller' || v==='schedule'){ M.orders = null; M.shopOrders = null; M.myShop = null; }
   if(v==='today' || v==='profile'){ M.my = null; M.orders = null; }
+  if((v==='feed' || v==='post') && !navRestoring) commOpen(v, p);
   render(); window.scrollTo(0,0);
 }
 function renderNav(){
   const cur = NAV_GROUP[view] || view, badges = {shop: cartCount(), profile: overdueCount() + mkBadge() + (Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status==='new').length : 0)};
   document.getElementById('nav').innerHTML = `<div class="brand">Pawly ${pawSolid(26)}</div>` + NAV.map(([k,ic]) =>
-    `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</button>`).join('');
+    `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}${k==='feed' && CM.unseen ? ', ' + t('cm.hasNew') : ''}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${badges[k]?`<span class="badge">${badges[k]}</span>`:k==='feed' && CM.unseen?'<i class="nav-dot"></i>':''}</button>`).join('');
 }
 function render(){
   S.closed ||= {};
   renderNav();
-  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, favorites:vFavorites, addresses:vAddresses, notify:vNotify, help:vHelp, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, expenses:vExpenses, data:vData, admin:() => vAdmin()};
+  const V = {today:vToday, pets:vPets, schedule:vSchedule, services:vServices, master:vMaster, cabinet:vCabinet, shop:vShop, product:vProduct, favorites:vFavorites, addresses:vAddresses, notify:vNotify, help:vHelp, store:vStore, cart:vCart, orders:vOrders, seller:vSeller, profile:vProfile, feed:vFeed, post:vPost, expenses:vExpenses, data:vData, admin:() => vAdmin()};
   document.getElementById('main').innerHTML = (V[view] || vToday)();
   if(view==='today') afterTodayRender();
-  renderPlaceList(); renderMasterList(); renderShopList();
+  renderPlaceList(); renderMasterList(); renderShopList(); commAfterRender();
   navSync();
 }
 
@@ -230,7 +231,7 @@ function render(){
    Every screen is a browser-history entry, so Android's back button, iPhone Safari's edge swipe
    and our own swipe all move between screens. An open sheet/modal closes first. */
 let navIdx = 0, navMax = 0, navKeys = [], navLeaveY = null, navRestoring = false, navCollapse = null, navYs = [];
-const navKey = () => view + '|' + ({pets:petSel, services:placeSel, master:masterSel, product:shopSel, store:shopSel}[view] || '');
+const navKey = () => view + '|' + ({pets:petSel, services:placeSel, master:masterSel, product:shopSel, store:shopSel, post:postSel}[view] || '');
 const navEntry = () => { const k = navKey(); return {pawly:1, i:navIdx, k, v:view, p:k.slice(k.indexOf('|')+1) || null, tab:petTab}; };
 const modalOpen = () => document.getElementById('modal').classList.contains('open');
 function navSave(){ try { sessionStorage.setItem('pawly-nav', JSON.stringify(navKeys)); } catch(e){} }
@@ -243,7 +244,7 @@ function navInit(){   // before the first render. After a reload the app opens o
   history.replaceState(navEntry(), ''); navSave();
 }
 function navSync(){   // a new screen was shown: add a history entry for it
-  if(navRestoring || navCollapse) return;   // while history is being reset, the popstate below syncs once it lands
+  if(navRestoring || navCollapse || navExpect) return;   // while history is moving, the popstate below syncs once it lands (a second step back here would leave Pawly)
   const st = history.state, k = navKey();
   if(st?.pawly && st.k === k) return;
   if(!navNested(k)){   // a main tab: no history behind it, so nothing (swipe, phone back) jumps between tabs
@@ -267,6 +268,7 @@ addEventListener('popstate', e => {
     const x = navExpect; navExpect = null; clearTimeout(navExpectT);
     if(st?.pawly && st.k === x.k){ navIdx = st.i; if(st.y) requestAnimationFrame(() => scrollTo(0, st.y)); }
     else history.replaceState(x, '');
+    navSync();   // another screen was opened meanwhile
     return;
   }
   if(!st?.pawly) return;
@@ -293,7 +295,7 @@ function navBack(){
   const y = navYs[navIdx] || 0; if(y) requestAnimationFrame(() => scrollTo(0, y));
   navExpect = {pawly:1, i:navIdx, k, v, p:p || null, tab:petTab, y};
   if(history.state?.pawly && history.state.i > 0) history.back();
-  navExpectT = setTimeout(() => { if(navExpect){ history.replaceState(navExpect, ''); navExpect = null; } }, 600);   // the browser had nothing to go back to
+  navExpectT = setTimeout(() => { if(navExpect){ history.replaceState(navExpect, ''); navExpect = null; navSync(); } }, 600);   // the browser had nothing to go back to
 }
 function navParent(){ return NAV_GROUP[view] || (view==='pets' && petSel ? 'pets' : view==='services' && placeSel ? 'services' : null); }
 // A sub-screen (e.g. Profile → «Мои записи», a pet, a product). Main tabs are not: there the swipe does nothing.
@@ -529,7 +531,7 @@ function dueRow(i){
 const speciesLabel = p => p.breed || t('species.'+p.species);
 function vPets(){
   if(petSel && pet(petSel)) return vPet(pet(petSel));
-  return `<div class="head"><div><h1>${t('pets.title')}</h1><p class="sub">${t('pets.count',{n:S.pets.length})}</p></div><button class="btn primary" onclick="editPet()">${t('pets.add')}</button></div>
+  return `<button class="backlink" onclick="navBack()"><span class="iconbtn sm">${icon('chevL',20)}</span>${t('common.back')}</button><div class="head"><div><h1>${t('pets.title')}</h1><p class="sub">${t('pets.count',{n:S.pets.length})}</p></div><button class="btn primary" onclick="editPet()">${t('pets.add')}</button></div>
   ${S.pets.length ? `<div class="petgrid">${S.pets.map((p,i) => {
     const w = latestWeight(p.id), od = dueItems(0).filter(x => x.petId===p.id && x.date < todayISO()).length, n = S.tasks.filter(x=>x.petId===p.id).length, src = photoSrc(p);
     return `<div class="pcard tone-${TONES[i % TONES.length]}" role="button" tabindex="0" onclick="go('pets','${p.id}')" onkeydown="if(event.key==='Enter')go('pets','${p.id}')">
@@ -547,7 +549,7 @@ function vPet(p){
   const src = photoSrc(p), id = p.id;
   const tile = (ic, tone, label, act) => `<button class="tile tone-${tone}" onclick="${act}"><span class="ti">${icon(ic,26)}</span>${label}</button>`;
   return `<div class="pethero" data-pet="${p.id}">${src ? `<img src="${src}" alt="${esc(p.name)}">` : `<span class="hero-emoji">${speciesIcon(p.species)}</span>`}
-    <button class="iconbtn hero-back" onclick="go('pets')" aria-label="${t('pet.back')}">${icon('chevL')}</button>
+    <button class="iconbtn hero-back" onclick="navBack()" aria-label="${t('common.back')}">${icon('chevL')}</button>
     <button class="iconbtn hero-edit" onclick="editPet('${id}')" aria-label="${t('pet.editProfile')}">${icon('pencil')}</button></div>
   <div style="margin:18px 0 16px"><h1>${esc(p.name)}</h1><p class="sub" style="margin:0">${esc(speciesLabel(p))}${p.birthday ? ` · ${exactAge(p.birthday)}` : ''}</p></div>
   <div class="tiles">
@@ -1232,8 +1234,9 @@ function field(f, v){
       <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" onclick="document.getElementById('photoIn').click()" id="photoBtn">${t(v ? 'form.photoChange' : 'form.photoAdd')}</button><button type="button" class="btn sm ghost" id="photoDel" ${v?'':'hidden'}>${t('form.photoRemove')}</button></div>
       <input type="file" id="photoIn" accept="image/*" hidden><input type="hidden" name="${f.k}" value="${esc(v||'')}"></div></div>`;
   else if(f.type==='checks') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${f.opts.map(o => `<label class="chk"><input type="checkbox" name="${f.k}" value="${esc(o)}" ${(v||[]).includes(o)?'checked':''}><span>${esc(f.labels?.[o] ?? o)}</span></label>`).join('')}</div></fieldset>`;
+  else if(f.type==='radios') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${Object.entries(f.opts).map(([k,l]) => `<label class="chk"><input type="radio" name="${f.k}" value="${esc(k)}" ${v===k?'checked':''}><span>${f.icons?.[k] || ''}${esc(l)}</span></label>`).join('')}</div></fieldset>`;
   else if(f.type==='stars') return `<fieldset class="fld"><legend>${f.l}</legend><div class="starpick" data-v="${esc(v||5)}">${[1,2,3,4,5].map(i => `<label><input type="radio" name="${f.k}" value="${i}" ${String(v||5)===String(i)?'checked':''} onchange="this.closest('.starpick').dataset.v=this.value"><span aria-label="${i}">★</span></label>`).join('')}</div></fieldset>`;
-  else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}" ${req}>${val}</textarea>`;
+  else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}" ${f.max?`maxlength="${f.max}"`:''} ${req}>${val}</textarea>`;
   else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${f.minlength?`minlength="${f.minlength}"`:''} ${f.ac?`autocomplete="${f.ac}"`:''} ${req}>`;
   return `<label class="fld" ${f.id?`id="${f.id}"`:''}><span>${f.l}</span>${inp}</label>`;
 }
@@ -1270,7 +1273,7 @@ function openForm({title, fields, data={}, onSave, onSubmit, onDelete, after, su
     onSave(out); save(); closeModal(); render(); };
   if(onDelete) document.getElementById('frmDel').onclick = () => ask({text:t('common.deleteConfirm'), ok:t('common.delete'), danger:true}).then(y => { if(y){ onDelete(); save(); closeModal(); render(); } });
   after && after(form);
-  setTimeout(() => form.querySelector('input,select,textarea')?.focus(), 30);
+  setTimeout(() => (form.querySelector('input[type=radio]:checked') || form.querySelector('input,select,textarea'))?.focus(), 30);
 }
 // Photo picker inside a form: preview, resize before saving, remove.
 function wirePhoto(form, placeholder, max = 720){   // max: longest side in px (profile photos in the database: 320)
@@ -1345,7 +1348,7 @@ function resizeImage(file, max = 720){
 async function deletePet(id){
   const p = pet(id); if(!await ask({text:t('pet.removeConfirm',{name:p.name}), ok:t('common.delete'), danger:true})) return;
   S.pets = S.pets.filter(x => x.id!==id); ['tasks','health','reminders','expenses'].forEach(k => S[k] = S[k].filter(x => x.petId!==id));
-  save(); go('pets'); toast(t('pet.removed',{name:p.name}));
+  save(); if(view === 'pets' && petSel) navBack(); else render(); toast(t('pet.removed',{name:p.name}));
 }
 function editTask(id, petId){
   if(needPet()) return;
@@ -1398,13 +1401,13 @@ function editExpense(id, preset={}){
 
 /* ---------- boot ---------- */
 load(); applyTheme(); navInit(); render(); loadPlaces(); mkInit();
-setTimeout(() => { maybeNotify(); checkSoon(); }, 4000);   // daily summary + "in 1 hour" alerts when Pawly opens
+setTimeout(() => { maybeNotify(); checkSoon(); commPeek(); }, 4000);   // daily summary + "in 1 hour" alerts when Pawly opens; is there anything new in the feed
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
   checkSoon();
   if(document.getElementById('modal').classList.contains('open')) return;
   if(view==='services' && !placeSel){ renderPlaceList(); renderMasterList(); }   // refresh open/closed badges without rebuilding the map or losing search focus
-  else render();
+  else if(!commShown()) render();   // the feed and a post keep themselves fresh (commBeat): no jumps while reading or typing
 }, 60000);
 
 // offline support + "Add to Home Screen" (only works when served over http/https)

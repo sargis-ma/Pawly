@@ -1,7 +1,7 @@
 // Pawly service worker: makes the app open instantly and work offline.
 // Strategy: serve from cache right away, then refresh the cache from the
 // network in the background so the next launch gets the latest version.
-const CACHE = 'pawly-v71';
+const CACHE = 'pawly-v72';
 const SHELL = [
   './',
   './index.html',
@@ -18,6 +18,8 @@ const SHELL = [
   './shop.js',
   './swipe.js',
   './welcome.js',
+  './community.js',
+  './community-life.js',
   './app.js',
   './admin.js',
   './depth.js',
@@ -64,10 +66,12 @@ self.addEventListener('push', e => {
 // tapping a notification opens Pawly (or brings the open window forward)
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const tag = e.notification.tag || '';
+  const admin = tag.startsWith('pawly-a|'), reports = tag.startsWith('pawly-a|c|');   // new master application / community report → admin panel
+  const post = tag.startsWith('pawly-c|') ? tag.split('|')[1] : '';               // new comment → that post
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    const admin = (e.notification.tag || '').startsWith('pawly-a|');   // new master application → admin panel
     const w = list.find(c => c.url.startsWith(self.registration.scope) && !c.url.includes('/partner/'));
-    if (w) { if (admin) w.postMessage({ open: 'admin' }); return w.focus(); }
-    return self.clients.openWindow(admin ? './?admin' : './');
+    if (w) { if (admin) w.postMessage({ open: 'admin', tab: reports ? 'reports' : 'apps' }); else if (post) w.postMessage({ open: 'post', id: post }); return w.focus(); }
+    return self.clients.openWindow(admin ? (reports ? './?admin=reports' : './?admin') : post ? './?post=' + encodeURIComponent(post) : './');
   }));
 });

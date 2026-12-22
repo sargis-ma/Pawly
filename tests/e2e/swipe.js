@@ -30,9 +30,9 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     const R = (from, to) => swipe(cdp, from, mid, to, mid);   // horizontal swipe in the lower part of the screen
 
     const L = () => R(W - 60, W - 60 - W * 0.5), Rt = () => R(60, 60 + W * 0.5);
-    await p.click('nav .nav-btn:nth-child(5)'); await sleep(200);     // nav children: brand, Главная, Сервис, Магазин, Питомцы, Профиль
+    await p.click('nav .nav-btn:nth-child(4)'); await sleep(200);     // nav children: brand, Главная, Сервис, Лента, Магазин, Профиль
     await Rt();
-    check(`${tag}: на вкладке «Питомцы» свайп назад ничего не делает`, await view() === 'pets', await view());
+    check(`${tag}: на вкладке «Лента» свайп назад ничего не делает`, await view() === 'feed', await view());
     await p.click('nav .nav-btn:nth-child(6)'); await sleep(200);
     await Rt();
     check(`${tag}: на вкладке «Профиль» свайп назад ничего не делает`, await view() === 'profile', await view());
@@ -58,13 +58,13 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await Rt();
     check(`${tag}: ещё свайп назад → Профиль`, await view() === 'profile', await view());
     // main tabs leave no history: switching tabs and then pressing the phone's back never lands on another tab
-    await p.click('nav .nav-btn:nth-child(4)'); await sleep(200);
+    await p.click('nav .nav-btn:nth-child(5)'); await sleep(200);
     await p.click('nav .nav-btn:nth-child(3)'); await sleep(200);
-    await p.click('nav .nav-btn:nth-child(5)'); await sleep(300);
+    await p.click('nav .nav-btn:nth-child(4)'); await sleep(300);
     const hs = await p.evaluate(() => [history.state && history.state.i, navIdx, navMax].join());
     check(`${tag}: вкладки не копятся в истории (назад телефона не прыгает по вкладкам)`, hs === '0,0,0', hs);
     await p.evaluate(() => go('profile')); await sleep(200); await p.evaluate(() => go('schedule')); await sleep(200);
-    await p.click('nav .nav-btn:nth-child(4)'); await sleep(400);
+    await p.click('nav .nav-btn:nth-child(5)'); await sleep(400);
     const hs2 = await p.evaluate(() => [view, history.state && history.state.i, history.state && history.state.k].join());
     check(`${tag}: из «Мои записи» на вкладку Магазин — история сбрасывается`, hs2 === 'shop,0,shop|', hs2);
     await Rt();
@@ -81,7 +81,7 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     check(`${tag}: свайп назад не уводит на Главную, даже если браузер помнит Главную`, await view() === 'profile', await view());
     // stale history state after a restart (iPhone can restore it): opening a tab must not get stuck
     await p.evaluate(() => { history.replaceState({pawly:1, i:5, k:'help|', v:'help', p:null}, ''); }); await sleep(100);
-    await p.click('nav .nav-btn:nth-child(4)'); await sleep(900);
+    await p.click('nav .nav-btn:nth-child(5)'); await sleep(900);
     await p.click('nav .nav-btn:nth-child(6)'); await sleep(300);
     await p.click('text=Избранное'); await sleep(300);
     await Rt();
@@ -91,6 +91,14 @@ async function swipe(cdp, x0, y0, x1, y1, steps = 10, ms = 220){
     await p.evaluate(() => go('pets', 'a')); await sleep(300);
     await Rt();
     check(`${tag}: страница питомца → свайп вправо → список питомцев`, await view() === 'pets', await view());
+    // a screen that redraws itself (data arrived) while going back must not step back twice and leave Pawly
+    await p.evaluate(() => go('today')); await sleep(300); await p.evaluate(() => go('pets', 'a')); await sleep(300);
+    await p.evaluate(() => { navBack(); render(); render(); }); await sleep(900);
+    check(`${tag}: перерисовка во время «Назад» не выбрасывает из Pawly`, await p.evaluate(() => typeof S === 'object' && view === 'today' && history.state?.i === 0).catch(() => false));
+    await p.evaluate(() => { go('pets', 'a'); }); await sleep(300);
+    await p.evaluate(() => { navBack(); go('help'); }); await sleep(900);
+    const quick = await p.evaluate(() => [view, history.state?.k, navIdx].join());
+    check(`${tag}: другой экран сразу после «Назад» остаётся на месте`, quick === 'help,help|,1', quick);
     await p.evaluate(() => go('profile')); await sleep(200);
     await L();
     check(`${tag}: на вкладке свайп влево не открывает другую вкладку`, await view() === 'profile', await view());

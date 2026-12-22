@@ -14,7 +14,7 @@ function amAdmin(){
   }
   return AD.is;
 }
-function adReset(){ AD.stats = AD.apps = AD.partners = AD.masters = AD.users = AD.journal = null; }
+function adReset(){ AD.stats = AD.apps = AD.partners = AD.masters = AD.users = AD.journal = AD.comm = null; }
 function adNeed(key, fn){
   if(AD[key] != null) return AD[key];
   if(!AD.busy.has(key)){
@@ -36,6 +36,7 @@ const adErr = e => {
   if(/permission denied for function/.test(m)) return 'Вход в аккаунт закончился. Войдите снова.';
   if(/not admin/.test(m)) return 'У этого аккаунта нет прав админа.';
   if(/mfa required/.test(m)) return 'Нужен код из приложения. Откройте админ-панель ещё раз.';
+  if(/Could not find the function/.test(m) && /community/.test(m)) return 'Сначала запустите supabase/community.sql в Supabase.';
   if(/Could not find the function|does not exist|PGRST202/.test(m)) return 'Сначала запустите supabase/admin.sql в Supabase.';
   if(/no user/.test(m)) return 'Нет аккаунта с такой почтой. Пусть клиника сначала зарегистрируется в Pawly этой почтой.';
   if(/is master/.test(m)) return 'Это аккаунт мастера. Сначала снимите роль мастера во вкладке «Мастера».';
@@ -121,8 +122,9 @@ function vAdmin(){
   if(!amAdmin()) return back + (AD.checked ? `<div class="card empty"><div class="e">${ic('lock')}</div><p>Этот раздел только для админ-аккаунта.</p></div>` : loadingCard());
   if(AD.mfa !== 'ok') return `${back}<h1>Админ-панель</h1><p class="sub">${esc(M.me.email || '')}</p>${adMfaCard()}`;
   const st = AD.stats && !AD.stats.error ? AD.stats : null, pend = st ? st.apps_pending : 0;
-  const tabs = [['overview', 'Обзор'], ['apps', 'Заявки' + (pend ? ` · ${pend}` : '')], ['partners', 'Партнёры'], ['masters', 'Мастера'], ['users', 'Люди']];
-  const body = {overview: adOverview, apps: adApps, partners: adPartners, masters: adMasters, users: adUsers}[AD.tab] || adOverview;
+  const cm = adNeed('comm', () => API.rpc('admin_community'));
+  const tabs = [['overview', 'Обзор'], ['apps', 'Заявки' + (pend ? ` · ${pend}` : '')], ['partners', 'Партнёры'], ['reports', 'Жалобы' + (cm?.items?.length ? ` · ${cm.items.length}` : '')], ['masters', 'Мастера'], ['users', 'Люди']];
+  const body = {overview: adOverview, apps: adApps, partners: adPartners, reports: adReports, masters: adMasters, users: adUsers}[AD.tab] || adOverview;
   return `${back}<div class="head"><div class="grow"><h1>Админ-панель</h1><p class="sub">${esc(M.me.email || '')}</p></div>
     <button class="iconbtn" onclick="adReset();render()" aria-label="Обновить">${icon('refresh')}</button></div>
   <div class="ad-tabs">${seg(tabs, AD.tab, 'setAdTab')}</div>${body()}`;
@@ -165,7 +167,8 @@ function adOverview(){
   ${adJournal()}
   <p class="muted sm" style="text-align:center;margin-top:16px">Отзывов: ${num(s.reviews)} · Доставлено заказов на ${mkPrice(s.orders_sum || 0)}</p>`;
 }
-const AD_ACT = {'approve master': 'Одобрил мастера', 'reject master': 'Отклонил заявку', 'add partner': 'Добавил партнёра', 'hide partner': 'Скрыл партнёра', 'show partner': 'Показал партнёра', 'remove master': 'Снял роль мастера'};
+const AD_ACT = {'approve master': 'Одобрил мастера', 'reject master': 'Отклонил заявку', 'add partner': 'Добавил партнёра', 'hide partner': 'Скрыл партнёра', 'show partner': 'Показал партнёра', 'remove master': 'Снял роль мастера',
+  'community hide': 'Скрыл в сообществе', 'community keep': 'Оставил в сообществе', 'community ban': 'Заблокировал в сообществе', 'community unban': 'Разблокировал в сообществе'};
 function adJournal(){
   const j = adNeed('journal', () => API.rpc('admin_journal'));
   if(!j || j.error) return '';
@@ -213,6 +216,33 @@ function adReject(id){
     intro: '<p class="muted" style="margin:-8px 0 16px">Человек увидит причину в Pawly и получит push. Он сможет подать заявку снова.</p>',
     fields: [{k: 'note', l: 'Причина (необязательно)', type: 'textarea', ph: 'Например: мало опыта, позвоните нам'}],
     onSubmit: d => adRun(() => API.rpc('admin_answer_application', {p_id: id, p_approve: false, p_note: d.note}), 'Заявка отклонена')});
+}
+
+/* ---------- community: reports (supabase/community.sql) ---------- */
+const AD_REASON = {spam: 'спам или реклама', rude: 'грубость', cruelty: 'жестокость к животным', scam: 'обман', other: 'другое'};
+function adReports(){
+  const c = adNeed('comm', () => API.rpc('admin_community'));
+  if(!c) return loadingCard();
+  if(c.error) return adErrorCard(c.error);
+  const item = x => `<div class="card">
+    <div class="row" style="gap:12px;align-items:flex-start"><div class="grow"><b>${esc(x.name || 'Без имени')}</b><div class="muted sm">${esc(x.email)}</div></div><span class="pill ${x.hidden ? 'warn' : ''}">${x.hidden ? 'Скрыто' : 'Видно всем'}</span></div>
+    <p class="ad-exp" style="margin-top:10px">${esc(x.body || 'Без текста')}</p>
+    ${x.has_photo ? `<div style="margin-bottom:8px"><button class="btn sm" onclick="adPhoto('${x.id}', this)">${ic('image')} Показать фото</button></div>` : ''}
+    <div class="sm"><b>Жалоб: ${num(x.reports)}</b> · ${(x.reasons || []).map(r => AD_REASON[r] || esc(r)).join(', ')}</div>
+    <div class="muted sm">${x.kind === 'comment' ? 'Комментарий' : 'Публикация'} от ${adWhen(x.created_at)}</div>
+    <div class="row wrap" style="margin-top:14px"><button class="btn primary" onclick="adDecide('${x.kind}','${x.id}','hide')">Скрыть</button><button class="btn" onclick="adDecide('${x.kind}','${x.id}','keep')">Оставить</button><button class="btn danger" onclick="adDecide('${x.kind}','${x.id}','ban')">Заблокировать автора</button></div></div>`;
+  return `<p class="muted sm" style="margin:0 0 12px">Публикаций: ${num(c.posts)} (+${num(c.posts_7d)} за 7 дней) · комментариев: ${num(c.comments)}. После 3 жалоб от разных людей публикация скрывается сама и ждёт вашего решения.</p>
+  ${c.items.length ? `<div class="grid g2">${c.items.map(item).join('')}</div>` : `<div class="card empty"><div class="e">${ic('check')}</div><p>Жалоб нет. Когда кто-то пожалуется, вам придёт push.</p></div>`}
+  ${c.banned.length ? `<h2 style="margin-top:22px">Заблокированы в сообществе</h2><div class="card"><div class="list">${c.banned.map(b => `<div class="li"><div class="grow"><div class="t">${esc(b.name || 'Без имени')}</div><div class="muted sm">${esc(b.email)}</div></div><button class="btn sm" onclick="adRun(() => API.rpc('admin_community_unban', {p_user: '${b.id}'}), 'Разблокирован')">Разблокировать</button></div>`).join('')}</div></div>` : ''}`;
+}
+async function adPhoto(id, btn){
+  btn.disabled = true;
+  try { const src = await API.rpc('admin_community_photo', {p_post: id}); if(isImg(src)) btn.outerHTML = `<img class="ad-photo" src="${src}" alt="Фото из публикации">`; else btn.textContent = 'Фото нет'; }
+  catch(e){ btn.disabled = false; toast(adErr(e)); }
+}
+async function adDecide(kind, id, action){
+  if(action === 'ban' && !await ask({text: 'Скрыть всё, что этот человек опубликовал в сообществе, и запретить ему писать? Записи и питомцы останутся.', ok: 'Заблокировать', danger: true})) return;
+  adRun(() => API.rpc('admin_community_decide', {p_kind: kind, p_id: id, p_action: action}), {hide: 'Скрыто', keep: 'Оставлено, видно всем', ban: 'Автор заблокирован'}[action]);
 }
 
 /* ---------- partners (clinics, salons) ---------- */
@@ -279,5 +309,5 @@ function adUsers(){
 
 
 // a push about a new master application opens «Заявки» (sw.js → postMessage, or ?admin when Pawly was closed)
-if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.open === 'admin'){ AD.tab = 'apps'; adReset(); go('admin'); } });
-if(new URLSearchParams(location.search).has('admin')){ view = 'admin'; AD.tab = 'apps'; history.replaceState(history.state, '', location.pathname); render(); }
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.open === 'admin'){ AD.tab = e.data.tab || 'apps'; adReset(); go('admin'); } });
+if(new URLSearchParams(location.search).has('admin')){ view = 'admin'; AD.tab = new URLSearchParams(location.search).get('admin') === 'reports' ? 'reports' : 'apps'; history.replaceState(history.state, '', location.pathname); render(); }
