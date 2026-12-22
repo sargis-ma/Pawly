@@ -215,7 +215,7 @@ function go(v, p=null, tab='overview'){
 function renderNav(){
   const cur = NAV_GROUP[view] || view, badges = {shop: cartCount(), profile: overdueCount() + mkBadge() + (Array.isArray(M.shopOrders) ? M.shopOrders.filter(o => o.status==='new').length : 0)};
   document.getElementById('nav').innerHTML = `<div class="brand">Pawly ${pawSolid(26)}</div>` + NAV.map(([k,ic]) =>
-    `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${badges[k]?`<span class="badge">${badges[k]}</span>`:''}</button>`).join('');
+    `<button class="nav-btn ${cur===k?'active':''}" onclick="go('${k}')" aria-label="${t('nav.'+k)}${k==='feed' && CM.unseen ? ', ' + t('cm.hasNew') : ''}" ${cur===k?'aria-current="page"':''}>${icon(ic)}<span class="lbl">${t('nav.'+k)}</span>${badges[k]?`<span class="badge">${badges[k]}</span>`:k==='feed' && CM.unseen?'<i class="nav-dot"></i>':''}</button>`).join('');
 }
 function render(){
   S.closed ||= {};
@@ -1234,7 +1234,7 @@ function field(f, v){
       <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" onclick="document.getElementById('photoIn').click()" id="photoBtn">${t(v ? 'form.photoChange' : 'form.photoAdd')}</button><button type="button" class="btn sm ghost" id="photoDel" ${v?'':'hidden'}>${t('form.photoRemove')}</button></div>
       <input type="file" id="photoIn" accept="image/*" hidden><input type="hidden" name="${f.k}" value="${esc(v||'')}"></div></div>`;
   else if(f.type==='checks') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${f.opts.map(o => `<label class="chk"><input type="checkbox" name="${f.k}" value="${esc(o)}" ${(v||[]).includes(o)?'checked':''}><span>${esc(f.labels?.[o] ?? o)}</span></label>`).join('')}</div></fieldset>`;
-  else if(f.type==='radios') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${Object.entries(f.opts).map(([k,l]) => `<label class="chk"><input type="radio" name="${f.k}" value="${esc(k)}" ${v===k?'checked':''}><span>${esc(l)}</span></label>`).join('')}</div></fieldset>`;
+  else if(f.type==='radios') return `<fieldset class="fld"><legend>${f.l}</legend><div class="checks">${Object.entries(f.opts).map(([k,l]) => `<label class="chk"><input type="radio" name="${f.k}" value="${esc(k)}" ${v===k?'checked':''}><span>${f.icons?.[k] || ''}${esc(l)}</span></label>`).join('')}</div></fieldset>`;
   else if(f.type==='stars') return `<fieldset class="fld"><legend>${f.l}</legend><div class="starpick" data-v="${esc(v||5)}">${[1,2,3,4,5].map(i => `<label><input type="radio" name="${f.k}" value="${i}" ${String(v||5)===String(i)?'checked':''} onchange="this.closest('.starpick').dataset.v=this.value"><span aria-label="${i}">★</span></label>`).join('')}</div></fieldset>`;
   else if(f.type==='textarea') inp = `<textarea name="${f.k}" placeholder="${esc(f.ph||'')}" ${f.max?`maxlength="${f.max}"`:''} ${req}>${val}</textarea>`;
   else inp = `<input name="${f.k}" type="${f.type||'text'}" value="${val}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?'step="any" min="0"':''} ${f.minlength?`minlength="${f.minlength}"`:''} ${f.ac?`autocomplete="${f.ac}"`:''} ${req}>`;
@@ -1401,13 +1401,13 @@ function editExpense(id, preset={}){
 
 /* ---------- boot ---------- */
 load(); applyTheme(); navInit(); render(); loadPlaces(); mkInit();
-setTimeout(() => { maybeNotify(); checkSoon(); }, 4000);   // daily summary + "in 1 hour" alerts when Pawly opens
+setTimeout(() => { maybeNotify(); checkSoon(); commPeek(); }, 4000);   // daily summary + "in 1 hour" alerts when Pawly opens; is there anything new in the feed
 // refresh "late" markers and the day rollover every minute
 setInterval(() => {
   checkSoon();
   if(document.getElementById('modal').classList.contains('open')) return;
   if(view==='services' && !placeSel){ renderPlaceList(); renderMasterList(); }   // refresh open/closed badges without rebuilding the map or losing search focus
-  else if(!commShown()) render();   // the feed and a post refresh when opened: no jumps while reading or typing
+  else if(!commShown()) render();   // the feed and a post keep themselves fresh (commBeat): no jumps while reading or typing
 }, 60000);
 
 // offline support + "Add to Home Screen" (only works when served over http/https)

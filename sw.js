@@ -19,6 +19,7 @@ const SHELL = [
   './swipe.js',
   './welcome.js',
   './community.js',
+  './community-life.js',
   './app.js',
   './admin.js',
   './depth.js',

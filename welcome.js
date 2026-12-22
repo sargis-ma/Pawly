@@ -13,7 +13,7 @@ function welMascot(sp, happy){
   const a = SP_PARTS[sp === 'other' ? 'rodent' : sp] || SP_PARTS.dog;
   const ears = `<g class="m-ear m-ear-l">${a.earL}</g><g class="m-ear m-ear-r">${a.earR}</g>`;
   const eyes = `<g class="m-eyes m-open">${spEyes(a)}</g>
-    <g class="m-happy" fill="none" stroke="${SP_INK}" stroke-width="2.2" stroke-linecap="round">${a.eyes.map(([x, y]) => `<path d="M${x - 3.4} ${y + 1.2}q3.4 -4.6 6.8 0"/>`).join('')}</g>`;
+    <g class="m-happy">${spSmile(a.eyes)}</g>`;
   const head = (a.earsOnTop ? '' : ears) + a.head + (a.earsOnTop ? ears : '') + a.face + (a.tongue ? `<g class="m-tongue">${a.tongue}</g>` : '') + eyes;
   return `<svg class="m-svg ${happy ? 'happy' : ''}" viewBox="0 0 120 122" width="120" height="122" aria-hidden="true">
     <ellipse class="m-shadow" cx="60" cy="114" rx="30" ry="5" fill="#000" opacity=".18"/>
