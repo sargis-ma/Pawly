@@ -3,7 +3,8 @@
 --
 -- Что добавляет этот файл:
 --   • публикации (моменты, вопросы, советы, «пропал / нашёлся») с одним фото
---   • комментарии и лайки («лапки»)
+--   • комментарии и «лапы» вместо лайков: рядом с числом видно, чьи питомцы дали лапу (кошка, собака…)
+--   • вопросы дня: ответ помнит, на какой вопрос он дан
 --   • жалобы, блокировка авторов, правила сообщества перед первой публикацией
 --   • автоматическое скрытие: 3 жалобы от разных людей → публикация скрыта до решения админа
 --   • админ-панель → «Жалобы»: скрыть, оставить, заблокировать автора, вернуть
@@ -93,6 +94,19 @@ create unique index if not exists community_reports_post_once    on public.commu
 create unique index if not exists community_reports_comment_once on public.community_reports (comment_id, reporter_id) where comment_id is not null;
 create index if not exists community_reports_open on public.community_reports (created_at) where open;
 
+-- добавлено позже: файл можно запустить и поверх прежней версии, публикации останутся на месте
+alter table public.community_posts    add column if not exists prompt      text not null default '' check (prompt ~ '^[a-z]{0,20}$');   -- вопрос дня, на который отвечают (ключ перевода)
+alter table public.community_posts    add column if not exists photo_ratio real not null default 1.33 check (photo_ratio between 0.4 and 3);   -- ширина / высота: лента не прыгает, пока фото грузится
+alter table public.community_comments add column if not exists species     text not null default '' check (species in ('','dog','cat','bird','rabbit','fish','reptile','rodent','other'));   -- вид питомца: мордочка рядом с комментарием
+alter table public.community_likes    add column if not exists species     text not null default '' check (species in ('','dog','cat','bird','rabbit','fish','reptile','rodent','other'));
+
+-- прежние версии функций, у которых изменился набор параметров или полей
+drop function if exists public.community_feed(text, timestamptz, uuid);
+drop function if exists public.community_comments_of(uuid);
+drop function if exists public.community_add_post(text, text, text, text, text, text);
+drop function if exists public.community_add_comment(uuid, text);
+drop function if exists public.community_like(uuid, boolean);
+
 -- no policies and no grants: nobody reads or writes these tables directly
 do $$ declare x text; begin
   foreach x in array array['community_members','community_posts','community_photos','community_comments','community_likes','community_blocks','community_reports'] loop
@@ -122,6 +136,12 @@ language sql immutable set search_path = public as $$
     '|fuck|motherfuck|cunt|nigg(er|a)|faggot)');
 $$;
 
+-- вид питомца из приложения: незнакомое значение не ломает публикацию, а просто не сохраняется
+create or replace function public.community_species(p text) returns text
+language sql immutable set search_path = public as $$
+  select case when p in ('dog','cat','bird','rabbit','fish','reptile','rodent','other') then p else '' end;
+$$;
+
 -- кто пишет: вошёл, принял правила, не заблокирован
 create or replace function public.community_writer() returns uuid
 language plpgsql stable security definer set search_path = public as $$
@@ -145,16 +165,22 @@ $$;
 
 -- ---------- чтение ----------
 -- p_topic: all | moment | question | advice | lost | mine;  p_before: created_at последней загруженной;  p_id: одна публикация
+-- fans: до трёх разных мордочек тех, кто последним дал лапу (только вид питомца, без имён);  last_comment: последний комментарий, чтобы разговор был виден в ленте
 create or replace function public.community_feed(p_topic text default 'all', p_before timestamptz default null, p_id uuid default null)
-returns table(id uuid, topic text, body text, pet_name text, pet_species text, district text, has_photo boolean, solved boolean,
-              hidden boolean, created_at timestamptz, author text, author_role text, mine boolean, likes int, liked boolean, comments int)
+returns table(id uuid, topic text, body text, pet_name text, pet_species text, district text, has_photo boolean, photo_ratio real, prompt text, solved boolean,
+              hidden boolean, created_at timestamptz, author text, author_role text, mine boolean, likes int, liked boolean, fans text[], comments int, last_comment jsonb)
 language sql stable security definer set search_path = public as $$
-  select p.id, p.topic, p.text, p.pet_name, p.pet_species, p.district, p.has_photo, p.solved, p.hidden, p.created_at,
+  select p.id, p.topic, p.text, p.pet_name, p.pet_species, p.district, p.has_photo, p.photo_ratio, p.prompt, p.solved, p.hidden, p.created_at,
          public.community_name(a.name, a.role), case when a.verified then a.role else 'owner' end,
          coalesce(p.author_id = auth.uid(), false),
          (select count(*)::int from public.community_likes l where l.post_id = p.id),
          exists (select 1 from public.community_likes l where l.post_id = p.id and l.user_id = auth.uid()),
-         (select count(*)::int from public.community_comments c where c.post_id = p.id and public.community_sees(c.author_id, c.hidden))
+         array(select l.species from public.community_likes l where l.post_id = p.id and l.species <> '' group by l.species order by max(l.created_at) desc limit 3),
+         (select count(*)::int from public.community_comments c where c.post_id = p.id and public.community_sees(c.author_id, c.hidden)),
+         (select jsonb_build_object('author', public.community_name(ca.name, ca.role), 'author_role', case when ca.verified then ca.role else 'owner' end,
+                                    'species', c.species, 'body', left(c.text, 160))
+          from public.community_comments c join public.profiles ca on ca.id = c.author_id
+          where c.post_id = p.id and public.community_sees(c.author_id, c.hidden) order by c.created_at desc limit 1)
   from public.community_posts p join public.profiles a on a.id = p.author_id
   where public.community_sees(p.author_id, p.hidden)
     and (p_id is null or p.id = p_id)
@@ -162,6 +188,16 @@ language sql stable security definer set search_path = public as $$
     and (p_id is not null or p_topic = 'all' or p.topic = p_topic or (p_topic = 'mine' and p.author_id = auth.uid()))
   order by p.created_at desc
   limit 15;
+$$;
+
+-- сколько чужих публикаций появилось после p_since (кнопка «Новые публикации»); считаем не больше 20
+create or replace function public.community_new(p_since timestamptz, p_topic text default 'all') returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from (
+    select 1 from public.community_posts p
+    where p.created_at > p_since and p.author_id is distinct from auth.uid()
+      and (p_topic = 'all' or p.topic = p_topic) and public.community_sees(p.author_id, p.hidden)
+    limit 20) x;
 $$;
 
 create or replace function public.community_photos_of(p_ids uuid[])
@@ -173,11 +209,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.community_comments_of(p_post uuid)
-returns table(id uuid, body text, hidden boolean, created_at timestamptz, author text, author_role text, mine boolean, by_author boolean)
+returns table(id uuid, body text, hidden boolean, created_at timestamptz, author text, author_role text, mine boolean, by_author boolean, species text)
 language sql stable security definer set search_path = public as $$
   select * from (
     select c.id, c.text, c.hidden, c.created_at, public.community_name(a.name, a.role),
-           case when a.verified then a.role else 'owner' end, coalesce(c.author_id = auth.uid(), false), c.author_id = p.author_id
+           case when a.verified then a.role else 'owner' end, coalesce(c.author_id = auth.uid(), false), c.author_id = p.author_id, c.species
     from public.community_comments c join public.profiles a on a.id = c.author_id join public.community_posts p on p.id = c.post_id
     where c.post_id = p_post and public.community_sees(p.author_id, p.hidden) and public.community_sees(c.author_id, c.hidden)
     order by c.created_at desc limit 300) x
@@ -212,7 +248,7 @@ begin
 end $$;
 
 create or replace function public.community_add_post(p_topic text, p_text text, p_pet_name text default '', p_pet_species text default '',
-                                                     p_district text default '', p_photo text default null)
+                                                     p_district text default '', p_photo text default null, p_prompt text default '', p_ratio real default null)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare me uuid := public.community_writer(); pid uuid; body text := left(trim(coalesce(p_text, '')), 2000); pic text := nullif(p_photo, '');
 begin
@@ -223,15 +259,16 @@ begin
   if (select count(*) from public.community_posts where author_id = me and created_at > now() - interval '24 hours') >= 10 then
     raise exception 'too many posts';
   end if;
-  insert into public.community_posts(author_id, topic, text, pet_name, pet_species, district, has_photo)
-  values (me, p_topic, body, left(trim(coalesce(p_pet_name, '')), 60), coalesce(p_pet_species, ''),
-          left(coalesce(p_district, ''), 40), pic is not null)
+  insert into public.community_posts(author_id, topic, text, pet_name, pet_species, district, has_photo, prompt, photo_ratio)
+  values (me, p_topic, body, left(trim(coalesce(p_pet_name, '')), 60), public.community_species(p_pet_species),
+          left(coalesce(p_district, ''), 40), pic is not null,
+          case when p_prompt ~ '^[a-z]{1,20}$' then p_prompt else '' end, least(greatest(coalesce(p_ratio, 1.33), 0.4), 3))
   returning id into pid;
   if pic is not null then insert into public.community_photos(post_id, photo) values (pid, pic); end if;
   return pid;
 end $$;
 
-create or replace function public.community_add_comment(p_post uuid, p_text text) returns uuid
+create or replace function public.community_add_comment(p_post uuid, p_text text, p_species text default '') returns uuid
 language plpgsql security definer set search_path = public as $$
 declare me uuid := public.community_writer(); p public.community_posts; cid uuid; body text := left(trim(coalesce(p_text, '')), 1000); who text;
 begin
@@ -243,7 +280,7 @@ begin
   if (select count(*) from public.community_comments where author_id = me and created_at > now() - interval '1 hour') >= 30 then
     raise exception 'too many posts';
   end if;
-  insert into public.community_comments(post_id, author_id, text) values (p_post, me, body) returning id into cid;
+  insert into public.community_comments(post_id, author_id, text, species) values (p_post, me, body, public.community_species(p_species)) returning id into cid;
 
   -- push to the post's author: at most one an hour per post, never about their own comment
   if p.author_id <> me and coalesce((select notify_comments from public.community_members where user_id = p.author_id), true) then
@@ -259,7 +296,7 @@ begin
   return cid;
 end $$;
 
-create or replace function public.community_like(p_post uuid, p_on boolean) returns void
+create or replace function public.community_like(p_post uuid, p_on boolean, p_species text default '') returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := auth.uid(); p public.community_posts;
 begin
@@ -268,7 +305,8 @@ begin
   if coalesce((select banned from public.community_members where user_id = me), false) then raise exception 'community banned'; end if;
   select * into p from public.community_posts where id = p_post;
   if not found or not public.community_sees(p.author_id, p.hidden) then raise exception 'post gone'; end if;
-  insert into public.community_likes(post_id, user_id) values (p_post, me) on conflict do nothing;
+  insert into public.community_likes(post_id, user_id, species) values (p_post, me, public.community_species(p_species))
+  on conflict (post_id, user_id) do update set species = excluded.species;
 end $$;
 
 create or replace function public.community_solve(p_post uuid, p_on boolean) returns void
@@ -408,21 +446,21 @@ begin
 end $$;
 
 -- ---------- кто что может вызывать ----------
-revoke execute on function public.community_name(text, text), public.community_rude(text), public.community_writer(),
+revoke execute on function public.community_name(text, text), public.community_rude(text), public.community_species(text), public.community_writer(),
   public.community_sees(uuid, boolean), public.community_author(uuid, uuid) from public, anon, authenticated;
 
 -- читать ленту можно и без входа
-revoke execute on function public.community_feed(text, timestamptz, uuid), public.community_photos_of(uuid[]), public.community_comments_of(uuid) from public;
-grant  execute on function public.community_feed(text, timestamptz, uuid), public.community_photos_of(uuid[]), public.community_comments_of(uuid) to anon, authenticated;
+revoke execute on function public.community_feed(text, timestamptz, uuid), public.community_new(timestamptz, text), public.community_photos_of(uuid[]), public.community_comments_of(uuid) from public;
+grant  execute on function public.community_feed(text, timestamptz, uuid), public.community_new(timestamptz, text), public.community_photos_of(uuid[]), public.community_comments_of(uuid) to anon, authenticated;
 
 -- всё остальное только после входа; admin_* внутри проверяют админа и код
 revoke execute on function public.community_me(), public.community_accept_rules(), public.community_set_notify(boolean),
-  public.community_add_post(text, text, text, text, text, text), public.community_add_comment(uuid, text), public.community_like(uuid, boolean),
+  public.community_add_post(text, text, text, text, text, text, text, real), public.community_add_comment(uuid, text, text), public.community_like(uuid, boolean, text),
   public.community_solve(uuid, boolean), public.community_delete(uuid, uuid), public.community_report(uuid, uuid, text),
   public.community_block(uuid, uuid), public.community_unblock(uuid), public.admin_community(), public.admin_community_photo(uuid),
   public.admin_community_decide(text, uuid, text), public.admin_community_unban(uuid) from public, anon;
 grant execute on function public.community_me(), public.community_accept_rules(), public.community_set_notify(boolean),
-  public.community_add_post(text, text, text, text, text, text), public.community_add_comment(uuid, text), public.community_like(uuid, boolean),
+  public.community_add_post(text, text, text, text, text, text, text, real), public.community_add_comment(uuid, text, text), public.community_like(uuid, boolean, text),
   public.community_solve(uuid, boolean), public.community_delete(uuid, uuid), public.community_report(uuid, uuid, text),
   public.community_block(uuid, uuid), public.community_unblock(uuid), public.admin_community(), public.admin_community_photo(uuid),
   public.admin_community_decide(text, uuid, text), public.admin_community_unban(uuid) to authenticated;

@@ -587,6 +587,26 @@ for _i in range(2): try_sql(tigran, "select public.community_like(%s,true)", (po
 f = feed(tigran); test('Лайк считается один раз на человека', 'medium', f[0][4] == 1 and f[0][5] is True, str(f))
 try_sql(tigran, "select public.community_like(%s,false)", (post,)); test('Лайк снимается', 'medium', feed(tigran)[0][4] == 0)
 
+# paws carry only the species of the giver's pet; comments too
+for u, sp in [(tigran, 'cat'), (aram, 'dog'), (gor, 'dog'), (lilit, '<img src=x>')]: try_sql(u, "select public.community_like(%s,true,%s)", (post, sp))
+ok, r = try_sql(None, "select fans, likes from public.community_feed('all',null,%s)", (post,))
+test('Мордочки тех, кто дал лапу: разные виды, последние первыми, без мусора', 'high', ok and r == [(['dog', 'cat'], 4)], str(r))
+for u in (tigran, aram, gor, lilit): try_sql(u, "select public.community_like(%s,false)", (post,))
+ok, r = try_sql(sona, "select public.community_add_post('moment','На батарее','Мила','cat','',%s,'sleep',0.75)", (PIC,)); pp = r[0][0] if ok else None
+ok, r = try_sql(None, "select prompt, photo_ratio, pet_species, last_comment, fans from public.community_feed('all',null,%s)", (pp,))
+test('Публикация помнит вопрос дня и пропорции фото', 'medium', ok and r == [('sleep', 0.75, 'cat', None, [])], str(r))
+ok, r = try_sql(sona, "select public.community_add_post('moment','x','Мила','дракон','',null,'<b>',900)"); ok2, r2 = try_sql(None, "select prompt, photo_ratio, pet_species from public.community_feed('all',null,%s)", (r[0][0] if ok else None,))
+test('Странные значения вопроса, пропорций и вида не ломают и не сохраняются', 'high', ok and r2 == [('', 3.0, '')], str(r) + str(r2))
+ok3, n_before = try_sql(tigran, "select public.community_new(now() - interval '1 minute')"); ok4, own = try_sql(sona, "select public.community_new(now() - interval '1 minute')")
+test('«Новые публикации» считает чужие и не считает свои', 'medium', ok3 and n_before[0][0] == 3 and own[0][0] == 0, str(n_before) + str(own))
+try_sql(tigran, "select public.community_add_comment(%s,%s,'bird')", (pp, 'Какая поза! ' + 'я' * 300))
+ok, r = try_sql(None, "select last_comment from public.community_feed('all',null,%s)", (pp,)); lc = r[0][0] if ok else {}
+test('В ленте виден последний комментарий: коротко, без id автора', 'high', lc and lc.get('author') == 'Тигран М.' and lc.get('species') == 'bird' and len(lc['body']) == 160 and set(lc) == {'author', 'author_role', 'species', 'body'}, str(lc))
+ok, r = try_sql(None, "select species from public.community_comments_of(%s)", (pp,)); test('У комментария есть вид питомца', 'low', ok and r == [('bird',)], str(r))
+try_sql(sona, "select public.community_block(null, (select id from public.community_comments_of(%s) limit 1))", (pp,))
+ok, r = try_sql(sona, "select last_comment, comments from public.community_feed('all',null,%s)", (pp,)); test('Комментарий заблокированного не показывается и в ленте', 'high', ok and r == [(None, 0)], str(r))
+q("delete from community_blocks"); q("delete from community_posts where id <> %s", (post,))
+
 q("insert into push_subscriptions(endpoint,p256dh,auth,user_id,lang) values ('https://p/sona','k','a',%s,'hy')", (sona,))
 def pushes(k): return q("select title, body from push_queue where endpoint='https://p/sona' and key like %s", (k + '%',))
 ok, r = try_sql(sona, "select public.community_add_comment(%s,'Сама себе')", (post,))
@@ -627,7 +647,7 @@ ok, r = try_sql(None, "select * from public.community_comments_of(%s)", (post,))
 for fn, args in [("admin_community()", ()), ("admin_community_photo(%s)", (post,)), ("admin_community_decide('post',%s,'keep')", (post,)), ("admin_community_unban(%s)", (sona,))]:
     ok, r = try_sql(sona, f"select public.{fn}", args); test(f'Пользователь не вызывает {fn}', 'critical', not ok and 'not admin' in str(r), str(r))
     ok, r = try_sql(None, f"select public.{fn}", args); test(f'Аноним не вызывает {fn}', 'critical', not ok, str(r))
-for fn in ["community_writer()", "community_sees(gen_random_uuid(), true)", "community_author(gen_random_uuid(), null)"]:
+for fn in ["community_writer()", "community_species('dog')", "community_sees(gen_random_uuid(), true)", "community_author(gen_random_uuid(), null)"]:
     ok, r = try_sql(sona, f"select public.{fn}"); test(f'Внутренняя функция закрыта: {fn}', 'high', not ok and 'permission denied' in str(r), str(r))
 ok, r = try_sql(boss, "select public.admin_community()"); it = r[0][0]['items'] if ok else []
 test('Админ видит одну жалобу с числом жалоб и причинами', 'high', len(it) == 1 and it[0]['reports'] == 3 and sorted(it[0]['reasons']) == ['rude', 'spam'] and it[0]['email'] == 'cm0@test.am', str(r))
